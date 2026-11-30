@@ -27,6 +27,6 @@ class HomeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("public/home"))
                 .andExpect(content().string(containsString("PawCare")))
-                .andExpect(content().string(containsString("A Shared Care Journey for Every Pet.")));
+                .andExpect(content().string(containsString("Hành trình chăm sóc chung cho mọi thú cưng.")));
     }
 }

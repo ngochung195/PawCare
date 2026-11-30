@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div th:fragment="flashMessages" class="mb-4" th:if="${successMessage != null or errorMessage != null or warningMessage != null}">
-    <div th:if="${successMessage != null}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
-    <div th:if="${warningMessage != null}" class="alert alert-warning" role="alert" th:text="${warningMessage}"></div>
+<div th:fragment="flashMessages" th:if="${successMessage != null or errorMessage != null or warningMessage != null}">
+    <div th:if="${successMessage != null}" class="paw-alert paw-alert-success" role="status" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage != null}" class="paw-alert paw-alert-danger" role="alert" th:text="${errorMessage}"></div>
+    <div th:if="${warningMessage != null}" class="paw-alert paw-alert-warning" role="alert" th:text="${warningMessage}"></div>
 </div>
 </body>
 </html>

@@ -8,5 +8,11 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+  flyway:
+    enabled: false
+
+pawcare:
+  storage:
+    upload-dir: ${java.io.tmpdir}/pawcare-test-uploads
   thymeleaf:
     cache: false

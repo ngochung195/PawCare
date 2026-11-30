@@ -1,17 +1,23 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section aria-labelledby="hero-heading">
     <div class="paw-hero mb-4">
-        <span class="paw-badge mb-3">Nền tảng chăm sóc thú cưng theo Household</span>
-        <h1 id="hero-heading" class="paw-hero-title">A Shared Care Journey for Every Pet.</h1>
+        <span class="paw-badge mb-3">Nền tảng chăm sóc thú cưng theo hộ gia đình</span>
+        <h1 id="hero-heading" class="paw-hero-title">Hành trình chăm sóc chung cho mọi thú cưng.</h1>
         <p class="paw-hero-lead">
             PawCare giúp các thành viên trong gia đình cùng quản lý hồ sơ thú cưng, theo dõi sức khỏe,
             phân công lịch chăm sóc, lưu nhật ký thực hiện và kiểm soát chi phí minh bạch mỗi tháng.
         </p>
         <div class="d-flex flex-wrap gap-2">
-            <a href="#foundation-modules" class="paw-btn paw-btn-primary">Xem phạm vi nền tảng</a>
+            <th:block sec:authorize="isAnonymous()">
+                <a th:href="@{/register}" class="paw-btn paw-btn-primary">Bắt đầu miễn phí</a>
+                <a th:href="@{/login}" class="paw-btn paw-btn-secondary">Đăng nhập</a>
+            </th:block>
+            <th:block sec:authorize="isAuthenticated()">
+                <a th:href="@{/profile}" class="paw-btn paw-btn-primary">Vào hồ sơ của tôi</a>
+            </th:block>
         </div>
     </div>
 
@@ -26,9 +32,9 @@
                         <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                     </svg>
                 </div>
-                <h2 class="h5 mb-2">Quản lý theo Household</h2>
+                <h2 class="h5 mb-2">Quản lý theo hộ gia đình</h2>
                 <p class="mb-0" style="color: var(--color-text-muted);">
-                    Cô lập dữ liệu chặt chẽ theo từng hộ gia đình, phân tách rõ vai trò Owner và Member.
+                    Cô lập dữ liệu chặt chẽ theo từng hộ gia đình, phân tách rõ vai trò Chủ hộ và Thành viên.
                 </p>
             </article>
         </div>
@@ -46,7 +52,7 @@
                 </div>
                 <h2 class="h5 mb-2">Lịch chăm sóc &amp; Nhật ký</h2>
                 <p class="mb-0" style="color: var(--color-text-muted);">
-                    Hỗ trợ lịch lặp lại, nhắc việc tự động chống trùng và lưu CareLog độc lập bất biến.
+                    Hỗ trợ lịch lặp lại, nhắc việc tự động chống trùng và lưu nhật ký chăm sóc độc lập bất biến.
                 </p>
             </article>
         </div>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="profile-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+            <h1 id="profile-heading" class="h3 mb-1">Tài khoản của tôi</h1>
+            <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
+                Quản lý thông tin hiển thị của bạn với các thành viên khác trong gia đình.
+            </p>
+        </div>
+        <span class="paw-badge paw-badge-success"
+              th:text="${profile.role.name() == 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}">Người dùng</span>
+    </div>
+
+    <nav class="paw-subnav" aria-label="Điều hướng tài khoản">
+        <a th:href="@{/profile}" class="paw-subnav-link active" aria-current="page">Thông tin cá nhân</a>
+        <a th:href="@{/profile/password}" class="paw-subnav-link">Đổi mật khẩu</a>
+    </nav>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-4">
+            <div class="paw-card">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="paw-avatar-circle" aria-hidden="true">
+                        <img th:if="${profile.avatarUrl != null}" th:src="${profile.avatarUrl}" th:alt="${profile.fullName}">
+                        <span th:if="${profile.avatarUrl == null}"
+                              th:text="${#strings.substring(profile.fullName, 0, 1).toUpperCase()}">N</span>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="h5 mb-1 text-truncate" th:text="${profile.fullName}">Người dùng</h2>
+                        <div class="text-truncate" style="font-size: var(--text-sm); color: var(--color-text-muted);"
+                             th:text="${profile.email}">tenban@email.com</div>
+                    </div>
+                </div>
+                <dl class="mb-0" style="font-size: var(--text-sm);">
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Trạng thái</dt>
+                        <dd class="mb-0 fw-semibold"
+                            th:text="${profile.status.name() == 'ACTIVE' ? 'Đang hoạt động' : 'Đang bị khóa'}">Đang hoạt động</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Số điện thoại</dt>
+                        <dd class="mb-0" th:text="${profile.phone != null ? profile.phone : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-8">
+            <div class="paw-card">
+                <h2 class="h5 mb-4">Cập nhật thông tin cá nhân</h2>
+                <form th:action="@{/profile}" th:object="${profileForm}" method="post" enctype="multipart/form-data" novalidate>
+                    <div class="mb-3">
+                        <label for="emailReadonly" class="paw-form-label">Email đăng nhập</label>
+                        <input id="emailReadonly" type="email" class="paw-input"
+                               th:value="${profile.email}" disabled readonly>
+                        <div class="paw-field-hint">Email dùng để đăng nhập và nhận lời mời tham gia hộ gia đình, không thể tự thay đổi.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="fullName" class="paw-form-label">Họ và tên</label>
+                        <input id="fullName" type="text" th:field="*{fullName}"
+                               th:classappend="${#fields.hasErrors('fullName')} ? ' is-invalid'"
+                               class="paw-input" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="paw-form-label">Số điện thoại</label>
+                        <input id="phone" type="tel" th:field="*{phone}"
+                               th:classappend="${#fields.hasErrors('phone')} ? ' is-invalid'"
+                               class="paw-input" placeholder="0901 234 567">
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="avatarFile" class="paw-form-label">Tải ảnh đại diện từ máy (tùy chọn)</label>
+                        <input id="avatarFile" name="avatarFile" type="file"
+                               accept="image/jpeg,image/png,image/webp" class="paw-input">
+                        <div class="paw-field-hint">Hỗ trợ JPG, PNG hoặc WebP (tối đa 2MB). Nếu chọn tệp mới, hệ thống sẽ ưu tiên dùng ảnh vừa tải lên.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="avatarUrl" class="paw-form-label">Hoặc nhập đường dẫn ảnh đại diện (tùy chọn)</label>
+                        <input id="avatarUrl" type="text" th:field="*{avatarUrl}"
+                               th:classappend="${#fields.hasErrors('avatarUrl')} ? ' is-invalid'"
+                               class="paw-input" placeholder="https://example.com/anh-dai-dien.jpg">
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('avatarUrl')}" th:errors="*{avatarUrl}"></div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="paw-btn paw-btn-primary">Lưu thay đổi</button>
+                        <a th:href="@{/profile/password}" class="paw-btn paw-btn-secondary">Đổi mật khẩu</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

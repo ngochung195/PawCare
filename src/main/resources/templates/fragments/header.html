@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 <header th:fragment="publicHeader" class="paw-navbar">
     <nav class="paw-navbar-inner" aria-label="Điều hướng chính">
@@ -7,8 +7,20 @@
             <img th:src="@{/images/logo-pawcare.svg}" alt="Biểu tượng PawCare" width="32" height="32">
             <span>PawCare</span>
         </a>
-        <div class="d-flex align-items-center gap-2">
-            <span class="paw-badge paw-badge-success">Phase 0 – Foundation</span>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <th:block sec:authorize="isAnonymous()">
+                <a th:href="@{/login}" class="paw-btn paw-btn-secondary">Đăng nhập</a>
+                <a th:href="@{/register}" class="paw-btn paw-btn-primary">Đăng ký</a>
+            </th:block>
+
+            <th:block sec:authorize="isAuthenticated()">
+                <a th:href="@{/profile}" class="paw-btn paw-btn-secondary">Hồ sơ</a>
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" class="paw-btn paw-btn-secondary">Quản trị</a>
+                <form th:action="@{/logout}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-danger-outline">Đăng xuất</button>
+                </form>
+            </th:block>
         </div>
     </nav>
 </header>

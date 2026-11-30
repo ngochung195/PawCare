@@ -12,7 +12,7 @@ public class HomeController {
 
     @GetMapping("/")
     public String home(Model model) {
-        model.addAttribute("pageTitle", "PawCare – A Shared Care Journey for Every Pet");
+        model.addAttribute("pageTitle", "PawCare – Hành trình chăm sóc chung cho mọi thú cưng");
         return "public/home";
     }
 }

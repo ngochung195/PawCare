@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="admin-users-heading">
+    <div class="mb-4">
+        <span class="paw-badge mb-2">Khu vực quản trị hệ thống</span>
+        <h1 id="admin-users-heading" class="h3 mb-1">Quản lý người dùng</h1>
+        <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
+            Xem danh sách tài khoản và khóa hoặc mở khóa tài khoản vi phạm.
+        </p>
+    </div>
+
+    <div class="paw-card p-0 overflow-hidden">
+        <div class="table-responsive">
+            <table class="paw-table">
+                <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Họ và tên</th>
+                    <th>Email</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${users}">
+                    <td class="tabular-nums" th:text="${u.id}">1</td>
+                    <td class="fw-semibold" th:text="${u.fullName}">Tên</td>
+                    <td th:text="${u.email}">tenban@email.com</td>
+                    <td>
+                        <span class="paw-badge"
+                              th:text="${u.role.name() == 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}">Người dùng</span>
+                    </td>
+                    <td>
+                        <span th:if="${u.status.name() == 'ACTIVE'}" class="paw-badge paw-badge-success">Đang hoạt động</span>
+                        <span th:if="${u.status.name() == 'LOCKED'}" class="paw-badge paw-badge-danger">Đang bị khóa</span>
+                    </td>
+                    <td class="text-end">
+                        <th:block th:if="${u.id != currentAdminId}">
+                            <form th:if="${u.status.name() == 'ACTIVE'}"
+                                  th:action="@{/admin/users/{id}/lock(id=${u.id})}" method="post" class="d-inline">
+                                <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Khóa</button>
+                            </form>
+                            <form th:if="${u.status.name() == 'LOCKED'}"
+                                  th:action="@{/admin/users/{id}/unlock(id=${u.id})}" method="post" class="d-inline">
+                                <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Mở khóa</button>
+                            </form>
+                        </th:block>
+                        <span th:if="${u.id == currentAdminId}" class="paw-badge paw-badge-muted">Tài khoản hiện tại</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>
