@@ -5,24 +5,26 @@
 <section aria-labelledby="household-form-heading">
     <div class="mb-4">
         <a th:href="${isEdit ? '/households/' + householdId : '/households'}"
-           class="d-inline-block mb-2" style="font-size: var(--text-sm);">
+           class="d-inline-block mb-2 fw-semibold" style="font-size: var(--text-sm);">
             &larr; Quay lại
         </a>
-        <h1 id="household-form-heading" class="h3 mb-1"
-            th:text="${isEdit ? 'Chỉnh sửa hộ gia đình' : 'Tạo hộ gia đình mới'}">Tạo hộ gia đình mới</h1>
-        <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);"
+        <h1 id="household-form-heading" class="paw-page-title">
+            <span th:if="${!isEdit}">Tạo <span class="text-brand-orange">hộ gia đình mới</span></span>
+            <span th:if="${isEdit}">Chỉnh sửa <span class="text-brand-orange">hộ gia đình</span></span>
+        </h1>
+        <p class="paw-page-subtitle"
            th:text="${isEdit ? 'Cập nhật tên và mô tả cho hộ gia đình của bạn.' : 'Bạn sẽ tự động trở thành Chủ hộ và có thể mời các thành viên khác cùng chăm sóc thú cưng.'}">
             Mô tả
         </p>
     </div>
 
-    <div class="row">
+    <div class="row g-4">
         <div class="col-12 col-lg-7">
             <div class="paw-card">
                 <form th:action="${isEdit ? '/households/' + householdId + '/edit' : '/households'}"
                       th:object="${householdForm}" method="post" novalidate>
                     <div class="mb-3">
-                        <label for="name" class="paw-form-label">Tên hộ gia đình</label>
+                        <label for="name" class="paw-form-label">Tên hộ gia đình *</label>
                         <input id="name" type="text" th:field="*{name}"
                                th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'"
                                class="paw-input" placeholder="Ví dụ: Gia đình nhà Minh" required>
@@ -37,13 +39,24 @@
                         <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
                     </div>
 
-                    <div class="d-flex flex-wrap gap-2">
+                    <div class="d-flex flex-wrap gap-2 pt-2 border-top">
                         <button type="submit" class="paw-btn paw-btn-primary"
                                 th:text="${isEdit ? 'Lưu thay đổi' : 'Tạo hộ gia đình'}">Tạo hộ gia đình</button>
                         <a th:href="${isEdit ? '/households/' + householdId : '/households'}"
                            class="paw-btn paw-btn-secondary">Hủy</a>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="paw-card paw-banner-card">
+                <h2 class="h5 mb-3">Vai trò trong hộ gia đình</h2>
+                <ul class="mb-0 ps-3 d-flex flex-column gap-2" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    <li><strong style="color: var(--color-text-primary);">Chủ hộ:</strong> Quản lý thành viên, mời người thân, thêm/sửa/lưu trữ hồ sơ thú cưng và chuyển quyền sở hữu.</li>
+                    <li><strong style="color: var(--color-text-primary);">Thành viên:</strong> Cùng theo dõi hồ sơ thú cưng và tham gia chăm sóc hằng ngày.</li>
+                    <li><strong style="color: var(--color-text-primary);">Bảo mật dữ liệu:</strong> Mọi dữ liệu được cô lập chặt chẽ, chỉ thành viên trong hộ mới có quyền xem.</li>
+                </ul>
             </div>
         </div>
     </div>

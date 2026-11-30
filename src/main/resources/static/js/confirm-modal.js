@@ -29,6 +29,8 @@
     if (submitBtn) {
       submitBtn.textContent = submitLabel;
       submitBtn.disabled = false;
+      submitBtn.removeAttribute('aria-busy');
+      delete submitBtn.dataset.loadingActive;
       submitBtn.classList.remove('paw-btn-danger', 'paw-btn-primary');
       submitBtn.classList.add(variant === 'primary' ? 'paw-btn-primary' : 'paw-btn-danger');
     }

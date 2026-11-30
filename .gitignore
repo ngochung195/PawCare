@@ -10,6 +10,7 @@ application-local.properties
 application-local.yml
 application-local.yaml
 local-db/
+docs/
 
 # Logs and temporary files
 *.log

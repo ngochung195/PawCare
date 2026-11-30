@@ -26,7 +26,7 @@ public class AuthController {
     @GetMapping("/login")
     public String showLoginPage(Authentication authentication, Model model) {
         if (isAuthenticated(authentication)) {
-            return "redirect:/profile";
+            return "redirect:/pets";
         }
         model.addAttribute("pageTitle", "Đăng nhập – PawCare");
         return "auth/login";
@@ -35,7 +35,7 @@ public class AuthController {
     @GetMapping("/register")
     public String showRegisterPage(Authentication authentication, Model model) {
         if (isAuthenticated(authentication)) {
-            return "redirect:/profile";
+            return "redirect:/pets";
         }
         model.addAttribute("pageTitle", "Đăng ký tài khoản – PawCare");
         model.addAttribute("registerForm", new RegisterForm());

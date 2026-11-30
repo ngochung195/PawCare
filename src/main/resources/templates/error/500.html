@@ -3,13 +3,17 @@
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section class="text-center py-5">
-    <div class="paw-card mx-auto" style="max-width: 520px;">
-        <span class="paw-badge paw-badge-danger mb-3">Lỗi 500 – Lỗi hệ thống</span>
+    <div class="paw-card paw-banner-card mx-auto" style="max-width: 520px;">
+        <img th:src="@{/images/placeholders/pet-other.svg}" alt="Minh họa lỗi 500" width="84" height="84" class="mb-3">
+        <div><span class="paw-badge paw-badge-danger mb-3">Lỗi 500 – Lỗi hệ thống</span></div>
         <h1 class="h3 mb-2">Đã xảy ra lỗi hệ thống</h1>
-        <p style="color: var(--color-text-muted);" class="mb-4">
-            Hệ thống gặp sự cố ngoài dự kiến. Vui lòng thử lại sau ít phút.
+        <p style="color: var(--color-text-secondary);" class="mb-4">
+            Hệ thống gặp sự cố ngoài dự kiến. Vui lòng thử tải lại trang hoặc quay về trang chủ.
         </p>
-        <a th:href="@{/}" class="paw-btn paw-btn-primary">Quay về trang chủ</a>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <button type="button" class="paw-btn paw-btn-primary" onclick="window.location.reload()">Thử tải lại</button>
+            <a th:href="@{/}" class="paw-btn paw-btn-secondary">Quay về trang chủ</a>
+        </div>
     </div>
 </section>
 </body>

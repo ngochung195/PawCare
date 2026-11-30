@@ -127,7 +127,7 @@ class AuthAndSecurityIntegrationTest {
                         .param("email", normalUser.getEmail())
                         .param("password", "Password123"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/profile"))
+                .andExpect(redirectedUrl("/pets"))
                 .andReturn();
 
         MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);

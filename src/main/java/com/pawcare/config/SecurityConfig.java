@@ -41,7 +41,7 @@ public class SecurityConfig {
                                                 .loginProcessingUrl("/login")
                                                 .usernameParameter("email")
                                                 .passwordParameter("password")
-                                                .defaultSuccessUrl("/profile", false)
+                                                .defaultSuccessUrl("/pets", false)
                                                 .failureHandler(authenticationFailureHandler)
                                                 .permitAll())
                                 .logout(logout -> logout

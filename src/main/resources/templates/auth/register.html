@@ -1,53 +1,53 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
-    th:replace="~{layouts/auth-layout :: layout(${pageTitle}, ~{::section})}">
-
+      th:replace="~{layouts/auth-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
-    <section aria-labelledby="register-heading">
-        <h1 id="register-heading" class="h4 text-center mb-4">Tạo tài khoản PawCare</h1>
+<section aria-labelledby="register-heading">
+    <h1 id="register-heading" class="h3 mb-1">Tạo tài khoản PawCare</h1>
+    <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+        Bắt đầu miễn phí và mời người thân cùng chăm sóc thú cưng ngay hôm nay.
+    </p>
 
-        <form th:action="@{/register}" th:object="${registerForm}" method="post" novalidate>
-            <div class="mb-3">
-                <label for="fullName" class="paw-form-label">Họ và tên</label>
-                <input id="fullName" type="text" th:field="*{fullName}"
-                    th:classappend="${#fields.hasErrors('fullName')} ? ' is-invalid'" class="paw-input"
-                    placeholder="Nguyễn Minh Anh" autocomplete="name" required>
-                <div class="paw-field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
-            </div>
+    <form th:action="@{/register}" th:object="${registerForm}" method="post" novalidate>
+        <div class="mb-3">
+            <label for="fullName" class="paw-form-label">Họ và tên</label>
+            <input id="fullName" type="text" th:field="*{fullName}"
+                   th:classappend="${#fields.hasErrors('fullName')} ? ' is-invalid'"
+                   class="paw-input" placeholder="Nguyễn Minh Anh" autocomplete="name" required>
+            <div class="paw-field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+        </div>
 
-            <div class="mb-3">
-                <label for="email" class="paw-form-label">Địa chỉ email</label>
-                <input id="email" type="email" th:field="*{email}"
-                    th:classappend="${#fields.hasErrors('email')} ? ' is-invalid'" class="paw-input"
-                    placeholder="tenban@gmail.com" autocomplete="email" required>
-                <div class="paw-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
-            </div>
+        <div class="mb-3">
+            <label for="email" class="paw-form-label">Địa chỉ email</label>
+            <input id="email" type="email" th:field="*{email}"
+                   th:classappend="${#fields.hasErrors('email')} ? ' is-invalid'"
+                   class="paw-input" placeholder="tenban@gmail.com" autocomplete="email" required>
+            <div class="paw-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+        </div>
 
-            <div class="mb-3">
-                <label for="password" class="paw-form-label">Mật khẩu</label>
-                <input id="password" type="password" th:field="*{password}"
-                    th:classappend="${#fields.hasErrors('password')} ? ' is-invalid'" class="paw-input"
-                    placeholder="Tối thiểu 8 ký tự" autocomplete="new-password" required>
-                <div class="paw-field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
-            </div>
+        <div class="mb-3">
+            <label for="password" class="paw-form-label">Mật khẩu</label>
+            <input id="password" type="password" th:field="*{password}"
+                   th:classappend="${#fields.hasErrors('password')} ? ' is-invalid'"
+                   class="paw-input" placeholder="Tối thiểu 8 ký tự" autocomplete="new-password" required>
+            <div class="paw-field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+        </div>
 
-            <div class="mb-4">
-                <label for="confirmPassword" class="paw-form-label">Xác nhận mật khẩu</label>
-                <input id="confirmPassword" type="password" th:field="*{confirmPassword}"
-                    th:classappend="${#fields.hasErrors('confirmPassword')} ? ' is-invalid'" class="paw-input"
-                    placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
-                <div class="paw-field-error" th:if="${#fields.hasErrors('confirmPassword')}"
-                    th:errors="*{confirmPassword}"></div>
-            </div>
+        <div class="mb-4">
+            <label for="confirmPassword" class="paw-form-label">Xác nhận mật khẩu</label>
+            <input id="confirmPassword" type="password" th:field="*{confirmPassword}"
+                   th:classappend="${#fields.hasErrors('confirmPassword')} ? ' is-invalid'"
+                   class="paw-input" placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
+            <div class="paw-field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></div>
+        </div>
 
-            <button type="submit" class="paw-btn paw-btn-primary w-100">Đăng ký</button>
-        </form>
+        <button type="submit" class="paw-btn paw-btn-primary w-100">Đăng ký tài khoản</button>
+    </form>
 
-        <p class="text-center mt-4 mb-0" style="font-size: var(--text-sm); color: var(--color-text-muted);">
-            Đã có tài khoản?
-            <a th:href="@{/login}" class="fw-semibold">Đăng nhập</a>
-        </p>
-    </section>
+    <p class="text-center mt-4 mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+        Đã có tài khoản?
+        <a th:href="@{/login}" class="fw-bold">Đăng nhập</a>
+    </p>
+</section>
 </body>
-
 </html>

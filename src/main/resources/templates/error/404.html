@@ -3,10 +3,11 @@
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section class="text-center py-5">
-    <div class="paw-card mx-auto" style="max-width: 520px;">
-        <span class="paw-badge mb-3">Lỗi 404 – Không tìm thấy</span>
+    <div class="paw-card paw-banner-card mx-auto" style="max-width: 520px;">
+        <img th:src="@{/images/placeholders/pet-dog.svg}" alt="Minh họa lỗi 404" width="84" height="84" class="mb-3">
+        <div><span class="paw-badge mb-3">Lỗi 404 – Không tìm thấy</span></div>
         <h1 class="h3 mb-2">Không tìm thấy trang yêu cầu</h1>
-        <p style="color: var(--color-text-muted);" class="mb-4"
+        <p style="color: var(--color-text-secondary);" class="mb-4"
            th:text="${errorMessage != null ? errorMessage : 'Đường dẫn có thể đã bị thay đổi hoặc không còn tồn tại.'}">
             Đường dẫn có thể đã bị thay đổi hoặc không còn tồn tại.
         </p>

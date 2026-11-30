@@ -93,6 +93,14 @@ class HouseholdAuthorizationIntegrationTest {
     }
 
     @Test
+    void memberCanRenderHouseholdListWithoutTemplateError() throws Exception {
+        mockMvc.perform(get("/households")
+                        .with(user(new CustomUserDetails(ownerUser))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("household/list"));
+    }
+
+    @Test
     void nonMemberCannotAccessHouseholdDetail() throws Exception {
         mockMvc.perform(get("/households/" + household.getId())
                         .with(user(new CustomUserDetails(outsiderUser))))

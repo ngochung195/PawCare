@@ -86,6 +86,14 @@ class PetAuthorizationIntegrationTest {
     }
 
     @Test
+    void memberCanRenderPetListWithoutTemplateError() throws Exception {
+        mockMvc.perform(get("/pets")
+                        .with(user(new CustomUserDetails(ownerA))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("pet/list"));
+    }
+
+    @Test
     void userCanViewPetInOwnHouseholdButCannotViewOrEditPetInOtherHousehold() throws Exception {
         mockMvc.perform(get("/pets/" + petInA.getId())
                         .with(user(new CustomUserDetails(memberA))))

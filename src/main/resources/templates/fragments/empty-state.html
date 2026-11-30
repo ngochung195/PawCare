@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="emptyState(title, description, ctaText, ctaHref)" class="paw-card text-center py-5">
+    <img th:src="@{/images/placeholders/pet-other.svg}" alt="Trạng thái trống" width="76" height="76" class="mb-3">
+    <h2 class="h5 mb-2" th:text="${title}">Chưa có dữ liệu</h2>
+    <p class="mx-auto mb-4" style="max-width: 48ch; color: var(--color-text-secondary); font-size: var(--text-sm);"
+       th:text="${description}">Mô tả</p>
+    <a th:if="${ctaText != null and ctaHref != null}" th:href="@{${ctaHref}}" class="paw-btn paw-btn-primary"
+       th:text="${ctaText}">Thực hiện</a>
+</div>
+</body>
+</html>

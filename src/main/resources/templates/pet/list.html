@@ -1,129 +1,240 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+    th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+
 <body>
-<section aria-labelledby="pet-list-heading">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-        <div>
-            <span class="paw-badge mb-2" th:text="${activeHouseholdName}">Hộ gia đình</span>
-            <h1 id="pet-list-heading" class="h3 mb-1">Danh sách thú cưng</h1>
-            <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
-                Theo dõi hồ sơ các bé thú cưng trong hộ gia đình đang chọn làm việc.
-            </p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a th:href="@{/households}" class="paw-btn paw-btn-secondary">Đổi hộ gia đình</a>
-            <a th:if="${isOwner}" th:href="@{/pets/new}" class="paw-btn paw-btn-primary">Thêm thú cưng</a>
-        </div>
-    </div>
+    <section aria-labelledby="pet-list-heading">
+        <!-- Hero Stage with Dog & Cat Mascot peeking over Search Bar (matching Ảnh 1) -->
+        <div class="paw-pets-hero-stage">
+            <div class="paw-pets-hero-left">
+                <span class="paw-badge mb-2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="7" cy="9" r="2.2" />
+                        <circle cx="12" cy="6.5" r="2.3" />
+                        <circle cx="17" cy="9" r="2.2" />
+                        <path
+                            d="M12 11.5c-3 0-5.5 2.2-5.5 4.8 0 1.8 1.3 3 3.1 3 1 0 1.7-.4 2.4-.4s1.4.4 2.4.4c1.8 0 3.1-1.2 3.1-3 0-2.6-2.5-4.8-5.5-4.8z" />
+                    </svg>
+                    <span th:text="${activeHouseholdName}">Hộ gia đình</span>
+                </span>
+                <h1 id="pet-list-heading" class="paw-page-title">
+                    Danh sách <span class="text-brand-orange">thú cưng</span>
+                </h1>
+                <p class="paw-page-subtitle mb-3">
+                    Theo dõi hồ sơ các bé thú cưng trong hộ gia đình đang chọn làm việc.
+                </p>
 
-    <!-- Status Tabs -->
-    <nav class="paw-subnav" aria-label="Trạng thái hồ sơ thú cưng">
-        <a th:href="@{/pets(status='ACTIVE', species=${selectedSpecies}, q=${keyword})}"
-           class="paw-subnav-link"
-           th:classappend="${selectedStatus.name() == 'ACTIVE'} ? ' active'"
-           th:attr="aria-current=${selectedStatus.name() == 'ACTIVE'} ? 'page' : null">
-            Đang hoạt động
-        </a>
-        <a th:href="@{/pets(status='ARCHIVED', species=${selectedSpecies}, q=${keyword})}"
-           class="paw-subnav-link"
-           th:classappend="${selectedStatus.name() == 'ARCHIVED'} ? ' active'"
-           th:attr="aria-current=${selectedStatus.name() == 'ARCHIVED'} ? 'page' : null">
-            Đã lưu trữ
-        </a>
-    </nav>
-
-    <!-- Search & Filter -->
-    <div class="paw-card mb-4">
-        <form th:action="@{/pets}" method="get" class="row g-3 align-items-end">
-            <input type="hidden" name="status" th:value="${selectedStatus.name()}">
-            <div class="col-12 col-md-5">
-                <label for="petSearch" class="paw-form-label">Tìm kiếm theo tên, giống hoặc màu lông</label>
-                <input id="petSearch" name="q" type="search" class="paw-input"
-                       th:value="${keyword}" placeholder="Ví dụ: Milo, Corgi, vàng...">
-            </div>
-            <div class="col-12 col-md-4">
-                <label for="petSpeciesFilter" class="paw-form-label">Lọc theo loài</label>
-                <select id="petSpeciesFilter" name="species" class="paw-input">
-                    <option value="">Tất cả các loài</option>
-                    <option th:each="sp : ${speciesOptions}"
-                            th:value="${sp.name()}"
-                            th:text="${sp.displayName}"
-                            th:selected="${selectedSpecies != null and selectedSpecies == sp}"></option>
-                </select>
-            </div>
-            <div class="col-12 col-md-3 d-flex gap-2">
-                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
-                <a th:href="@{/pets(status=${selectedStatus.name()})}" class="paw-btn paw-btn-secondary">Đặt lại</a>
-            </div>
-        </form>
-    </div>
-
-    <!-- Empty State -->
-    <div th:if="${#lists.isEmpty(pets)}" class="paw-card text-center py-5">
-        <img th:src="@{/images/placeholders/pet-other.svg}" alt="Chưa có thú cưng" width="72" height="72" class="mb-3">
-        <h2 class="h5 mb-2"
-            th:text="${selectedStatus.name() == 'ARCHIVED' ? 'Chưa có hồ sơ thú cưng nào được lưu trữ' : 'Không tìm thấy thú cưng nào'}">
-            Không tìm thấy thú cưng nào
-        </h2>
-        <p class="mx-auto mb-4" style="max-width: 48ch; color: var(--color-text-muted); font-size: var(--text-sm);">
-            <span th:if="${!keyword.isEmpty() or selectedSpecies != null}">
-                Thử xóa bộ lọc hoặc tìm bằng từ khóa khác.
-            </span>
-            <span th:if="${keyword.isEmpty() and selectedSpecies == null and selectedStatus.name() == 'ACTIVE'}">
-                Hãy thêm hồ sơ thú cưng đầu tiên để cả gia đình cùng theo dõi lịch chăm sóc và sức khỏe.
-            </span>
-        </p>
-        <a th:if="${isOwner and selectedStatus.name() == 'ACTIVE'}" th:href="@{/pets/new}" class="paw-btn paw-btn-primary">
-            Thêm thú cưng đầu tiên
-        </a>
-    </div>
-
-    <!-- Pet Card Grid -->
-    <div th:if="${!#lists.isEmpty(pets)}" class="row g-4">
-        <div class="col-12 col-md-6 col-lg-4" th:each="p : ${pets}">
-            <article class="paw-card paw-card-interactive h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex gap-3 mb-3">
-                    <img class="paw-pet-thumb"
-                         th:src="${p.displayAvatarUrl()}"
-                         th:alt="'Ảnh của ' + ${p.name}"
-                         th:attr="onerror='this.onerror=null;this.src=\'' + ${p.fallbackAvatarPath()} + '\';'">
-                    <div class="min-w-0">
-                        <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
-                            <span class="paw-badge" th:text="${p.species.displayName}">Chó</span>
-                            <span th:if="${p.status.name() == 'ARCHIVED'}" class="paw-badge paw-badge-muted">Đã lưu trữ</span>
-                        </div>
-                        <h2 class="h5 mb-1 text-truncate" th:text="${p.name}">Milo</h2>
-                        <div class="text-truncate" style="font-size: var(--text-sm); color: var(--color-text-muted);"
-                             th:text="${p.breed != null ? p.breed : 'Chưa rõ giống'}">Corgi</div>
-                    </div>
+                <!-- Pill Status Tabs -->
+                <div class="paw-pill-tabs" role="tablist" aria-label="Trạng thái hồ sơ thú cưng">
+                    <a th:href="@{/pets(status='ACTIVE', species=${selectedSpecies}, q=${keyword})}"
+                        class="paw-pill-tab" th:classappend="${selectedStatus.name() == 'ACTIVE'} ? ' active'"
+                        th:attr="aria-current=${selectedStatus.name() == 'ACTIVE'} ? 'page' : null">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="7" cy="9" r="2.1" />
+                            <circle cx="12" cy="6.5" r="2.2" />
+                            <circle cx="17" cy="9" r="2.1" />
+                            <path
+                                d="M12 11.5c-2.9 0-5.3 2.1-5.3 4.6 0 1.7 1.3 2.9 3 2.9 1 0 1.6-.4 2.3-.4s1.3.4 2.3.4c1.7 0 3-1.2 3-2.9 0-2.5-2.4-4.6-5.3-4.6z" />
+                        </svg>
+                        <span>Đang hoạt động</span>
+                    </a>
+                    <a th:href="@{/pets(status='ARCHIVED', species=${selectedSpecies}, q=${keyword})}"
+                        class="paw-pill-tab" th:classappend="${selectedStatus.name() == 'ARCHIVED'} ? ' active'"
+                        th:attr="aria-current=${selectedStatus.name() == 'ARCHIVED'} ? 'page' : null">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <polyline points="12 6 12 12 16 14" />
+                        </svg>
+                        <span>Đã lưu trữ</span>
+                    </a>
                 </div>
+            </div>
 
-                <dl class="mb-3" style="font-size: var(--text-sm);">
-                    <div class="d-flex justify-content-between py-1 border-top">
-                        <dt style="color: var(--color-text-muted); font-weight: 500;">Giới tính</dt>
-                        <dd class="mb-0" th:text="${p.gender.displayName}">Đực</dd>
-                    </div>
-                    <div class="d-flex justify-content-between py-1 border-top">
-                        <dt style="color: var(--color-text-muted); font-weight: 500;">Tuổi</dt>
-                        <dd class="mb-0 tabular-nums" th:text="${p.ageLabel()}">1 tuổi</dd>
-                    </div>
-                    <div class="d-flex justify-content-between py-1 border-top">
-                        <dt style="color: var(--color-text-muted); font-weight: 500;">Cân nặng</dt>
-                        <dd class="mb-0 tabular-nums"
-                            th:text="${p.weightKg != null ? p.weightKg + ' kg' : 'Chưa cập nhật'}">Chưa cập nhật</dd>
-                    </div>
-                </dl>
+            <!-- Cute Dog & Cat Photo (Ảnh 4) peeking over Filter Bar -->
+            <div class="paw-pets-hero-mascot" aria-hidden="true">
+                <img th:src="@{/images/banners/pets-hero-duo.png}" alt="" onerror="this.style.display='none';">
+            </div>
 
+            <div class="paw-pets-hero-right">
+                <div class="paw-hero-tagline">
+                    Cùng PawCare<br>chăm sóc thú cưng tốt hơn!
+                </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a th:href="@{/pets/{id}(id=${p.id})}" class="paw-btn paw-btn-primary paw-btn-sm flex-grow-1">Xem hồ sơ</a>
-                    <a th:if="${isOwner and p.status.name() == 'ACTIVE'}"
-                       th:href="@{/pets/{id}/edit(id=${p.id})}"
-                       class="paw-btn paw-btn-secondary paw-btn-sm">Sửa</a>
+                    <a th:href="@{/households}" class="paw-btn paw-btn-secondary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m16 3 4 4-4 4" />
+                            <path d="M20 7H4" />
+                            <path d="m8 21-4-4 4-4" />
+                            <path d="M4 17h16" />
+                        </svg>
+                        <span>Đổi hộ gia đình</span>
+                    </a>
+                    <a th:if="${isOwner}" th:href="@{/pets/new}" class="paw-btn paw-btn-primary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="7" cy="9" r="2.1" />
+                            <circle cx="12" cy="6.5" r="2.2" />
+                            <circle cx="17" cy="9" r="2.1" />
+                            <path
+                                d="M12 11.5c-2.9 0-5.3 2.1-5.3 4.6 0 1.7 1.3 2.9 3 2.9 1 0 1.6-.4 2.3-.4s1.3.4 2.3.4c1.7 0 3-1.2 3-2.9 0-2.5-2.4-4.6-5.3-4.6z" />
+                        </svg>
+                        <span>Thêm thú cưng</span>
+                    </a>
                 </div>
-            </article>
+            </div>
         </div>
-    </div>
-</section>
+
+        <!-- Floating Search & Filter Bar -->
+        <div class="paw-filter-bar position-relative" style="z-index: 4;">
+            <form th:action="@{/pets}" method="get" class="row g-3 align-items-end">
+                <input type="hidden" name="status" th:value="${selectedStatus.name()}">
+                <div class="col-12 col-lg-5">
+                    <label for="petSearch" class="paw-form-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <span>Tìm kiếm theo tên, giống hoặc màu lông</span>
+                    </label>
+                    <div class="paw-input-icon-wrap">
+                        <span class="paw-input-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8" />
+                                <path d="m21 21-4.3-4.3" />
+                            </svg>
+                        </span>
+                        <input id="petSearch" name="q" type="search" class="paw-input paw-input-pill"
+                            th:value="${keyword}" placeholder="Ví dụ: Milo, Corgi, vàng...">
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-lg-4">
+                    <label for="petSpeciesFilter" class="paw-form-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                        </svg>
+                        <span>Lọc theo loài</span>
+                    </label>
+                    <select id="petSpeciesFilter" name="species" class="paw-input paw-input-pill">
+                        <option value="">Tất cả các loài</option>
+                        <option th:each="sp : ${speciesOptions}" th:value="${sp.name()}" th:text="${sp.displayName}"
+                            th:selected="${selectedSpecies != null and selectedSpecies == sp}"></option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6 col-lg-3 d-flex gap-2">
+                    <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <span>Lọc</span>
+                    </button>
+                    <a th:href="@{/pets(status=${selectedStatus.name()})}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Empty State (wrapped in th:block so th:if runs BEFORE th:replace!) -->
+        <th:block th:if="${#lists.isEmpty(pets)}">
+            <div th:replace="~{fragments/empty-state :: emptyState(
+            ${selectedStatus.name() == 'ARCHIVED' ? 'Chưa có hồ sơ thú cưng nào được lưu trữ' : 'Không tìm thấy thú cưng nào'},
+            ${(!keyword.isEmpty() or selectedSpecies != null) ? 'Thử xóa bộ lọc hoặc tìm bằng từ khóa khác.' : 'Hãy thêm hồ sơ thú cưng đầu tiên để cả gia đình cùng theo dõi lịch chăm sóc và sức khỏe.'},
+            ${(isOwner and selectedStatus.name() == 'ACTIVE') ? 'Thêm thú cưng đầu tiên' : null},
+            ${(isOwner and selectedStatus.name() == 'ACTIVE') ? '/pets/new' : null}
+        )}"></div>
+        </th:block>
+
+        <!-- Rich Modern Pet Card Grid (2 cols desktop matching Ảnh 1) -->
+        <div th:if="${!#lists.isEmpty(pets)}" class="row g-4">
+            <div class="col-12 col-lg-6" th:each="p : ${pets}">
+                <article class="paw-pet-card h-100">
+                    <div class="paw-pet-card-body">
+                        <div class="paw-pet-photo-wrap">
+                            <img th:src="${p.displayAvatarUrl()}" th:alt="'Ảnh của ' + ${p.name}"
+                                th:attr="data-fallback=${p.fallbackAvatarPath()}"
+                                onerror="this.onerror=null;this.src=this.dataset.fallback;">
+                            <span class="paw-pet-status-overlay"
+                                th:classappend="${p.status.name() == 'ARCHIVED'} ? ' archived'">
+                                <span class="paw-status-dot"
+                                    th:classappend="${p.status.name() == 'ARCHIVED'} ? ' paw-status-dot-muted'"></span>
+                                <span th:text="${p.status.displayName}">Đang hoạt động</span>
+                            </span>
+                        </div>
+
+                        <div class="paw-pet-info">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <span class="paw-badge" th:text="${p.species.displayName}">Chó</span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <h2 class="h4 mb-0 text-truncate" th:text="${p.name}">Milo</h2>
+                                <span th:if="${p.gender.name() == 'FEMALE'}" class="paw-gender-female" title="Cái"
+                                    aria-label="Cái">&#9792;</span>
+                                <span th:if="${p.gender.name() == 'MALE'}" class="paw-gender-male" title="Đực"
+                                    aria-label="Đực">&#9794;</span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-1 mb-2"
+                                style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--color-primary)"
+                                    aria-hidden="true">
+                                    <circle cx="7" cy="9" r="2.2" />
+                                    <circle cx="12" cy="6.5" r="2.3" />
+                                    <circle cx="17" cy="9" r="2.2" />
+                                    <path
+                                        d="M12 11.5c-3 0-5.5 2.2-5.5 4.8 0 1.8 1.3 3 3.1 3 1 0 1.7-.4 2.4-.4s1.4.4 2.4.4c1.8 0 3.1-1.2 3.1-3 0-2.6-2.5-4.8-5.5-4.8z" />
+                                </svg>
+                                <span class="text-truncate"
+                                    th:text="${p.breed != null ? p.breed : 'Chưa rõ giống'}">Corgi</span>
+                            </div>
+
+                            <div class="paw-pet-meta-row">
+                                <span class="paw-pet-meta-label">Giới tính</span>
+                                <span class="paw-pet-meta-value" th:text="${p.gender.displayName}">Đực</span>
+                            </div>
+                            <div class="paw-pet-meta-row">
+                                <span class="paw-pet-meta-label">Tuổi</span>
+                                <span class="paw-pet-meta-value tabular-nums" th:text="${p.ageLabel()}">1 tuổi</span>
+                            </div>
+                            <div class="paw-pet-meta-row">
+                                <span class="paw-pet-meta-label">Cân nặng</span>
+                                <span class="paw-pet-meta-value tabular-nums"
+                                    th:text="${p.weightKg != null ? p.weightKg + ' kg' : 'Chưa cập nhật'}">Chưa cập
+                                    nhật</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                        <a th:href="@{/pets/{id}(id=${p.id})}" class="paw-btn paw-btn-primary flex-grow-1">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <circle cx="7" cy="9" r="2.1" />
+                                <circle cx="12" cy="6.5" r="2.2" />
+                                <circle cx="17" cy="9" r="2.1" />
+                                <path
+                                    d="M12 11.5c-2.9 0-5.3 2.1-5.3 4.6 0 1.7 1.3 2.9 3 2.9 1 0 1.6-.4 2.3-.4s1.3.4 2.3.4c1.7 0 3-1.2 3-2.9 0-2.5-2.4-4.6-5.3-4.6z" />
+                            </svg>
+                            <span>Xem hồ sơ</span>
+                        </a>
+                        <a th:if="${isOwner and p.status.name() == 'ACTIVE'}" th:href="@{/pets/{id}/edit(id=${p.id})}"
+                            class="paw-btn paw-btn-secondary">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            </svg>
+                            <span>Sửa</span>
+                        </a>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
 </body>
+
 </html>

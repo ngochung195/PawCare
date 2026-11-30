@@ -3,10 +3,11 @@
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section class="text-center py-5">
-    <div class="paw-card mx-auto" style="max-width: 520px;">
-        <span class="paw-badge paw-badge-danger mb-3">Lỗi 403 – Không có quyền truy cập</span>
+    <div class="paw-card paw-banner-card mx-auto" style="max-width: 520px;">
+        <img th:src="@{/images/placeholders/pet-cat.svg}" alt="Minh họa lỗi 403" width="84" height="84" class="mb-3">
+        <div><span class="paw-badge paw-badge-danger mb-3">Lỗi 403 – Không có quyền truy cập</span></div>
         <h1 class="h3 mb-2">Bạn không có quyền truy cập trang này</h1>
-        <p style="color: var(--color-text-muted);" class="mb-4">
+        <p style="color: var(--color-text-secondary);" class="mb-4">
             Tài khoản hiện tại không đủ quyền thực hiện thao tác hoặc xem tài nguyên này.
         </p>
         <a th:href="@{/}" class="paw-btn paw-btn-primary">Quay về trang chủ</a>

@@ -3,41 +3,53 @@
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section aria-labelledby="invitations-heading">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="paw-page-header">
         <div>
-            <h1 id="invitations-heading" class="h3 mb-1">Lời mời tham gia hộ gia đình</h1>
-            <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
-                Các lời mời đang chờ bạn phản hồi.
+            <span class="paw-badge mb-2">Lời mời gia đình</span>
+            <h1 id="invitations-heading" class="paw-page-title">
+                Lời mời <span class="text-brand-orange">của tôi</span>
+            </h1>
+            <p class="paw-page-subtitle">
+                Các lời mời tham gia hộ gia đình đang chờ bạn phản hồi.
             </p>
         </div>
         <a th:href="@{/households}" class="paw-btn paw-btn-secondary">Hộ gia đình của tôi</a>
     </div>
 
-    <div th:if="${#lists.isEmpty(invitations)}" class="paw-card text-center py-5">
-        <h2 class="h5 mb-2">Bạn chưa có lời mời nào đang chờ</h2>
-        <p class="mb-4" style="color: var(--color-text-muted); font-size: var(--text-sm);">
-            Khi Chủ hộ gửi lời mời tới địa chỉ email của bạn, lời mời sẽ hiển thị tại đây.
-        </p>
-        <a th:href="@{/households}" class="paw-btn paw-btn-primary">Quay lại hộ gia đình</a>
-    </div>
+    <th:block th:if="${#lists.isEmpty(invitations)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            'Bạn chưa có lời mời nào đang chờ',
+            'Khi Chủ hộ gửi lời mời tới địa chỉ email của bạn, lời mời sẽ hiển thị ngay tại đây.',
+            'Quay lại hộ gia đình',
+            '/households'
+        )}"></div>
+    </th:block>
 
     <div th:if="${!#lists.isEmpty(invitations)}" class="row g-4">
         <div class="col-12 col-md-6" th:each="inv : ${invitations}">
-            <article class="paw-card">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                    <span class="paw-badge">Đang chờ phản hồi</span>
-                    <span style="font-size: var(--text-xs); color: var(--color-text-muted);" class="tabular-nums">
-                        Hết hạn: <span th:text="${inv.expiresAtFormatted()}"></span>
-                    </span>
+            <article class="paw-card paw-card-interactive h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <span class="paw-badge paw-badge-warning">Đang chờ phản hồi</span>
+                        <span class="d-inline-flex align-items-center gap-1 tabular-nums"
+                              style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                            </svg>
+                            Hết hạn: <span th:text="${inv.expiresAtFormatted()}"></span>
+                        </span>
+                    </div>
+
+                    <h2 class="h4 mb-2" th:text="${inv.householdName}">Tên hộ gia đình</h2>
+                    <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Người mời: <strong style="color: var(--color-text-primary);" th:text="${inv.invitedByName}">Chủ hộ</strong>
+                        &bull; Vai trò: <strong style="color: var(--color-text-primary);">Thành viên</strong>
+                    </p>
                 </div>
-                <h2 class="h5 mb-2" th:text="${inv.householdName}">Tên hộ gia đình</h2>
-                <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-muted);">
-                    Người mời: <strong style="color: var(--color-text-strong);" th:text="${inv.invitedByName}">Chủ hộ</strong>
-                    &bull; Vai trò: <strong>Thành viên</strong>
-                </p>
-                <div class="d-flex flex-wrap gap-2">
-                    <form th:action="@{/invitations/{id}/accept(id=${inv.id})}" method="post" class="d-inline">
-                        <button type="submit" class="paw-btn paw-btn-primary">Chấp nhận</button>
+
+                <div class="d-flex flex-wrap gap-2 pt-3 border-top">
+                    <form th:action="@{/invitations/{id}/accept(id=${inv.id})}" method="post" class="flex-grow-1">
+                        <button type="submit" class="paw-btn paw-btn-primary w-100">Chấp nhận</button>
                     </form>
                     <form th:action="@{/invitations/{id}/decline(id=${inv.id})}" method="post" class="d-inline">
                         <button type="submit" class="paw-btn paw-btn-secondary">Từ chối</button>

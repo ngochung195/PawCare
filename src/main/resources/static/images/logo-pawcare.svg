@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" role="img" aria-label="PawCare Logo">
-  <rect width="32" height="32" rx="10" fill="#FFF0E4"/>
-  <circle cx="10.5" cy="12" r="2.2" fill="#F28C45"/>
-  <circle cx="16" cy="9.5" r="2.3" fill="#F28C45"/>
-  <circle cx="21.5" cy="12" r="2.2" fill="#F28C45"/>
-  <path d="M16 14.5c-3.1 0-5.8 2.4-5.8 5.2 0 1.9 1.4 3.3 3.3 3.3 1 0 1.8-.4 2.5-.4s1.5.4 2.5.4c1.9 0 3.3-1.4 3.3-3.3 0-2.8-2.7-5.2-5.8-5.2z" fill="#C85A17"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" role="img" aria-label="Logo PawCare">
+  <rect width="36" height="36" rx="11" fill="#FFF1E3"/>
+  <circle cx="11.2" cy="13.5" r="2.7" fill="#FF7900"/>
+  <circle cx="18" cy="10.4" r="2.9" fill="#FF7900"/>
+  <circle cx="24.8" cy="13.5" r="2.7" fill="#FF7900"/>
+  <path d="M18 16.4c-3.7 0-6.8 2.8-6.8 6.1 0 2.3 1.7 3.9 3.9 3.9 1.2 0 2.1-.5 2.9-.5s1.7.5 2.9.5c2.2 0 3.9-1.6 3.9-3.9 0-3.3-3.1-6.1-6.8-6.1z" fill="#FF7900"/>
 </svg>
