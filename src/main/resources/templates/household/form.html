@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="household-form-heading">
+    <div class="mb-4">
+        <a th:href="${isEdit ? '/households/' + householdId : '/households'}"
+           class="d-inline-block mb-2" style="font-size: var(--text-sm);">
+            &larr; Quay lại
+        </a>
+        <h1 id="household-form-heading" class="h3 mb-1"
+            th:text="${isEdit ? 'Chỉnh sửa hộ gia đình' : 'Tạo hộ gia đình mới'}">Tạo hộ gia đình mới</h1>
+        <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);"
+           th:text="${isEdit ? 'Cập nhật tên và mô tả cho hộ gia đình của bạn.' : 'Bạn sẽ tự động trở thành Chủ hộ và có thể mời các thành viên khác cùng chăm sóc thú cưng.'}">
+            Mô tả
+        </p>
+    </div>
+
+    <div class="row">
+        <div class="col-12 col-lg-7">
+            <div class="paw-card">
+                <form th:action="${isEdit ? '/households/' + householdId + '/edit' : '/households'}"
+                      th:object="${householdForm}" method="post" novalidate>
+                    <div class="mb-3">
+                        <label for="name" class="paw-form-label">Tên hộ gia đình</label>
+                        <input id="name" type="text" th:field="*{name}"
+                               th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'"
+                               class="paw-input" placeholder="Ví dụ: Gia đình nhà Minh" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="description" class="paw-form-label">Mô tả (tùy chọn)</label>
+                        <textarea id="description" th:field="*{description}" rows="3"
+                                  th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                                  class="paw-input" placeholder="Ghi chú ngắn về các bé thú cưng hoặc gia đình"></textarea>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="paw-btn paw-btn-primary"
+                                th:text="${isEdit ? 'Lưu thay đổi' : 'Tạo hộ gia đình'}">Tạo hộ gia đình</button>
+                        <a th:href="${isEdit ? '/households/' + householdId : '/households'}"
+                           class="paw-btn paw-btn-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

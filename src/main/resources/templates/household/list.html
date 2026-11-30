@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="household-list-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <h1 id="household-list-heading" class="h3 mb-1">Hộ gia đình của tôi</h1>
+            <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
+                Mỗi hộ gia đình là một không gian riêng để các thành viên cùng chăm sóc thú cưng.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/invitations}" class="paw-btn paw-btn-secondary">Lời mời của tôi</a>
+            <a th:href="@{/households/new}" class="paw-btn paw-btn-primary">Tạo hộ gia đình</a>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(households)}" class="paw-card text-center py-5">
+        <div class="paw-icon-box mx-auto mb-3" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+        </div>
+        <h2 class="h5 mb-2">Bạn chưa tham gia hộ gia đình nào</h2>
+        <p class="mx-auto mb-4" style="max-width: 48ch; color: var(--color-text-muted);">
+            Hãy tạo hộ gia đình đầu tiên cho gia đình bạn hoặc kiểm tra danh sách lời mời từ người thân.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a th:href="@{/households/new}" class="paw-btn paw-btn-primary">Tạo hộ gia đình đầu tiên</a>
+            <a th:href="@{/invitations}" class="paw-btn paw-btn-secondary">Xem lời mời</a>
+        </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(households)}" class="row g-4">
+        <div class="col-12 col-md-6 col-lg-4" th:each="h : ${households}">
+            <article class="paw-card d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <span class="paw-badge"
+                              th:classappend="${h.myRole.name() == 'OWNER'} ? '' : ' paw-badge-muted'"
+                              th:text="${h.myRole.name() == 'OWNER' ? 'Chủ hộ' : 'Thành viên'}">Chủ hộ</span>
+                        <span th:if="${activeHouseholdId != null and activeHouseholdId == h.id}"
+                              class="paw-badge paw-badge-success">Đang chọn</span>
+                    </div>
+
+                    <h2 class="h5 mb-2" th:text="${h.name}">Gia đình</h2>
+                    <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-muted);"
+                       th:text="${h.description != null ? h.description : 'Chưa có mô tả cho hộ gia đình này.'}">
+                        Mô tả
+                    </p>
+                </div>
+
+                <div>
+                    <div class="pb-3 mb-3 border-bottom" style="font-size: var(--text-sm); color: var(--color-text-muted);">
+                        <strong style="color: var(--color-text-strong);" class="tabular-nums" th:text="${h.memberCount}">1</strong> thành viên đang hoạt động
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a th:href="@{/households/{id}(id=${h.id})}" class="paw-btn paw-btn-primary paw-btn-sm">Xem chi tiết</a>
+                        <form th:if="${activeHouseholdId == null or activeHouseholdId != h.id}"
+                              th:action="@{/households/{id}/switch(id=${h.id})}" method="post" class="d-inline">
+                            <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Chọn làm việc</button>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+</body>
+</html>

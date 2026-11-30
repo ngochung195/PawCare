@@ -15,6 +15,8 @@
             </th:block>
 
             <th:block sec:authorize="isAuthenticated()">
+                <a th:href="@{/households}" class="paw-btn paw-btn-secondary">Hộ gia đình</a>
+                <a th:href="@{/invitations}" class="paw-btn paw-btn-secondary">Lời mời</a>
                 <a th:href="@{/profile}" class="paw-btn paw-btn-secondary">Hồ sơ</a>
                 <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" class="paw-btn paw-btn-secondary">Quản trị</a>
                 <form th:action="@{/logout}" method="post" class="d-inline">

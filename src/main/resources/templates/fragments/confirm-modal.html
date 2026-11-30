@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="confirmModal" class="modal fade" id="pawConfirmModal" tabindex="-1"
+     aria-labelledby="pawConfirmModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
+            <div class="modal-header border-bottom">
+                <h2 class="modal-title h5 mb-0" id="pawConfirmModalTitle">Xác nhận thao tác</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p id="pawConfirmModalMessage" class="mb-0" style="color: var(--color-text);"></p>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="paw-btn paw-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <form id="pawConfirmModalForm" method="post" action="">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:if="${_csrf != null}">
+                    <button type="submit" id="pawConfirmModalSubmit" class="paw-btn paw-btn-danger">Xác nhận</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

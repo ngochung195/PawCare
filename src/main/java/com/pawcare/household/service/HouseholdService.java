@@ -1,0 +1,227 @@
+package com.pawcare.household.service;
+
+import com.pawcare.common.exception.BusinessRuleException;
+import com.pawcare.common.exception.ResourceNotFoundException;
+import com.pawcare.household.dto.HouseholdDetailDto;
+import com.pawcare.household.dto.HouseholdForm;
+import com.pawcare.household.dto.HouseholdSummaryDto;
+import com.pawcare.household.dto.InvitationViewDto;
+import com.pawcare.household.dto.MemberViewDto;
+import com.pawcare.household.entity.Household;
+import com.pawcare.household.entity.HouseholdInvitation;
+import com.pawcare.household.entity.HouseholdMember;
+import com.pawcare.household.entity.HouseholdRole;
+import com.pawcare.household.entity.HouseholdStatus;
+import com.pawcare.household.entity.InvitationStatus;
+import com.pawcare.household.entity.MemberStatus;
+import com.pawcare.household.repository.HouseholdInvitationRepository;
+import com.pawcare.household.repository.HouseholdMemberRepository;
+import com.pawcare.household.repository.HouseholdRepository;
+import com.pawcare.security.HouseholdAccessGuard;
+import com.pawcare.user.entity.User;
+import com.pawcare.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+
+@Service
+@Transactional(readOnly = true)
+public class HouseholdService {
+
+    private final HouseholdRepository householdRepository;
+    private final HouseholdMemberRepository memberRepository;
+    private final HouseholdInvitationRepository invitationRepository;
+    private final UserRepository userRepository;
+    private final HouseholdAccessGuard accessGuard;
+
+    public HouseholdService(
+            HouseholdRepository householdRepository,
+            HouseholdMemberRepository memberRepository,
+            HouseholdInvitationRepository invitationRepository,
+            UserRepository userRepository,
+            HouseholdAccessGuard accessGuard
+    ) {
+        this.householdRepository = householdRepository;
+        this.memberRepository = memberRepository;
+        this.invitationRepository = invitationRepository;
+        this.userRepository = userRepository;
+        this.accessGuard = accessGuard;
+    }
+
+    @Transactional
+    public HouseholdSummaryDto createHousehold(Long userId, HouseholdForm form) {
+        User creator = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng."));
+
+        Household household = new Household();
+        household.setName(form.getName().trim());
+        household.setDescription(blankToNull(form.getDescription()));
+        household.setStatus(HouseholdStatus.ACTIVE);
+        household.setCreatedBy(creator);
+        Household savedHousehold = householdRepository.save(household);
+
+        HouseholdMember ownerMember = new HouseholdMember();
+        ownerMember.setHousehold(savedHousehold);
+        ownerMember.setUser(creator);
+        ownerMember.setRole(HouseholdRole.OWNER);
+        ownerMember.setStatus(MemberStatus.ACTIVE);
+        ownerMember.setJoinedAt(Instant.now());
+        memberRepository.save(ownerMember);
+
+        return new HouseholdSummaryDto(
+                savedHousehold.getId(),
+                savedHousehold.getName(),
+                savedHousehold.getDescription(),
+                HouseholdRole.OWNER,
+                1L,
+                ownerMember.getJoinedAt()
+        );
+    }
+
+    public List<HouseholdSummaryDto> listMyHouseholds(Long userId) {
+        List<HouseholdMember> memberships = memberRepository.findUserHouseholds(
+                userId, MemberStatus.ACTIVE, HouseholdStatus.ACTIVE
+        );
+        return memberships.stream()
+                .map(m -> new HouseholdSummaryDto(
+                        m.getHousehold().getId(),
+                        m.getHousehold().getName(),
+                        m.getHousehold().getDescription(),
+                        m.getRole(),
+                        memberRepository.countByHouseholdIdAndStatus(m.getHousehold().getId(), MemberStatus.ACTIVE),
+                        m.getJoinedAt()
+                ))
+                .toList();
+    }
+
+    @Transactional
+    public HouseholdDetailDto getHouseholdDetail(Long userId, Long householdId) {
+        HouseholdMember currentMember = accessGuard.requireActiveMember(userId, householdId);
+        Household household = currentMember.getHousehold();
+
+        List<MemberViewDto> members = memberRepository
+                .findMembersByHouseholdAndStatus(householdId, MemberStatus.ACTIVE)
+                .stream()
+                .map(MemberViewDto::from)
+                .toList();
+
+        List<InvitationViewDto> pendingInvitations = List.of();
+        if (currentMember.getRole() == HouseholdRole.OWNER) {
+            Instant now = Instant.now();
+            List<HouseholdInvitation> pending = invitationRepository
+                    .findByHouseholdIdAndStatusOrderByCreatedAtDesc(householdId, InvitationStatus.PENDING);
+            for (HouseholdInvitation inv : pending) {
+                if (inv.isExpiredAt(now)) {
+                    inv.setStatus(InvitationStatus.EXPIRED);
+                    invitationRepository.save(inv);
+                }
+            }
+            pendingInvitations = pending.stream()
+                    .filter(inv -> inv.getStatus() == InvitationStatus.PENDING)
+                    .map(InvitationViewDto::from)
+                    .toList();
+        }
+
+        return new HouseholdDetailDto(
+                household.getId(),
+                household.getName(),
+                household.getDescription(),
+                currentMember.getRole(),
+                userId,
+                household.getCreatedAt(),
+                members,
+                pendingInvitations
+        );
+    }
+
+    @Transactional
+    public void updateHousehold(Long userId, Long householdId, HouseholdForm form) {
+        HouseholdMember owner = accessGuard.requireOwner(userId, householdId);
+        Household household = owner.getHousehold();
+        household.setName(form.getName().trim());
+        household.setDescription(blankToNull(form.getDescription()));
+        householdRepository.save(household);
+    }
+
+    @Transactional
+    public void transferOwnership(Long currentOwnerId, Long householdId, Long targetMemberId) {
+        HouseholdMember currentOwner = accessGuard.requireOwner(currentOwnerId, householdId);
+
+        HouseholdMember target = memberRepository.findById(targetMemberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên cần chuyển quyền."));
+
+        if (!target.getHousehold().getId().equals(householdId) || target.getStatus() != MemberStatus.ACTIVE) {
+            throw new BusinessRuleException("Thành viên được chọn không thuộc hộ gia đình đang hoạt động này.");
+        }
+        if (target.getId().equals(currentOwner.getId())) {
+            throw new BusinessRuleException("Bạn hiện đã là Chủ hộ của hộ gia đình này.");
+        }
+
+        currentOwner.setRole(HouseholdRole.MEMBER);
+        target.setRole(HouseholdRole.OWNER);
+        memberRepository.save(currentOwner);
+        memberRepository.save(target);
+    }
+
+    @Transactional
+    public void removeMember(Long ownerId, Long householdId, Long targetMemberId) {
+        HouseholdMember owner = accessGuard.requireOwner(ownerId, householdId);
+
+        HouseholdMember target = memberRepository.findById(targetMemberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên cần xóa."));
+
+        if (!target.getHousehold().getId().equals(householdId) || target.getStatus() != MemberStatus.ACTIVE) {
+            throw new BusinessRuleException("Thành viên không tồn tại hoặc đã rời khỏi hộ gia đình.");
+        }
+        if (target.getId().equals(owner.getId()) || target.getRole() == HouseholdRole.OWNER) {
+            throw new BusinessRuleException("Không thể xóa Chủ hộ khỏi hộ gia đình.");
+        }
+
+        target.setStatus(MemberStatus.REMOVED);
+        target.setLeftAt(Instant.now());
+        memberRepository.save(target);
+    }
+
+    @Transactional
+    public void leaveHousehold(Long userId, Long householdId) {
+        HouseholdMember member = accessGuard.requireActiveMember(userId, householdId);
+        if (member.getRole() == HouseholdRole.OWNER) {
+            throw new BusinessRuleException(
+                    "Chủ hộ không thể rời hộ gia đình khi chưa chuyển quyền sở hữu. Hãy chuyển quyền cho thành viên khác hoặc đóng hộ gia đình."
+            );
+        }
+
+        member.setStatus(MemberStatus.LEFT);
+        member.setLeftAt(Instant.now());
+        memberRepository.save(member);
+    }
+
+    @Transactional
+    public void closeHousehold(Long ownerId, Long householdId) {
+        HouseholdMember owner = accessGuard.requireOwner(ownerId, householdId);
+        Household household = owner.getHousehold();
+        Instant now = Instant.now();
+
+        household.setStatus(HouseholdStatus.ARCHIVED);
+        household.setArchivedAt(now);
+        householdRepository.save(household);
+
+        List<HouseholdInvitation> pending = invitationRepository
+                .findByHouseholdIdAndStatusOrderByCreatedAtDesc(householdId, InvitationStatus.PENDING);
+        for (HouseholdInvitation inv : pending) {
+            inv.setStatus(InvitationStatus.CANCELLED);
+            inv.setRespondedAt(now);
+            invitationRepository.save(inv);
+        }
+    }
+
+    private String blankToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+}

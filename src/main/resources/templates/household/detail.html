@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="household-detail-heading">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <a th:href="@{/households}" class="d-inline-block mb-2" style="font-size: var(--text-sm);">
+                &larr; Danh sách hộ gia đình
+            </a>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h1 id="household-detail-heading" class="h3 mb-0" th:text="${household.name}">Tên hộ gia đình</h1>
+                <span class="paw-badge"
+                      th:text="${household.isOwner() ? 'Chủ hộ' : 'Thành viên'}">Chủ hộ</span>
+                <span th:if="${activeHouseholdId != null and activeHouseholdId == household.id}"
+                      class="paw-badge paw-badge-success">Đang chọn làm việc</span>
+            </div>
+            <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);"
+               th:text="${household.description != null ? household.description : 'Chưa có mô tả cho hộ gia đình này.'}">
+                Mô tả
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <form th:if="${activeHouseholdId == null or activeHouseholdId != household.id}"
+                  th:action="@{/households/{id}/switch(id=${household.id})}" method="post" class="d-inline">
+                <button type="submit" class="paw-btn paw-btn-secondary">Chọn làm việc</button>
+            </form>
+
+            <a th:if="${household.isOwner()}" th:href="@{/households/{id}/edit(id=${household.id})}"
+               class="paw-btn paw-btn-secondary">Chỉnh sửa</a>
+
+            <button th:if="${!household.isOwner()}" type="button"
+                    class="paw-btn paw-btn-danger-outline"
+                    data-bs-toggle="modal"
+                    data-bs-target="#pawConfirmModal"
+                    data-confirm-title="Rời khỏi hộ gia đình"
+                    data-confirm-message="Sau khi rời đi, bạn sẽ không còn xem được dữ liệu của hộ gia đình này cho đến khi được mời lại."
+                    th:attr="data-confirm-action=@{/households/{id}/leave(id=${household.id})}"
+                    data-confirm-submit="Rời hộ gia đình">
+                Rời hộ gia đình
+            </button>
+
+            <button th:if="${household.isOwner()}" type="button"
+                    class="paw-btn paw-btn-danger-outline"
+                    data-bs-toggle="modal"
+                    data-bs-target="#pawConfirmModal"
+                    data-confirm-title="Đóng hộ gia đình"
+                    data-confirm-message="Hộ gia đình sẽ chuyển sang trạng thái đã đóng và toàn bộ lời mời đang chờ sẽ bị hủy. Bạn có chắc chắn muốn tiếp tục?"
+                    th:attr="data-confirm-action=@{/households/{id}/close(id=${household.id})}"
+                    data-confirm-submit="Đóng hộ gia đình">
+                Đóng hộ gia đình
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Quản lý thành viên -->
+        <div class="col-12" th:classappend="${household.isOwner()} ? ' col-lg-7' : ''">
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h5 mb-0">Thành viên hộ gia đình (<span class="tabular-nums" th:text="${#lists.size(household.members)}">1</span>)</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="paw-table">
+                        <thead>
+                        <tr>
+                            <th>Thành viên</th>
+                            <th>Vai trò</th>
+                            <th th:if="${household.isOwner()}" class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${household.members}">
+                            <td>
+                                <div class="fw-semibold" th:text="${m.fullName}">Họ tên</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-muted);" th:text="${m.email}">email</div>
+                            </td>
+                            <td>
+                                <span class="paw-badge"
+                                      th:classappend="${m.role.name() == 'OWNER'} ? '' : ' paw-badge-muted'"
+                                      th:text="${m.role.name() == 'OWNER' ? 'Chủ hộ' : 'Thành viên'}">Thành viên</span>
+                            </td>
+                            <td th:if="${household.isOwner()}" class="text-end">
+                                <div th:if="${m.role.name() != 'OWNER'}" class="d-inline-flex flex-wrap justify-content-end gap-2">
+                                    <button type="button"
+                                            class="paw-btn paw-btn-secondary paw-btn-sm"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#pawConfirmModal"
+                                            data-confirm-title="Chuyển quyền Chủ hộ"
+                                            th:attr="data-confirm-message='Bạn muốn chuyển quyền Chủ hộ cho ' + ${m.fullName} + '? Sau khi chuyển, bạn sẽ trở thành Thành viên thường.',
+                                                     data-confirm-action=@{/households/{id}/members/{mid}/transfer-ownership(id=${household.id}, mid=${m.memberId})}"
+                                            data-confirm-submit="Chuyển quyền"
+                                            data-confirm-variant="primary">
+                                        Chuyển Chủ hộ
+                                    </button>
+                                    <button type="button"
+                                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#pawConfirmModal"
+                                            data-confirm-title="Xóa thành viên"
+                                            th:attr="data-confirm-message='Bạn có chắc chắn muốn xóa ' + ${m.fullName} + ' khỏi hộ gia đình?',
+                                                     data-confirm-action=@{/households/{id}/members/{mid}/remove(id=${household.id}, mid=${m.memberId})}"
+                                            data-confirm-submit="Xóa thành viên">
+                                        Xóa
+                                    </button>
+                                </div>
+                                <span th:if="${m.role.name() == 'OWNER'}" class="paw-badge paw-badge-muted">Chủ hộ hiện tại</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quản lý lời mời (Chỉ dành cho Chủ hộ) -->
+        <div class="col-12 col-lg-5" th:if="${household.isOwner()}">
+            <div class="paw-card mb-4">
+                <h2 class="h5 mb-2">Mời thành viên mới</h2>
+                <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-muted);">
+                    Nhập địa chỉ email của người thân. Lời mời có hiệu lực trong 7 ngày.
+                </p>
+                <form th:action="@{/households/{id}/invitations(id=${household.id})}"
+                      th:object="${inviteForm}" method="post" novalidate>
+                    <div class="mb-3">
+                        <label for="inviteEmail" class="paw-form-label">Địa chỉ email</label>
+                        <input id="inviteEmail" type="email" th:field="*{email}"
+                               th:classappend="${#fields.hasErrors('email')} ? ' is-invalid'"
+                               class="paw-input" placeholder="nguoithan@email.com" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                    </div>
+                    <button type="submit" class="paw-btn paw-btn-primary w-100">Gửi lời mời</button>
+                </form>
+            </div>
+
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom">
+                    <h2 class="h5 mb-0">Lời mời đang chờ (<span class="tabular-nums" th:text="${#lists.size(household.pendingInvitations)}">0</span>)</h2>
+                </div>
+                <div th:if="${#lists.isEmpty(household.pendingInvitations)}" class="p-4 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-muted);">
+                    Hiện chưa có lời mời nào đang chờ phản hồi.
+                </div>
+                <div th:if="${!#lists.isEmpty(household.pendingInvitations)}" class="table-responsive">
+                    <table class="paw-table">
+                        <thead>
+                        <tr>
+                            <th>Email được mời</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="inv : ${household.pendingInvitations}">
+                            <td>
+                                <div class="fw-semibold" th:text="${inv.invitedEmail}">email</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-muted);">
+                                    Hết hạn: <span class="tabular-nums" th:text="${inv.expiresAtFormatted()}"></span>
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <button type="button"
+                                        class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#pawConfirmModal"
+                                        data-confirm-title="Hủy lời mời"
+                                        th:attr="data-confirm-message='Hủy lời mời đã gửi tới ' + ${inv.invitedEmail} + '?',
+                                                 data-confirm-action=@{/households/{hid}/invitations/{iid}/cancel(hid=${household.id}, iid=${inv.id})}"
+                                        data-confirm-submit="Hủy lời mời">
+                                    Hủy
+                                </button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>
