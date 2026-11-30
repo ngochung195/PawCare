@@ -30,6 +30,11 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class HouseholdService {
 
+    private static final List<HouseholdStatus> VISIBLE_STATUSES = List.of(
+            HouseholdStatus.ACTIVE,
+            HouseholdStatus.LOCKED
+    );
+
     private final HouseholdRepository householdRepository;
     private final HouseholdMemberRepository memberRepository;
     private final HouseholdInvitationRepository invitationRepository;
@@ -74,6 +79,7 @@ public class HouseholdService {
                 savedHousehold.getId(),
                 savedHousehold.getName(),
                 savedHousehold.getDescription(),
+                HouseholdStatus.ACTIVE,
                 HouseholdRole.OWNER,
                 1L,
                 ownerMember.getJoinedAt()
@@ -81,14 +87,15 @@ public class HouseholdService {
     }
 
     public List<HouseholdSummaryDto> listMyHouseholds(Long userId) {
-        List<HouseholdMember> memberships = memberRepository.findUserHouseholds(
-                userId, MemberStatus.ACTIVE, HouseholdStatus.ACTIVE
+        List<HouseholdMember> memberships = memberRepository.findUserHouseholdsByStatuses(
+                userId, MemberStatus.ACTIVE, VISIBLE_STATUSES
         );
         return memberships.stream()
                 .map(m -> new HouseholdSummaryDto(
                         m.getHousehold().getId(),
                         m.getHousehold().getName(),
                         m.getHousehold().getDescription(),
+                        m.getHousehold().getStatus(),
                         m.getRole(),
                         memberRepository.countByHouseholdIdAndStatus(m.getHousehold().getId(), MemberStatus.ACTIVE),
                         m.getJoinedAt()
@@ -98,7 +105,7 @@ public class HouseholdService {
 
     @Transactional
     public HouseholdDetailDto getHouseholdDetail(Long userId, Long householdId) {
-        HouseholdMember currentMember = accessGuard.requireActiveMember(userId, householdId);
+        HouseholdMember currentMember = accessGuard.requireMemberAllowLocked(userId, householdId);
         Household household = currentMember.getHousehold();
 
         List<MemberViewDto> members = memberRepository
@@ -108,7 +115,7 @@ public class HouseholdService {
                 .toList();
 
         List<InvitationViewDto> pendingInvitations = List.of();
-        if (currentMember.getRole() == HouseholdRole.OWNER) {
+        if (currentMember.getRole() == HouseholdRole.OWNER && household.getStatus() == HouseholdStatus.ACTIVE) {
             Instant now = Instant.now();
             List<HouseholdInvitation> pending = invitationRepository
                     .findByHouseholdIdAndStatusOrderByCreatedAtDesc(householdId, InvitationStatus.PENDING);
@@ -128,6 +135,7 @@ public class HouseholdService {
                 household.getId(),
                 household.getName(),
                 household.getDescription(),
+                household.getStatus(),
                 currentMember.getRole(),
                 userId,
                 household.getCreatedAt(),
@@ -186,10 +194,10 @@ public class HouseholdService {
 
     @Transactional
     public void leaveHousehold(Long userId, Long householdId) {
-        HouseholdMember member = accessGuard.requireActiveMember(userId, householdId);
+        HouseholdMember member = accessGuard.requireMemberAllowLocked(userId, householdId);
         if (member.getRole() == HouseholdRole.OWNER) {
             throw new BusinessRuleException(
-                    "Chủ hộ không thể rời hộ gia đình khi chưa chuyển quyền sở hữu. Hãy chuyển quyền cho thành viên khác hoặc đóng hộ gia đình."
+                    "Chủ hộ không thể rời hộ gia đình khi chưa chuyển quyền sở hữu. Hãy chuyển quyền cho thành viên khác hoặc xóa hộ gia đình."
             );
         }
 
@@ -199,15 +207,45 @@ public class HouseholdService {
     }
 
     @Transactional
-    public void closeHousehold(Long ownerId, Long householdId) {
+    public void lockHousehold(Long ownerId, Long householdId) {
         HouseholdMember owner = accessGuard.requireOwner(ownerId, householdId);
         Household household = owner.getHousehold();
         Instant now = Instant.now();
 
-        household.setStatus(HouseholdStatus.ARCHIVED);
+        household.setStatus(HouseholdStatus.LOCKED);
         household.setArchivedAt(now);
         householdRepository.save(household);
 
+        cancelPendingInvitations(householdId, now);
+    }
+
+    @Transactional
+    public void unlockHousehold(Long ownerId, Long householdId) {
+        HouseholdMember owner = accessGuard.requireOwnerAllowLocked(ownerId, householdId);
+        Household household = owner.getHousehold();
+        if (household.getStatus() != HouseholdStatus.LOCKED) {
+            throw new BusinessRuleException("Hộ gia đình này hiện không ở trạng thái khóa.");
+        }
+
+        household.setStatus(HouseholdStatus.ACTIVE);
+        household.setArchivedAt(null);
+        householdRepository.save(household);
+    }
+
+    @Transactional
+    public void deleteHousehold(Long ownerId, Long householdId) {
+        HouseholdMember owner = accessGuard.requireOwnerAllowLocked(ownerId, householdId);
+        Household household = owner.getHousehold();
+        Instant now = Instant.now();
+
+        household.setStatus(HouseholdStatus.DELETED);
+        household.setArchivedAt(now);
+        householdRepository.save(household);
+
+        cancelPendingInvitations(householdId, now);
+    }
+
+    private void cancelPendingInvitations(Long householdId, Instant now) {
         List<HouseholdInvitation> pending = invitationRepository
                 .findByHouseholdIdAndStatusOrderByCreatedAtDesc(householdId, InvitationStatus.PENDING);
         for (HouseholdInvitation inv : pending) {

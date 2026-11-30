@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="pet-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/pets}" class="d-inline-block mb-2" style="font-size: var(--text-sm);">
+            &larr; Danh sách thú cưng
+        </a>
+    </div>
+
+    <div th:if="${pet.isArchived()}" class="paw-alert paw-alert-warning" role="status">
+        Hồ sơ thú cưng này hiện đang ở trạng thái <strong>Đã lưu trữ</strong> (chỉ xem). Lịch sử cũ vẫn được bảo toàn.
+    </div>
+
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-4">
+            <div class="d-flex flex-wrap align-items-center gap-4">
+                <img class="paw-pet-thumb-lg"
+                     th:src="${pet.displayAvatarUrl()}"
+                     th:alt="'Ảnh của ' + ${pet.name}"
+                     th:attr="onerror='this.onerror=null;this.src=\'' + ${pet.fallbackAvatarPath()} + '\';'">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge" th:text="${pet.species.displayName}">Chó</span>
+                        <span class="paw-badge"
+                              th:classappend="${pet.isArchived()} ? ' paw-badge-muted' : ' paw-badge-success'"
+                              th:text="${pet.status.displayName}">Đang hoạt động</span>
+                    </div>
+                    <h1 id="pet-detail-heading" class="h2 mb-1" th:text="${pet.name}">Milo</h1>
+                    <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
+                        Hộ gia đình: <strong style="color: var(--color-text-strong);" th:text="${pet.householdName}">Gia đình</strong>
+                    </p>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${pet.canManage()}">
+                <a th:if="${!pet.isArchived()}" th:href="@{/pets/{id}/edit(id=${pet.id})}"
+                   class="paw-btn paw-btn-primary">Chỉnh sửa</a>
+
+                <button th:if="${!pet.isArchived()}" type="button"
+                        class="paw-btn paw-btn-danger-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Lưu trữ hồ sơ thú cưng"
+                        th:attr="data-confirm-message='Hồ sơ của ' + ${pet.name} + ' sẽ chuyển sang trạng thái Đã lưu trữ (giữ nguyên toàn bộ lịch sử cũ). Bạn có chắc chắn muốn tiếp tục?',
+                                 data-confirm-action=@{/pets/{id}/archive(id=${pet.id})}"
+                        data-confirm-submit="Lưu trữ hồ sơ">
+                    Lưu trữ
+                </button>
+
+                <form th:if="${pet.isArchived()}" th:action="@{/pets/{id}/restore(id=${pet.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary">Khôi phục hồ sơ</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-5">
+            <div class="paw-card">
+                <h2 class="h5 mb-3">Thông tin cơ bản</h2>
+                <dl class="mb-0" style="font-size: var(--text-sm);">
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Loài</dt>
+                        <dd class="mb-0 fw-semibold" th:text="${pet.species.displayName}">Chó</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Giống</dt>
+                        <dd class="mb-0" th:text="${pet.breed != null ? pet.breed : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Giới tính</dt>
+                        <dd class="mb-0" th:text="${pet.gender.displayName}">Đực</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Ngày sinh</dt>
+                        <dd class="mb-0 tabular-nums" th:text="${pet.birthDateFormatted()}">Chưa cập nhật</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Tuổi</dt>
+                        <dd class="mb-0 tabular-nums" th:text="${pet.ageLabel()}">Chưa rõ tuổi</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Cân nặng</dt>
+                        <dd class="mb-0 tabular-nums"
+                            th:text="${pet.weightKg != null ? pet.weightKg + ' kg' : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top">
+                        <dt style="color: var(--color-text-muted); font-weight: 500;">Màu lông</dt>
+                        <dd class="mb-0" th:text="${pet.coatColor != null ? pet.coatColor : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-7">
+            <div class="paw-card mb-4">
+                <h2 class="h5 mb-2">Mô tả đặc điểm</h2>
+                <p class="mb-0" style="color: var(--color-text); white-space: pre-line;"
+                   th:text="${pet.description != null ? pet.description : 'Chưa có mô tả đặc điểm cho thú cưng này.'}">
+                    Mô tả
+                </p>
+            </div>
+
+            <div class="paw-card">
+                <h2 class="h5 mb-2">Ghi chú chăm sóc</h2>
+                <p class="mb-0" style="color: var(--color-text); white-space: pre-line;"
+                   th:text="${pet.notes != null ? pet.notes : 'Chưa có ghi chú chăm sóc.'}">
+                    Ghi chú
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

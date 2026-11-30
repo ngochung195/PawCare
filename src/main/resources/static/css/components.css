@@ -214,3 +214,63 @@
   border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
 }
+
+/* Pet Avatar & Cards */
+.paw-pet-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-subtle);
+  flex-shrink: 0;
+}
+
+.paw-pet-thumb-lg {
+  width: 112px;
+  height: 112px;
+  border-radius: var(--radius-lg);
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-subtle);
+  flex-shrink: 0;
+}
+
+/* Custom Password Reveal Toggle (replaces inconsistent Edge/IE native icon) */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+.paw-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.paw-password-wrap .paw-input {
+  padding-right: 3rem;
+}
+
+.paw-password-toggle {
+  position: absolute;
+  right: 0.375rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.paw-password-toggle:hover {
+  color: var(--color-text-strong);
+  background-color: var(--color-surface-subtle);
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none" role="img" aria-label="Ảnh mặc định cho mèo">
+  <rect width="120" height="120" rx="24" fill="#EEF5EE"/>
+  <path d="M36 52L34 28l18 14" fill="#8BAF8A"/>
+  <path d="M84 52l2-24-18 14" fill="#8BAF8A"/>
+  <circle cx="60" cy="64" r="25" fill="#8BAF8A"/>
+  <circle cx="51" cy="60" r="3.5" fill="#3D2E24"/>
+  <circle cx="69" cy="60" r="3.5" fill="#3D2E24"/>
+  <path d="M56 68l4 3 4-3" stroke="#3D2E24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 64h10M32 70h10M78 64h10M78 70h10" stroke="#594638" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -22,6 +22,22 @@ public class HouseholdAccessGuard {
     }
 
     public HouseholdMember requireActiveMember(Long userId, Long householdId) {
+        HouseholdMember member = requireMemberAllowLocked(userId, householdId);
+        if (member.getHousehold().getStatus() != HouseholdStatus.ACTIVE) {
+            throw new AccessDeniedHouseholdException("Hộ gia đình này hiện đang bị khóa. Hãy mở khóa trước khi thao tác.");
+        }
+        return member;
+    }
+
+    public HouseholdMember requireOwner(Long userId, Long householdId) {
+        HouseholdMember member = requireActiveMember(userId, householdId);
+        if (member.getRole() != HouseholdRole.OWNER) {
+            throw new AccessDeniedHouseholdException("Chỉ Chủ hộ mới có quyền thực hiện thao tác này.");
+        }
+        return member;
+    }
+
+    public HouseholdMember requireMemberAllowLocked(Long userId, Long householdId) {
         if (userId == null || householdId == null) {
             throw new AccessDeniedHouseholdException("Bạn không có quyền truy cập hộ gia đình này.");
         }
@@ -29,14 +45,14 @@ public class HouseholdAccessGuard {
                 .findActiveMembership(householdId, userId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new AccessDeniedHouseholdException("Bạn không phải thành viên của hộ gia đình này."));
 
-        if (member.getHousehold().getStatus() != HouseholdStatus.ACTIVE) {
-            throw new AccessDeniedHouseholdException("Hộ gia đình này đã đóng và không còn hoạt động.");
+        if (member.getHousehold().getStatus() == HouseholdStatus.DELETED) {
+            throw new AccessDeniedHouseholdException("Hộ gia đình này đã bị xóa và không còn tồn tại.");
         }
         return member;
     }
 
-    public HouseholdMember requireOwner(Long userId, Long householdId) {
-        HouseholdMember member = requireActiveMember(userId, householdId);
+    public HouseholdMember requireOwnerAllowLocked(Long userId, Long householdId) {
+        HouseholdMember member = requireMemberAllowLocked(userId, householdId);
         if (member.getRole() != HouseholdRole.OWNER) {
             throw new AccessDeniedHouseholdException("Chỉ Chủ hộ mới có quyền thực hiện thao tác này.");
         }

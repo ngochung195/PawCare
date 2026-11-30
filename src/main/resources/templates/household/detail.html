@@ -3,60 +3,88 @@
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section aria-labelledby="household-detail-heading">
-    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
-        <div>
-            <a th:href="@{/households}" class="d-inline-block mb-2" style="font-size: var(--text-sm);">
-                &larr; Danh sách hộ gia đình
-            </a>
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                <h1 id="household-detail-heading" class="h3 mb-0" th:text="${household.name}">Tên hộ gia đình</h1>
-                <span class="paw-badge"
-                      th:text="${household.isOwner() ? 'Chủ hộ' : 'Thành viên'}">Chủ hộ</span>
-                <span th:if="${activeHouseholdId != null and activeHouseholdId == household.id}"
-                      class="paw-badge paw-badge-success">Đang chọn làm việc</span>
+    <div class="mb-3">
+        <a th:href="@{/households}" class="d-inline-block" style="font-size: var(--text-sm);">
+            &larr; Danh sách hộ gia đình
+        </a>
+    </div>
+
+    <div th:if="${household.isLocked()}" class="paw-alert paw-alert-warning" role="status">
+        Hộ gia đình này hiện đang ở trạng thái <strong>Đã khóa</strong> (chỉ xem). Chủ hộ có thể <strong>Mở khóa</strong> để tiếp tục hoạt động hoặc <strong>Xóa hộ gia đình</strong> nếu không còn sử dụng.
+    </div>
+
+    <div class="paw-card paw-banner-card mb-4" th:classappend="${household.isLocked()} ? ' paw-card-locked'">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="paw-badge"
+                          th:text="${household.isOwner() ? 'Chủ hộ' : 'Thành viên'}">Chủ hộ</span>
+                    <span th:if="${household.isLocked()}" class="paw-badge paw-badge-warning">Đã khóa</span>
+                    <span th:if="${!household.isLocked() and activeHouseholdId != null and activeHouseholdId == household.id}"
+                          class="paw-badge paw-badge-success">Đang chọn làm việc</span>
+                </div>
+                <h1 id="household-detail-heading" class="h2 mb-1" th:text="${household.name}">Tên hộ gia đình</h1>
+                <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);"
+                   th:text="${household.description != null ? household.description : 'Chưa có mô tả cho hộ gia đình này.'}">
+                    Mô tả
+                </p>
             </div>
-            <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);"
-               th:text="${household.description != null ? household.description : 'Chưa có mô tả cho hộ gia đình này.'}">
-                Mô tả
-            </p>
-        </div>
 
-        <div class="d-flex flex-wrap gap-2">
-            <form th:if="${activeHouseholdId == null or activeHouseholdId != household.id}"
-                  th:action="@{/households/{id}/switch(id=${household.id})}" method="post" class="d-inline">
-                <button type="submit" class="paw-btn paw-btn-secondary">Chọn làm việc</button>
-            </form>
+            <div class="d-flex flex-wrap gap-2">
+                <form th:if="${!household.isLocked() and (activeHouseholdId == null or activeHouseholdId != household.id)}"
+                      th:action="@{/households/{id}/switch(id=${household.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-secondary">Chọn làm việc</button>
+                </form>
 
-            <a th:if="${household.isOwner()}" th:href="@{/households/{id}/edit(id=${household.id})}"
-               class="paw-btn paw-btn-secondary">Chỉnh sửa</a>
+                <a th:if="${household.isOwner() and !household.isLocked()}"
+                   th:href="@{/households/{id}/edit(id=${household.id})}"
+                   class="paw-btn paw-btn-secondary">Chỉnh sửa</a>
 
-            <button th:if="${!household.isOwner()}" type="button"
-                    class="paw-btn paw-btn-danger-outline"
-                    data-bs-toggle="modal"
-                    data-bs-target="#pawConfirmModal"
-                    data-confirm-title="Rời khỏi hộ gia đình"
-                    data-confirm-message="Sau khi rời đi, bạn sẽ không còn xem được dữ liệu của hộ gia đình này cho đến khi được mời lại."
-                    th:attr="data-confirm-action=@{/households/{id}/leave(id=${household.id})}"
-                    data-confirm-submit="Rời hộ gia đình">
-                Rời hộ gia đình
-            </button>
+                <button th:if="${!household.isOwner()}" type="button"
+                        class="paw-btn paw-btn-danger-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Rời khỏi hộ gia đình"
+                        data-confirm-message="Sau khi rời đi, bạn sẽ không còn xem được dữ liệu của hộ gia đình này cho đến khi được mời lại."
+                        th:attr="data-confirm-action=@{/households/{id}/leave(id=${household.id})}"
+                        data-confirm-submit="Rời hộ gia đình">
+                    Rời hộ gia đình
+                </button>
 
-            <button th:if="${household.isOwner()}" type="button"
-                    class="paw-btn paw-btn-danger-outline"
-                    data-bs-toggle="modal"
-                    data-bs-target="#pawConfirmModal"
-                    data-confirm-title="Đóng hộ gia đình"
-                    data-confirm-message="Hộ gia đình sẽ chuyển sang trạng thái đã đóng và toàn bộ lời mời đang chờ sẽ bị hủy. Bạn có chắc chắn muốn tiếp tục?"
-                    th:attr="data-confirm-action=@{/households/{id}/close(id=${household.id})}"
-                    data-confirm-submit="Đóng hộ gia đình">
-                Đóng hộ gia đình
-            </button>
+                <button th:if="${household.isOwner() and !household.isLocked()}" type="button"
+                        class="paw-btn paw-btn-secondary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Khóa hộ gia đình"
+                        data-confirm-message="Hộ gia đình sẽ chuyển sang trạng thái Đã khóa (vẫn hiển thị trong danh sách, tạm dừng chỉnh sửa và hủy các lời mời đang chờ). Bạn có thể mở khóa lại bất cứ lúc nào."
+                        th:attr="data-confirm-action=@{/households/{id}/lock(id=${household.id})}"
+                        data-confirm-submit="Khóa hộ gia đình"
+                        data-confirm-variant="primary">
+                    Khóa hộ gia đình
+                </button>
+
+                <form th:if="${household.isOwner() and household.isLocked()}"
+                      th:action="@{/households/{id}/unlock(id=${household.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary">Mở khóa hộ gia đình</button>
+                </form>
+
+                <button th:if="${household.isOwner()}" type="button"
+                        class="paw-btn paw-btn-danger-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Xóa hộ gia đình"
+                        data-confirm-message="Hộ gia đình sẽ biến mất khỏi danh sách của tất cả thành viên và không thể truy cập lại. Bạn có chắc chắn muốn xóa?"
+                        th:attr="data-confirm-action=@{/households/{id}/delete(id=${household.id})}"
+                        data-confirm-submit="Xóa hộ gia đình">
+                    Xóa hộ gia đình
+                </button>
+            </div>
         </div>
     </div>
 
     <div class="row g-4">
         <!-- Quản lý thành viên -->
-        <div class="col-12" th:classappend="${household.isOwner()} ? ' col-lg-7' : ''">
+        <div class="col-12" th:classappend="${household.isOwner() and !household.isLocked()} ? ' col-lg-7' : ''">
             <div class="paw-card p-0 overflow-hidden">
                 <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
                     <h2 class="h5 mb-0">Thành viên hộ gia đình (<span class="tabular-nums" th:text="${#lists.size(household.members)}">1</span>)</h2>
@@ -67,7 +95,7 @@
                         <tr>
                             <th>Thành viên</th>
                             <th>Vai trò</th>
-                            <th th:if="${household.isOwner()}" class="text-end">Thao tác</th>
+                            <th th:if="${household.isOwner() and !household.isLocked()}" class="text-end">Thao tác</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -81,7 +109,7 @@
                                       th:classappend="${m.role.name() == 'OWNER'} ? '' : ' paw-badge-muted'"
                                       th:text="${m.role.name() == 'OWNER' ? 'Chủ hộ' : 'Thành viên'}">Thành viên</span>
                             </td>
-                            <td th:if="${household.isOwner()}" class="text-end">
+                            <td th:if="${household.isOwner() and !household.isLocked()}" class="text-end">
                                 <div th:if="${m.role.name() != 'OWNER'}" class="d-inline-flex flex-wrap justify-content-end gap-2">
                                     <button type="button"
                                             class="paw-btn paw-btn-secondary paw-btn-sm"
@@ -114,8 +142,8 @@
             </div>
         </div>
 
-        <!-- Quản lý lời mời (Chỉ dành cho Chủ hộ) -->
-        <div class="col-12 col-lg-5" th:if="${household.isOwner()}">
+        <!-- Quản lý lời mời (Chỉ dành cho Chủ hộ khi Hộ đang hoạt động) -->
+        <div class="col-12 col-lg-5" th:if="${household.isOwner() and !household.isLocked()}">
             <div class="paw-card mb-4">
                 <h2 class="h5 mb-2">Mời thành viên mới</h2>
                 <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-muted);">
@@ -127,7 +155,7 @@
                         <label for="inviteEmail" class="paw-form-label">Địa chỉ email</label>
                         <input id="inviteEmail" type="email" th:field="*{email}"
                                th:classappend="${#fields.hasErrors('email')} ? ' is-invalid'"
-                               class="paw-input" placeholder="nguoithan@email.com" required>
+                               class="paw-input" placeholder="nguoithan@gmail.com" required>
                         <div class="paw-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
                     </div>
                     <button type="submit" class="paw-btn paw-btn-primary w-100">Gửi lời mời</button>

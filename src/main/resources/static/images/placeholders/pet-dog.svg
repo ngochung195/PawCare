@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none" role="img" aria-label="Ảnh mặc định cho chó">
+  <rect width="120" height="120" rx="24" fill="#FFF0E4"/>
+  <path d="M36 42c-8 4-12 16-8 26 2 5 8 4 10-2l4-14" fill="#E8B4A0"/>
+  <path d="M84 42c8 4 12 16 8 26-2 5-8 4-10-2l-4-14" fill="#E8B4A0"/>
+  <circle cx="60" cy="60" r="26" fill="#F28C45"/>
+  <circle cx="51" cy="56" r="3.5" fill="#3D2E24"/>
+  <circle cx="69" cy="56" r="3.5" fill="#3D2E24"/>
+  <ellipse cx="60" cy="65" rx="6" ry="4.5" fill="#3D2E24"/>
+  <path d="M54 73c3 3 9 3 12 0" stroke="#3D2E24" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

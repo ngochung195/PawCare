@@ -1,5 +1,6 @@
 package com.pawcare.household.controller;
 
+import com.pawcare.common.exception.AccessDeniedHouseholdException;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.household.dto.HouseholdDetailDto;
 import com.pawcare.household.dto.HouseholdForm;
@@ -105,13 +106,16 @@ public class HouseholdController {
     public String showEditForm(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            Model model
+            Model model,
+            RedirectAttributes redirectAttributes
     ) {
         HouseholdDetailDto detail = householdService.getHouseholdDetail(currentUser.getUserId(), id);
         if (!detail.isOwner()) {
-            throw new com.pawcare.common.exception.AccessDeniedHouseholdException(
-                    "Chỉ Chủ hộ mới có quyền chỉnh sửa thông tin hộ gia đình."
-            );
+            throw new AccessDeniedHouseholdException("Chỉ Chủ hộ mới có quyền chỉnh sửa thông tin hộ gia đình.");
+        }
+        if (detail.isLocked()) {
+            redirectAttributes.addFlashAttribute("warningMessage", "Hộ gia đình đang bị khóa. Hãy mở khóa trước khi chỉnh sửa.");
+            return "redirect:/households/" + id;
         }
         model.addAttribute("pageTitle", "Chỉnh sửa hộ gia đình – PawCare");
         model.addAttribute("householdForm", detail.toForm());
@@ -148,7 +152,11 @@ public class HouseholdController {
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
-        householdService.getHouseholdDetail(currentUser.getUserId(), id);
+        HouseholdDetailDto detail = householdService.getHouseholdDetail(currentUser.getUserId(), id);
+        if (detail.isLocked()) {
+            redirectAttributes.addFlashAttribute("warningMessage", "Không thể chọn hộ gia đình đang bị khóa làm không gian làm việc.");
+            return "redirect:/households";
+        }
         activeHouseholdResolver.setActiveHouseholdId(currentUser.getUserId(), id, session);
         redirectAttributes.addFlashAttribute("successMessage", "Đã chuyển hộ gia đình đang làm việc.");
         return "redirect:/households/" + id;
@@ -204,16 +212,46 @@ public class HouseholdController {
         }
     }
 
-    @PostMapping("/{id}/close")
-    public String closeHousehold(
+    @PostMapping("/{id}/lock")
+    public String lockHousehold(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails currentUser,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
-        householdService.closeHousehold(currentUser.getUserId(), id);
+        householdService.lockHousehold(currentUser.getUserId(), id);
         activeHouseholdResolver.clearIfMatches(id, session);
-        redirectAttributes.addFlashAttribute("successMessage", "Đã đóng hộ gia đình thành công.");
+        redirectAttributes.addFlashAttribute("successMessage", "Đã khóa hộ gia đình thành công.");
+        return "redirect:/households/" + id;
+    }
+
+    @PostMapping("/{id}/unlock")
+    public String unlockHousehold(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+            householdService.unlockHousehold(currentUser.getUserId(), id);
+            activeHouseholdResolver.setActiveHouseholdId(currentUser.getUserId(), id, session);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã mở khóa hộ gia đình thành công.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/households/" + id;
+    }
+
+    @PostMapping("/{id}/delete")
+    public String deleteHousehold(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        householdService.deleteHousehold(currentUser.getUserId(), id);
+        activeHouseholdResolver.clearIfMatches(id, session);
+        redirectAttributes.addFlashAttribute("successMessage", "Đã xóa hộ gia đình khỏi danh sách.");
         return "redirect:/households";
     }
 }

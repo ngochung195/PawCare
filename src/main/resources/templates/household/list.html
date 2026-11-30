@@ -35,13 +35,16 @@
 
     <div th:if="${!#lists.isEmpty(households)}" class="row g-4">
         <div class="col-12 col-md-6 col-lg-4" th:each="h : ${households}">
-            <article class="paw-card d-flex flex-column justify-content-between">
+            <article class="paw-card paw-card-interactive h-100 d-flex flex-column justify-content-between"
+                     th:classappend="${h.isLocked()} ? ' paw-card-locked'">
                 <div>
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <span class="paw-badge"
-                              th:classappend="${h.myRole.name() == 'OWNER'} ? '' : ' paw-badge-muted'"
-                              th:text="${h.myRole.name() == 'OWNER' ? 'Chủ hộ' : 'Thành viên'}">Chủ hộ</span>
-                        <span th:if="${activeHouseholdId != null and activeHouseholdId == h.id}"
+                              th:classappend="${h.isOwner()} ? '' : ' paw-badge-muted'"
+                              th:text="${h.isOwner() ? 'Chủ hộ' : 'Thành viên'}">Chủ hộ</span>
+
+                        <span th:if="${h.isLocked()}" class="paw-badge paw-badge-warning">Đã khóa</span>
+                        <span th:if="${!h.isLocked() and activeHouseholdId != null and activeHouseholdId == h.id}"
                               class="paw-badge paw-badge-success">Đang chọn</span>
                     </div>
 
@@ -58,9 +61,13 @@
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <a th:href="@{/households/{id}(id=${h.id})}" class="paw-btn paw-btn-primary paw-btn-sm">Xem chi tiết</a>
-                        <form th:if="${activeHouseholdId == null or activeHouseholdId != h.id}"
+                        <form th:if="${!h.isLocked() and (activeHouseholdId == null or activeHouseholdId != h.id)}"
                               th:action="@{/households/{id}/switch(id=${h.id})}" method="post" class="d-inline">
                             <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Chọn làm việc</button>
+                        </form>
+                        <form th:if="${h.isLocked() and h.isOwner()}"
+                              th:action="@{/households/{id}/unlock(id=${h.id})}" method="post" class="d-inline">
+                            <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Mở khóa</button>
                         </form>
                     </div>
                 </div>

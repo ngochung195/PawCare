@@ -198,6 +198,54 @@ class HouseholdAuthorizationIntegrationTest {
         assertThat(memberRepository.countByHouseholdIdAndStatus(household.getId(), MemberStatus.ACTIVE)).isEqualTo(3L);
     }
 
+    @Test
+    void ownerCanLockUnlockAndDeleteHousehold() throws Exception {
+        // Lock household -> stays visible in /households and detail page, but blocks edit
+        mockMvc.perform(post("/households/" + household.getId() + "/lock")
+                        .with(user(new CustomUserDetails(ownerUser)))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/households/" + household.getId()));
+
+        Household locked = householdRepository.findById(household.getId()).orElseThrow();
+        assertThat(locked.getStatus()).isEqualTo(HouseholdStatus.LOCKED);
+
+        mockMvc.perform(get("/households/" + household.getId())
+                        .with(user(new CustomUserDetails(ownerUser))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("household/detail"));
+
+        // Member cannot lock or delete household
+        mockMvc.perform(post("/households/" + household.getId() + "/delete")
+                        .with(user(new CustomUserDetails(memberUser)))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        // Owner unlocks household
+        mockMvc.perform(post("/households/" + household.getId() + "/unlock")
+                        .with(user(new CustomUserDetails(ownerUser)))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/households/" + household.getId()));
+
+        assertThat(householdRepository.findById(household.getId()).orElseThrow().getStatus())
+                .isEqualTo(HouseholdStatus.ACTIVE);
+
+        // Owner deletes household -> disappears & returns 403 on access
+        mockMvc.perform(post("/households/" + household.getId() + "/delete")
+                        .with(user(new CustomUserDetails(ownerUser)))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/households"));
+
+        assertThat(householdRepository.findById(household.getId()).orElseThrow().getStatus())
+                .isEqualTo(HouseholdStatus.DELETED);
+
+        mockMvc.perform(get("/households/" + household.getId())
+                        .with(user(new CustomUserDetails(ownerUser))))
+                .andExpect(status().isForbidden());
+    }
+
     private User createUser(String email, String fullName, SystemRole role) {
         User u = new User();
         u.setEmail(email);

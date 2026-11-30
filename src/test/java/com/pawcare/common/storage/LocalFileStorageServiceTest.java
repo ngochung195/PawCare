@@ -61,4 +61,18 @@ class LocalFileStorageServiceTest {
         assertThatThrownBy(() -> storageService.storeImage(file, "avatars"))
                 .isInstanceOf(BusinessRuleException.class);
     }
+
+    @Test
+    void shouldRejectSpoofedMimeWithExecutableExtension() {
+        LocalFileStorageService storageService = new LocalFileStorageService(tempDir.toString());
+        MockMultipartFile spoofed = new MockMultipartFile(
+                "avatarFile",
+                "payload.exe",
+                "image/png",
+                new byte[]{1, 2, 3, 4}
+        );
+
+        assertThatThrownBy(() -> storageService.storeImage(spoofed, "pets"))
+                .isInstanceOf(BusinessRuleException.class);
+    }
 }

@@ -11,7 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -23,6 +25,7 @@ public class LocalFileStorageService {
             "image/png", ".png",
             "image/webp", ".webp"
     );
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".webp");
 
     private final Path rootUploadPath;
 
@@ -39,9 +42,18 @@ public class LocalFileStorageService {
         }
 
         String contentType = file.getContentType();
-        String extension = contentType == null ? null : ALLOWED_CONTENT_TYPES.get(contentType.toLowerCase());
+        String extension = contentType == null ? null : ALLOWED_CONTENT_TYPES.get(contentType.toLowerCase(Locale.ROOT));
         if (extension == null) {
             throw new BusinessRuleException("Chỉ hỗ trợ định dạng ảnh JPG, PNG hoặc WebP.");
+        }
+
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename != null && !originalFilename.isBlank()) {
+            int dotIndex = originalFilename.lastIndexOf('.');
+            String origExt = dotIndex >= 0 ? originalFilename.substring(dotIndex).toLowerCase(Locale.ROOT) : "";
+            if (!ALLOWED_EXTENSIONS.contains(origExt)) {
+                throw new BusinessRuleException("Phần mở rộng tệp không hợp lệ. Chỉ chấp nhận .jpg, .jpeg, .png hoặc .webp.");
+            }
         }
 
         String safeFolder = subFolder.replaceAll("[^a-zA-Z0-9_-]", "");

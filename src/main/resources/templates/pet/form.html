@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="pet-form-heading">
+    <div class="mb-4">
+        <a th:href="${isEdit ? '/pets/' + petId : '/pets'}" class="d-inline-block mb-2" style="font-size: var(--text-sm);">
+            &larr; Quay lại
+        </a>
+        <h1 id="pet-form-heading" class="h3 mb-1"
+            th:text="${isEdit ? 'Chỉnh sửa hồ sơ thú cưng' : 'Thêm thú cưng mới'}">Thêm thú cưng mới</h1>
+        <p class="mb-0" style="color: var(--color-text-muted); font-size: var(--text-sm);">
+            Chỉ cần nhập tên và loài thú cưng; các thông tin khác có thể bổ sung bất cứ lúc nào.
+        </p>
+    </div>
+
+    <div class="row">
+        <div class="col-12 col-lg-9">
+            <div class="paw-card">
+                <form th:action="${isEdit ? '/pets/' + petId + '/edit' : '/pets'}"
+                      th:object="${petForm}" method="post" enctype="multipart/form-data" novalidate>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="name" class="paw-form-label">Tên thú cưng *</label>
+                            <input id="name" type="text" th:field="*{name}"
+                                   th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'"
+                                   class="paw-input" placeholder="Ví dụ: Milo" required>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="species" class="paw-form-label">Loài *</label>
+                            <select id="species" th:field="*{species}"
+                                    th:classappend="${#fields.hasErrors('species')} ? ' is-invalid'"
+                                    class="paw-input" required>
+                                <option value="">-- Chọn loài --</option>
+                                <option th:each="sp : ${speciesOptions}"
+                                        th:value="${sp.name()}"
+                                        th:text="${sp.displayName}"></option>
+                            </select>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('species')}" th:errors="*{species}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="breed" class="paw-form-label">Giống (tùy chọn)</label>
+                            <input id="breed" type="text" th:field="*{breed}"
+                                   th:classappend="${#fields.hasErrors('breed')} ? ' is-invalid'"
+                                   class="paw-input" placeholder="Ví dụ: Corgi, Anh lông ngắn...">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('breed')}" th:errors="*{breed}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="gender" class="paw-form-label">Giới tính</label>
+                            <select id="gender" th:field="*{gender}" class="paw-input">
+                                <option th:each="g : ${genderOptions}"
+                                        th:value="${g.name()}"
+                                        th:text="${g.displayName}"></option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label for="birthDate" class="paw-form-label">Ngày sinh (tùy chọn)</label>
+                            <input id="birthDate" type="date" th:field="*{birthDate}"
+                                   th:classappend="${#fields.hasErrors('birthDate')} ? ' is-invalid'"
+                                   class="paw-input">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('birthDate')}" th:errors="*{birthDate}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label for="weightKg" class="paw-form-label">Cân nặng (kg, tùy chọn)</label>
+                            <input id="weightKg" type="number" step="0.01" min="0.01" th:field="*{weightKg}"
+                                   th:classappend="${#fields.hasErrors('weightKg')} ? ' is-invalid'"
+                                   class="paw-input tabular-nums" placeholder="Ví dụ: 8.5">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('weightKg')}" th:errors="*{weightKg}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label for="coatColor" class="paw-form-label">Màu lông (tùy chọn)</label>
+                            <input id="coatColor" type="text" th:field="*{coatColor}"
+                                   th:classappend="${#fields.hasErrors('coatColor')} ? ' is-invalid'"
+                                   class="paw-input" placeholder="Ví dụ: Vàng trắng">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('coatColor')}" th:errors="*{coatColor}"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="avatarFile" class="paw-form-label">Tải ảnh thú cưng từ máy (tùy chọn)</label>
+                            <input id="avatarFile" name="avatarFile" type="file"
+                                   accept="image/jpeg,image/png,image/webp" class="paw-input">
+                            <div class="paw-field-hint">Hỗ trợ JPG, PNG hoặc WebP (tối đa 2MB). Nếu chọn tệp mới, hệ thống sẽ ưu tiên dùng ảnh vừa tải lên.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="avatarUrl" class="paw-form-label">Hoặc nhập đường dẫn ảnh thú cưng (tùy chọn)</label>
+                            <input id="avatarUrl" type="text" th:field="*{avatarUrl}"
+                                   th:classappend="${#fields.hasErrors('avatarUrl')} ? ' is-invalid'"
+                                   class="paw-input" placeholder="https://example.com/anh-thu-cung.jpg">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('avatarUrl')}" th:errors="*{avatarUrl}"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="description" class="paw-form-label">Mô tả đặc điểm (tùy chọn)</label>
+                            <textarea id="description" th:field="*{description}" rows="2"
+                                      th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                                      class="paw-input" placeholder="Tính cách, đặc điểm nhận dạng..."></textarea>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="notes" class="paw-form-label">Ghi chú chăm sóc (tùy chọn)</label>
+                            <textarea id="notes" th:field="*{notes}" rows="3"
+                                      th:classappend="${#fields.hasErrors('notes')} ? ' is-invalid'"
+                                      class="paw-input" placeholder="Thói quen ăn uống, lưu ý đặc biệt cho các thành viên..."></textarea>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('notes')}" th:errors="*{notes}"></div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="paw-btn paw-btn-primary"
+                                th:text="${isEdit ? 'Lưu thay đổi' : 'Thêm thú cưng'}">Thêm thú cưng</button>
+                        <a th:href="${isEdit ? '/pets/' + petId : '/pets'}" class="paw-btn paw-btn-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

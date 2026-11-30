@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,6 +37,19 @@ public interface HouseholdMemberRepository extends JpaRepository<HouseholdMember
             @Param("userId") Long userId,
             @Param("memberStatus") MemberStatus memberStatus,
             @Param("householdStatus") HouseholdStatus householdStatus
+    );
+
+    @Query("""
+            SELECT hm FROM HouseholdMember hm
+            JOIN FETCH hm.household h
+            WHERE hm.user.id = :userId AND hm.status = :memberStatus AND h.status IN :householdStatuses
+            ORDER BY CASE WHEN h.status = com.pawcare.household.entity.HouseholdStatus.ACTIVE THEN 0 ELSE 1 END,
+                     hm.joinedAt DESC
+            """)
+    List<HouseholdMember> findUserHouseholdsByStatuses(
+            @Param("userId") Long userId,
+            @Param("memberStatus") MemberStatus memberStatus,
+            @Param("householdStatuses") Collection<HouseholdStatus> householdStatuses
     );
 
     @Query("""

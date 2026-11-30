@@ -1,40 +1,42 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layouts/auth-layout :: layout(${pageTitle}, ~{::section})}">
+    th:replace="~{layouts/auth-layout :: layout(${pageTitle}, ~{::section})}">
+
 <body>
-<section aria-labelledby="login-heading">
-    <h1 id="login-heading" class="h4 text-center mb-4">Đăng nhập tài khoản</h1>
+    <section aria-labelledby="login-heading">
+        <h1 id="login-heading" class="h4 text-center mb-4">Đăng nhập tài khoản</h1>
 
-    <div th:if="${param.error}" class="paw-alert paw-alert-danger" role="alert">
-        Email hoặc mật khẩu không chính xác. Vui lòng thử lại.
-    </div>
-    <div th:if="${param.locked}" class="paw-alert paw-alert-danger" role="alert">
-        Tài khoản của bạn hiện đang bị khóa. Vui lòng liên hệ quản trị viên.
-    </div>
-    <div th:if="${param.logout}" class="paw-alert paw-alert-success" role="status">
-        Bạn đã đăng xuất an toàn.
-    </div>
-
-    <form th:action="@{/login}" method="post" novalidate>
-        <div class="mb-3">
-            <label for="email" class="paw-form-label">Địa chỉ email</label>
-            <input id="email" name="email" type="email" class="paw-input"
-                   placeholder="tenban@email.com" autocomplete="email" required autofocus>
+        <div th:if="${param.error}" class="paw-alert paw-alert-danger" role="alert">
+            Email hoặc mật khẩu không chính xác. Vui lòng thử lại.
+        </div>
+        <div th:if="${param.locked}" class="paw-alert paw-alert-danger" role="alert">
+            Tài khoản của bạn hiện đang bị khóa. Vui lòng liên hệ quản trị viên.
+        </div>
+        <div th:if="${param.logout}" class="paw-alert paw-alert-success" role="status">
+            Bạn đã đăng xuất an toàn.
         </div>
 
-        <div class="mb-4">
-            <label for="password" class="paw-form-label">Mật khẩu</label>
-            <input id="password" name="password" type="password" class="paw-input"
-                   placeholder="Nhập mật khẩu" autocomplete="current-password" required>
-        </div>
+        <form th:action="@{/login}" method="post" novalidate>
+            <div class="mb-3">
+                <label for="email" class="paw-form-label">Địa chỉ email</label>
+                <input id="email" name="email" type="email" class="paw-input" placeholder="tenban@gmail.com"
+                    autocomplete="email" required autofocus>
+            </div>
 
-        <button type="submit" class="paw-btn paw-btn-primary w-100">Đăng nhập</button>
-    </form>
+            <div class="mb-4">
+                <label for="password" class="paw-form-label">Mật khẩu</label>
+                <input id="password" name="password" type="password" class="paw-input" placeholder="Nhập mật khẩu"
+                    autocomplete="current-password" required>
+            </div>
 
-    <p class="text-center mt-4 mb-0" style="font-size: var(--text-sm); color: var(--color-text-muted);">
-        Chưa có tài khoản PawCare?
-        <a th:href="@{/register}" class="fw-semibold">Đăng ký ngay</a>
-    </p>
-</section>
+            <button type="submit" class="paw-btn paw-btn-primary w-100">Đăng nhập</button>
+        </form>
+
+        <p class="text-center mt-4 mb-0" style="font-size: var(--text-sm); color: var(--color-text-muted);">
+            Chưa có tài khoản PawCare?
+            <a th:href="@{/register}" class="fw-semibold">Đăng ký ngay</a>
+        </p>
+    </section>
 </body>
+
 </html>

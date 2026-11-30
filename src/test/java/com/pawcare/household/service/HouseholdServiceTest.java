@@ -113,7 +113,7 @@ class HouseholdServiceTest {
         owner.setRole(HouseholdRole.OWNER);
         owner.setStatus(MemberStatus.ACTIVE);
 
-        when(accessGuard.requireActiveMember(1L, 10L)).thenReturn(owner);
+        when(accessGuard.requireMemberAllowLocked(1L, 10L)).thenReturn(owner);
 
         assertThatThrownBy(() -> householdService.leaveHousehold(1L, 10L))
                 .isInstanceOf(BusinessRuleException.class);
@@ -129,7 +129,7 @@ class HouseholdServiceTest {
         member.setRole(HouseholdRole.MEMBER);
         member.setStatus(MemberStatus.ACTIVE);
 
-        when(accessGuard.requireActiveMember(2L, 10L)).thenReturn(member);
+        when(accessGuard.requireMemberAllowLocked(2L, 10L)).thenReturn(member);
 
         householdService.leaveHousehold(2L, 10L);
 
@@ -139,7 +139,7 @@ class HouseholdServiceTest {
     }
 
     @Test
-    void closeHouseholdShouldArchiveHousehold() {
+    void lockUnlockAndDeleteHouseholdShouldFollowLifecycle() {
         Household h = new Household();
         h.setId(10L);
         h.setStatus(HouseholdStatus.ACTIVE);
@@ -149,11 +149,19 @@ class HouseholdServiceTest {
         owner.setRole(HouseholdRole.OWNER);
 
         when(accessGuard.requireOwner(1L, 10L)).thenReturn(owner);
+        when(accessGuard.requireOwnerAllowLocked(1L, 10L)).thenReturn(owner);
         when(invitationRepository.findByHouseholdIdAndStatusOrderByCreatedAtDesc(any(), any())).thenReturn(List.of());
 
-        householdService.closeHousehold(1L, 10L);
+        householdService.lockHousehold(1L, 10L);
+        assertThat(h.getStatus()).isEqualTo(HouseholdStatus.LOCKED);
+        assertThat(h.getArchivedAt()).isNotNull();
 
-        assertThat(h.getStatus()).isEqualTo(HouseholdStatus.ARCHIVED);
+        householdService.unlockHousehold(1L, 10L);
+        assertThat(h.getStatus()).isEqualTo(HouseholdStatus.ACTIVE);
+        assertThat(h.getArchivedAt()).isNull();
+
+        householdService.deleteHousehold(1L, 10L);
+        assertThat(h.getStatus()).isEqualTo(HouseholdStatus.DELETED);
         assertThat(h.getArchivedAt()).isNotNull();
     }
 }

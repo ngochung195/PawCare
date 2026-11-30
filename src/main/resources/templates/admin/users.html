@@ -28,7 +28,7 @@
                 <tr th:each="u : ${users}">
                     <td class="tabular-nums" th:text="${u.id}">1</td>
                     <td class="fw-semibold" th:text="${u.fullName}">Tên</td>
-                    <td th:text="${u.email}">tenban@email.com</td>
+                    <td th:text="${u.email}">tenban@gmail.com</td>
                     <td>
                         <span class="paw-badge"
                               th:text="${u.role.name() == 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}">Người dùng</span>
