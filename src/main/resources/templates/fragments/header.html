@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header th:fragment="publicHeader" class="paw-navbar">
+    <nav class="paw-navbar-inner" aria-label="Điều hướng chính">
+        <a th:href="@{/}" class="paw-brand">
+            <img th:src="@{/images/logo-pawcare.svg}" alt="Biểu tượng PawCare" width="32" height="32">
+            <span>PawCare</span>
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <span class="paw-badge paw-badge-success">Phase 0 – Foundation</span>
+        </div>
+    </nav>
+</header>
+</body>
+</html>
