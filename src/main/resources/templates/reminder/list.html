@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="reminders-heading">
+    <div th:if="${household.isLocked()}" class="paw-alert paw-alert-warning" role="status">
+        <div class="paw-alert-body">
+            <span>Hộ gia đình <strong><span th:text="${household.name}">Gia đình</span></strong> đang tạm khóa (chỉ xem).</span>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge" th:text="${household.name}">Hộ gia đình</span>
+                    <span class="paw-badge paw-badge-muted">Nhắc nhở tự động</span>
+                </div>
+                <h1 id="reminders-heading" class="h3 mb-1">
+                    Quản lý <span style="color: var(--color-primary-text);">nhắc nhở</span>
+                </h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Thiết lập nhắc nhở lịch chăm sóc, tiêm phòng, lịch khám thú y và các sự kiện quan trọng.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/notifications}" class="paw-btn paw-btn-secondary">Xem thông báo</a>
+                <a th:if="${!household.isLocked()}" th:href="@{/reminders/new}" class="paw-btn paw-btn-primary">
+                    + Tạo nhắc nhở
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <form th:action="@{/reminders}" method="get" class="paw-filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="rem-status" class="paw-label">Trạng thái</label>
+                <select id="rem-status" name="status" class="paw-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option th:each="opt : ${statusOptions}" th:value="${opt.name()}" th:text="${opt.displayName}"
+                            th:selected="${selectedStatus == opt}">Chờ nhắc</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="rem-source" class="paw-label">Loại nhắc nhở</label>
+                <select id="rem-source" name="sourceType" class="paw-select">
+                    <option value="">Tất cả loại</option>
+                    <option th:each="opt : ${sourceTypeOptions}" th:value="${opt.name()}" th:text="${opt.displayName}"
+                            th:selected="${selectedSourceType == opt}">Lịch chăm sóc</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary">Lọc</button>
+                <a th:href="@{/reminders}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(reminders)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            'Chưa có nhắc nhở nào',
+            'Tạo nhắc nhở mới để hệ thống tự động gửi thông báo đến thành viên trong gia đình khi đến hẹn.',
+            ${!household.isLocked()} ? 'Tạo nhắc nhở đầu tiên' : null,
+            ${!household.isLocked()} ? '/reminders/new' : null
+        )}"></div>
+    </th:block>
+
+    <!-- Reminders List -->
+    <div th:if="${!#lists.isEmpty(reminders)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive" th:each="rem : ${reminders}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge"
+                              th:classappend="${rem.status.name() == 'SENT'} ? ' paw-badge-success' : (${rem.status.name() == 'CANCELLED'} ? ' paw-badge-muted' : (${rem.status.name() == 'PROCESSING'} ? ' paw-badge-warning' : ''))"
+                              th:text="${rem.status.displayName}">Chờ nhắc</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${rem.sourceType.displayName}">Tiêm phòng</span>
+                        <span th:if="${rem.petName != null}" class="paw-badge paw-badge-muted" th:text="${rem.petName}">Milo</span>
+                    </div>
+
+                    <h2 class="h5 mb-1" th:text="${rem.title}">Nhắc tiêm phòng dại</h2>
+                    <p class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary);"
+                       th:text="${#strings.abbreviate(rem.content, 180)}">Nội dung nhắc nhở</p>
+
+                    <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        <span>Thời điểm nhắc: <strong class="tabular-nums" th:text="${rem.triggerAtFormatted()}">01/12/2026 08:00</strong> (GMT+7)</span>
+                        <span>Người nhận: <strong th:text="${rem.recipientName}">Thành viên</strong></span>
+                        <span th:if="${rem.sentAtFormatted() != null}">
+                            Đã gửi lúc: <strong class="tabular-nums" th:text="${rem.sentAtFormatted()}">01/12/2026 08:00</strong>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2" th:if="${rem.canManage and rem.isPending() and !household.isLocked()}">
+                    <a th:href="@{/reminders/{id}/edit(id=${rem.id})}" class="paw-btn paw-btn-soft paw-btn-sm">
+                        Đổi lịch / Sửa
+                    </a>
+                    <button type="button"
+                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Hủy nhắc nhở"
+                            th:attr="data-confirm-message='Nhắc nhở này sẽ bị hủy và hệ thống sẽ không gửi thông báo khi đến giờ. Bạn có chắc chắn muốn hủy?',
+                                     data-confirm-action=@{/reminders/{id}/cancel(id=${rem.id})}"
+                            data-confirm-submit="Xác nhận hủy">
+                        Hủy
+                    </button>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

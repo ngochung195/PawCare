@@ -58,6 +58,18 @@
             </th:block>
 
             <th:block sec:authorize="isAuthenticated()">
+                <a th:href="@{/notifications}" class="paw-icon-circle-btn position-relative"
+                   aria-label="Thông báo" title="Thông báo của tôi">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                    </svg>
+                    <span th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                          class="position-absolute top-0 start-100 translate-middle badge rounded-pill"
+                          style="background-color: var(--color-danger); font-size: 10px; min-width: 18px;"
+                          th:text="${unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}">1</span>
+                </a>
+
                 <div class="dropdown">
                     <button type="button" class="paw-user-trigger dropdown-toggle"
                             data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu tài khoản">
@@ -128,6 +140,13 @@
 
                     <a th:href="@{/pets}" class="paw-mobile-nav-link" data-nav-prefix="/pets">Thú cưng</a>
                     <a th:href="@{/care}" class="paw-mobile-nav-link" data-nav-prefix="/care">Lịch chăm sóc</a>
+                    <a th:href="@{/notifications}" class="paw-mobile-nav-link d-flex align-items-center justify-content-between" data-nav-prefix="/notifications">
+                        <span>Thông báo</span>
+                        <span th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                              class="paw-badge paw-badge-danger tabular-nums"
+                              th:text="${unreadNotificationCount}">1</span>
+                    </a>
+                    <a th:href="@{/reminders}" class="paw-mobile-nav-link" data-nav-prefix="/reminders">Quản lý nhắc nhở</a>
                     <a th:href="@{/households}" class="paw-mobile-nav-link" data-nav-prefix="/households">Hộ gia đình</a>
                     <a th:href="@{/invitations}" class="paw-mobile-nav-link" data-nav-prefix="/invitations">Lời mời</a>
                     <a th:href="@{/profile}" class="paw-mobile-nav-link" data-nav-prefix="/profile">Hồ sơ cá nhân</a>

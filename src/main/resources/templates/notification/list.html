@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="notifications-heading">
+    <!-- Page Header -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge">Trung tâm thông báo</span>
+                    <span th:if="${unreadCount > 0}" class="paw-badge paw-badge-danger tabular-nums"
+                          th:text="${unreadCount} + ' chưa đọc'">1 chưa đọc</span>
+                </div>
+                <h1 id="notifications-heading" class="h3 mb-1">
+                    Thông báo <span style="color: var(--color-primary-text);">của tôi</span>
+                </h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Cập nhật các nhắc nhở chăm sóc, tiêm phòng và lịch khám thú y đến hạn.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/reminders}" class="paw-btn paw-btn-secondary">
+                    Quản lý nhắc nhở
+                </a>
+                <form th:if="${unreadCount > 0}" th:action="@{/notifications/read-all}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary">
+                        Đánh dấu tất cả đã đọc
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Filter Pill Tabs -->
+        <nav class="paw-pill-tabs mt-4 pt-3 border-top" aria-label="Lọc trạng thái thông báo">
+            <a th:href="@{/notifications}" class="paw-pill-tab"
+               th:classappend="${selectedStatus == null} ? ' active'">Tất cả</a>
+            <a th:href="@{/notifications(status='UNREAD')}" class="paw-pill-tab"
+               th:classappend="${selectedStatus != null and selectedStatus.name() == 'UNREAD'} ? ' active'">Chưa đọc</a>
+            <a th:href="@{/notifications(status='READ')}" class="paw-pill-tab"
+               th:classappend="${selectedStatus != null and selectedStatus.name() == 'READ'} ? ' active'">Đã đọc</a>
+        </nav>
+    </div>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(notifications)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            'Chưa có thông báo nào',
+            'Khi các nhắc nhở chăm sóc hoặc tiêm phòng đến hạn, hệ thống sẽ tự động gửi thông báo tại đây.',
+            'Quản lý nhắc nhở',
+            '/reminders'
+        )}"></div>
+    </th:block>
+
+    <!-- Notifications List -->
+    <div th:if="${!#lists.isEmpty(notifications)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive"
+                 th:each="notif : ${notifications}"
+                 th:style="${notif.isUnread()} ? 'background: linear-gradient(90deg, #FFFFFF 0%, #FFF7EE 100%); border-color: #FFD1A3;' : ''">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span th:if="${notif.isUnread()}" class="paw-badge">Chưa đọc</span>
+                        <span th:if="${!notif.isUnread()}" class="paw-badge paw-badge-muted">Đã đọc</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${notif.type.displayName}">Lịch chăm sóc</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${notif.householdName}">Hộ gia đình</span>
+                        <span class="tabular-nums" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="${notif.createdAtFormatted()}">01/12/2026 08:00</span>
+                    </div>
+
+                    <h2 class="h6 mb-1">
+                        <a th:href="@{/notifications/{id}(id=${notif.id})}" th:text="${notif.title}">Tiêu đề thông báo</a>
+                    </h2>
+
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);"
+                       th:text="${#strings.abbreviate(notif.message, 180)}">Nội dung</p>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a th:href="@{/notifications/{id}(id=${notif.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">
+                        Xem chi tiết
+                    </a>
+                    <form th:if="${notif.isUnread()}" th:action="@{/notifications/{id}/read(id=${notif.id})}" method="post" class="d-inline">
+                        <button type="submit" class="paw-btn paw-btn-soft paw-btn-sm">Đánh dấu đã đọc</button>
+                    </form>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

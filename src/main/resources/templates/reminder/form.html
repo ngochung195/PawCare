@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="reminder-form-heading">
+    <div class="mb-3">
+        <a th:href="@{/reminders}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại quản lý nhắc nhở
+        </a>
+    </div>
+
+    <div class="paw-card" style="max-width: 820px;">
+        <h1 id="reminder-form-heading" class="h4 mb-1"
+            th:text="${isEdit} ? 'Chỉnh sửa nhắc nhở' : 'Tạo nhắc nhở mới'">
+            Tạo nhắc nhở mới
+        </h1>
+        <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+            Hệ thống sẽ tự động tạo thông báo trong ứng dụng cho người nhận khi đến thời điểm hẹn (theo múi giờ Việt Nam UTC+7).
+        </p>
+
+        <form th:action="${isEdit} ? @{/reminders/{id}/edit(id=${reminderId})} : @{/reminders}"
+              th:object="${reminderForm}" method="post" novalidate>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label for="sourceType" class="paw-label">Loại nhắc nhở <span class="text-danger">*</span></label>
+                    <select id="sourceType" th:field="*{sourceType}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('sourceType')} ? ' is-invalid'">
+                        <option th:each="opt : ${sourceTypeOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Loại</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('sourceType')}" th:errors="*{sourceType}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="petId" class="paw-label">Thú cưng liên quan (tùy chọn)</label>
+                    <select id="petId" th:field="*{petId}" class="paw-select">
+                        <option value="">Không gắn thú cưng cụ thể</option>
+                        <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}">Milo</option>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label for="title" class="paw-label">Tiêu đề nhắc nhở <span class="text-danger">*</span></label>
+                    <input id="title" type="text" th:field="*{title}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('title')} ? ' is-invalid'"
+                           maxlength="150" placeholder="Ví dụ: Đưa Milo đi tiêm nhắc vắc-xin 7 bệnh">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label for="recipientUserId" class="paw-label">Người nhận <span class="text-danger">*</span></label>
+                    <select id="recipientUserId" th:field="*{recipientUserId}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('recipientUserId')} ? ' is-invalid'">
+                        <option th:each="m : ${household.members}" th:value="${m.userId}" th:text="${m.fullName}">Thành viên</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('recipientUserId')}" th:errors="*{recipientUserId}"></div>
+                </div>
+
+                <div class="col-6 col-md-4">
+                    <label for="triggerDate" class="paw-label">Ngày nhắc <span class="text-danger">*</span></label>
+                    <input id="triggerDate" type="date" th:field="*{triggerDate}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('triggerDate')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('triggerDate')}" th:errors="*{triggerDate}"></div>
+                </div>
+
+                <div class="col-6 col-md-4">
+                    <label for="triggerTime" class="paw-label">Giờ nhắc (UTC+7) <span class="text-danger">*</span></label>
+                    <input id="triggerTime" type="time" th:field="*{triggerTime}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('triggerTime')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('triggerTime')}" th:errors="*{triggerTime}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="content" class="paw-label">Nội dung nhắc nhở <span class="text-danger">*</span></label>
+                    <textarea id="content" th:field="*{content}" rows="4" class="paw-textarea"
+                              th:classappend="${#fields.hasErrors('content')} ? ' is-invalid'"
+                              maxlength="2000"
+                              placeholder="Mô tả chi tiết việc cần làm, địa điểm phòng khám hoặc lưu ý đi kèm..."></textarea>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
+                <button type="submit" class="paw-btn paw-btn-primary"
+                        th:text="${isEdit} ? 'Lưu thay đổi' : 'Tạo nhắc nhở'">Tạo nhắc nhở</button>
+                <a th:href="@{/reminders}" class="paw-btn paw-btn-secondary">Hủy bỏ</a>
+            </div>
+        </form>
+    </div>
+</section>
+</body>
+</html>

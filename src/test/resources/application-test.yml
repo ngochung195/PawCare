@@ -12,6 +12,8 @@ spring:
     enabled: false
 
 pawcare:
+  scheduler:
+    enabled: false
   storage:
     upload-dir: ${java.io.tmpdir}/pawcare-test-uploads
   thymeleaf:

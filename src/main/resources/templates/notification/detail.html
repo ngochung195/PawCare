@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="notification-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/notifications}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại danh sách thông báo
+        </a>
+    </div>
+
+    <article class="paw-card" style="max-width: 780px;">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="paw-badge" th:text="${notification.type.displayName}">Lịch chăm sóc</span>
+            <span class="paw-badge paw-badge-muted" th:text="${notification.householdName}">Hộ gia đình</span>
+            <span class="paw-badge paw-badge-success">Đã đọc</span>
+        </div>
+
+        <h1 id="notification-detail-heading" class="h3 mb-2" th:text="${notification.title}">Tiêu đề thông báo</h1>
+
+        <div class="d-flex flex-wrap gap-3 mb-4 pb-3 border-bottom"
+             style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+            <span>Thời gian nhận: <strong class="tabular-nums" th:text="${notification.createdAtFormatted()}">01/12/2026 08:00</strong></span>
+            <span th:if="${notification.readAtFormatted() != null}">
+                Đã đọc lúc: <strong class="tabular-nums" th:text="${notification.readAtFormatted()}">01/12/2026 08:05</strong>
+            </span>
+        </div>
+
+        <div class="p-3 rounded-3 border mb-4"
+             style="background-color: var(--color-surface-subtle); white-space: pre-line; line-height: 1.7;"
+             th:text="${notification.message}">Nội dung chi tiết</div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a th:if="${notification.targetUrl != null and !#strings.isEmpty(notification.targetUrl)}"
+               th:href="@{${notification.targetUrl}}" class="paw-btn paw-btn-primary">
+                Đi tới mục liên quan &rarr;
+            </a>
+            <a th:href="@{/notifications}" class="paw-btn paw-btn-secondary">Quay lại danh sách</a>
+        </div>
+    </article>
+</section>
+</body>
+</html>
