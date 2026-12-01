@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Tổng quan sức khỏe thú cưng">
+    <div th:replace="~{health/_header :: healthHeader(${pet}, ${activeHealthTab})}"></div>
+
+    <!-- Overview Stat Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Hồ sơ sức khỏe đang theo dõi
+                </div>
+                <div class="display-6 fw-bold tabular-nums mt-1" style="color: var(--color-text-primary);"
+                     th:text="${overview.totalActiveRecords}">0</div>
+                <a th:href="@{/pets/{id}/health/records(id=${pet.id})}"
+                   class="d-inline-block mt-2 fw-semibold" style="font-size: var(--text-xs);">
+                    Xem tất cả hồ sơ &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-4">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Mũi tiêm phòng đã ghi nhận
+                </div>
+                <div class="display-6 fw-bold tabular-nums mt-1" style="color: var(--color-success-text);"
+                     th:text="${overview.totalActiveVaccinations}">0</div>
+                <a th:href="@{/pets/{id}/health/vaccinations(id=${pet.id})}"
+                   class="d-inline-block mt-2 fw-semibold" style="font-size: var(--text-xs);">
+                    Mở sổ tiêm phòng &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-4">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Lịch hẹn / tiêm nhắc sắp tới
+                </div>
+                <div class="display-6 fw-bold tabular-nums mt-1" style="color: var(--color-primary-text);"
+                     th:text="${overview.upcomingMilestonesCount}">0</div>
+                <div class="mt-2" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    Tính theo ngày tái khám &amp; tiêm nhắc dự kiến
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Allergies & Chronic Conditions Highlight -->
+    <div th:if="${!#lists.isEmpty(overview.allergiesAndConditions)}" class="paw-card mb-4"
+         style="border-left: 4px solid var(--color-danger);">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 mb-0">Dị ứng &amp; Bệnh nền cần lưu ý</h2>
+            <span class="paw-badge paw-badge-danger"
+                  th:text="${#lists.size(overview.allergiesAndConditions)} + ' mục lưu ý'">1 mục lưu ý</span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-md-6" th:each="item : ${overview.allergiesAndConditions}">
+                <div class="p-3 rounded-3 border" style="background-color: var(--color-surface-subtle);">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <span class="paw-badge"
+                              th:classappend="${item.recordType.name() == 'ALLERGY'} ? ' paw-badge-danger' : ' paw-badge-warning'"
+                              th:text="${item.recordType.displayName}">Dị ứng</span>
+                        <span class="tabular-nums" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="${item.visitDateFormatted()}">01/01/2026</span>
+                    </div>
+                    <h3 class="h6 mb-1">
+                        <a th:href="@{/pets/{petId}/health/records/{rid}(petId=${pet.id},rid=${item.id})}"
+                           th:text="${item.title}">Tiêu đề</a>
+                    </h3>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);"
+                       th:text="${#strings.abbreviate(item.description, 120)}">Mô tả</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Combined Chronological Health Timeline -->
+    <div class="paw-card">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <div>
+                <h2 class="h5 mb-1">Dòng thời gian sức khỏe</h2>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Tổng hợp lịch sử khám bệnh, ghi chú chăm sóc và tiêm phòng theo thứ tự mới nhất.
+                </p>
+            </div>
+            <span class="paw-badge paw-badge-muted tabular-nums"
+                  th:text="${#lists.size(overview.timeline)} + ' sự kiện'">0 sự kiện</span>
+        </div>
+
+        <th:block th:if="${#lists.isEmpty(overview.timeline)}">
+            <div th:replace="~{fragments/empty-state :: emptyState(
+                'Chưa có lịch sử sức khỏe nào',
+                'Hãy bắt đầu ghi nhận lần khám thú y, dị ứng hoặc mũi tiêm phòng đầu tiên cho thú cưng của bạn.',
+                ${!pet.isArchived()} ? 'Thêm hồ sơ sức khỏe' : null,
+                ${!pet.isArchived()} ? ('/pets/' + ${pet.id} + '/health/records/new') : null
+            )}"></div>
+        </th:block>
+
+        <div th:if="${!#lists.isEmpty(overview.timeline)}" class="paw-timeline">
+            <article class="paw-timeline-item" th:each="item : ${overview.timeline}">
+                <div class="p-3 rounded-3 border" style="background-color: var(--color-surface);">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="paw-badge"
+                                  th:classappend="${item.badgeVariant == 'danger'} ? ' paw-badge-danger' : (${item.badgeVariant == 'warning'} ? ' paw-badge-warning' : (${item.badgeVariant == 'success'} ? ' paw-badge-success' : (${item.badgeVariant == 'muted'} ? ' paw-badge-muted' : '')))"
+                                  th:text="${item.categoryLabel}">Khám thú y</span>
+                            <span class="fw-semibold tabular-nums" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                  th:text="${item.eventDateFormatted()}">01/01/2026</span>
+                        </div>
+
+                        <span th:if="${item.nextDateFormatted() != null}" class="paw-badge paw-badge-warning tabular-nums">
+                            <span th:text="${item.nextDateLabel}">Dự kiến</span>:&nbsp;<span th:text="${item.nextDateFormatted()}">01/06/2026</span>
+                        </span>
+                    </div>
+
+                    <h3 class="h6 mb-1">
+                        <a th:if="${item.isRecord()}"
+                           th:href="@{/pets/{petId}/health/records/{rid}(petId=${pet.id},rid=${item.id})}"
+                           th:text="${item.title}">Tiêu đề hồ sơ</a>
+                        <a th:if="${!item.isRecord()}"
+                           th:href="@{/pets/{petId}/health/vaccinations(petId=${pet.id})}"
+                           th:text="${item.title}">Tên vắc-xin</a>
+                    </h3>
+
+                    <p class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary); white-space: pre-line;"
+                       th:text="${#strings.abbreviate(item.summary, 220)}">Nội dung tóm tắt</p>
+
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top"
+                         style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        <span>Nguồn: <strong th:text="${item.sourceLabel}">Phòng khám thú y</strong></span>
+                        <span>Ghi nhận bởi <strong th:text="${item.recordedByName}">Thành viên</strong></span>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+</body>
+</html>

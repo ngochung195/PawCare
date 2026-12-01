@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Danh sách hồ sơ sức khỏe">
+    <div th:replace="~{health/_header :: healthHeader(${pet}, ${activeHealthTab})}"></div>
+
+    <!-- Active / Archived Status Tabs -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div class="paw-pill-tabs" role="tablist" aria-label="Trạng thái hồ sơ sức khỏe">
+            <a th:href="@{/pets/{id}/health/records(id=${pet.id},status='ACTIVE',type=${selectedType},from=${fromDate},to=${toDate},q=${keyword})}"
+               class="paw-pill-tab"
+               th:classappend="${selectedStatus.name() == 'ACTIVE'} ? ' active'">
+                Đang hiển thị
+            </a>
+            <a th:href="@{/pets/{id}/health/records(id=${pet.id},status='ARCHIVED',type=${selectedType},from=${fromDate},to=${toDate},q=${keyword})}"
+               class="paw-pill-tab"
+               th:classappend="${selectedStatus.name() == 'ARCHIVED'} ? ' active'">
+                Đã lưu trữ
+            </a>
+        </div>
+
+        <span class="paw-badge paw-badge-muted tabular-nums"
+              th:text="${#lists.size(records)} + ' hồ sơ'">0 hồ sơ</span>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <form th:action="@{/pets/{id}/health/records(id=${pet.id})}" method="get" class="paw-filter-bar">
+        <input type="hidden" name="status" th:value="${selectedStatus.name()}">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="filter-q" class="paw-label">Tìm theo tiêu đề, mô tả hoặc cơ sở</label>
+                <input id="filter-q" type="text" name="q" class="paw-input"
+                       th:value="${keyword}" placeholder="Ví dụ: khám định kỳ, dị ứng...">
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2">
+                <label for="filter-type" class="paw-label">Loại hồ sơ</label>
+                <select id="filter-type" name="type" class="paw-select">
+                    <option value="">Tất cả loại</option>
+                    <option th:each="opt : ${recordTypeOptions}"
+                            th:value="${opt.name()}"
+                            th:text="${opt.displayName}"
+                            th:selected="${selectedType == opt}">Loại</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="filter-from" class="paw-label">Từ ngày</label>
+                <input id="filter-from" type="date" name="from" class="paw-input" th:value="${fromDate}">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="filter-to" class="paw-label">Đến ngày</label>
+                <input id="filter-to" type="date" name="to" class="paw-input" th:value="${toDate}">
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/pets/{id}/health/records(id=${pet.id},status=${selectedStatus.name()})}"
+                   class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(records)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            ${selectedStatus.name() == 'ARCHIVED'} ? 'Chưa có hồ sơ sức khỏe nào được lưu trữ' : 'Không tìm thấy hồ sơ sức khỏe phù hợp',
+            ${selectedStatus.name() == 'ARCHIVED'} ? 'Các hồ sơ sức khỏe khi lưu trữ sẽ xuất hiện tại đây để bạn luôn có thể tra cứu lại.' : 'Bạn có thể điều chỉnh bộ lọc hoặc thêm hồ sơ sức khỏe mới cho thú cưng.',
+            ${selectedStatus.name() == 'ACTIVE' and !pet.isArchived()} ? 'Thêm hồ sơ sức khỏe' : null,
+            ${selectedStatus.name() == 'ACTIVE' and !pet.isArchived()} ? ('/pets/' + ${pet.id} + '/health/records/new') : null
+        )}"></div>
+    </th:block>
+
+    <!-- Health Record Cards -->
+    <div th:if="${!#lists.isEmpty(records)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive" th:each="rec : ${records}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge"
+                              th:classappend="${rec.recordType.name() == 'ALLERGY'} ? ' paw-badge-danger' : (${rec.recordType.name() == 'CHRONIC_CONDITION'} ? ' paw-badge-warning' : (${rec.recordType.name() == 'CARE_NOTE'} ? ' paw-badge-muted' : ''))"
+                              th:text="${rec.recordType.displayName}">Khám thú y</span>
+                        <span th:if="${rec.isArchived()}" class="paw-badge paw-badge-muted">Đã lưu trữ</span>
+                        <span class="tabular-nums fw-semibold" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="'Ngày khám/ghi nhận: ' + ${rec.visitDateFormatted()}">01/01/2026</span>
+                        <span th:if="${rec.followUpDateFormatted() != null}"
+                              class="paw-badge paw-badge-warning tabular-nums"
+                              th:text="'Tái khám: ' + ${rec.followUpDateFormatted()}">Tái khám</span>
+                    </div>
+
+                    <h2 class="h5 mb-1">
+                        <a th:href="@{/pets/{petId}/health/records/{rid}(petId=${pet.id},rid=${rec.id})}"
+                           th:text="${rec.title}">Tiêu đề hồ sơ</a>
+                    </h2>
+
+                    <p class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary);"
+                       th:text="${#strings.abbreviate(rec.description, 200)}">Nội dung</p>
+
+                    <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        <span>Nguồn: <strong th:text="${rec.sourceType.displayName}">Phòng khám thú y</strong>
+                            <span th:if="${rec.sourceName != null and !#strings.isEmpty(rec.sourceName)}"
+                                  th:text="' (' + ${rec.sourceName} + ')'"></span>
+                        </span>
+                        <span>Người ghi nhận: <strong th:text="${rec.recordedByName}">Thành viên</strong></span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a th:href="@{/pets/{petId}/health/records/{rid}(petId=${pet.id},rid=${rec.id})}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm">Xem chi tiết</a>
+                    <a th:if="${!rec.isArchived() and !pet.isArchived()}"
+                       th:href="@{/pets/{petId}/health/records/{rid}/edit(petId=${pet.id},rid=${rec.id})}"
+                       class="paw-btn paw-btn-soft paw-btn-sm">Chỉnh sửa</a>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

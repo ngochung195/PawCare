@@ -393,7 +393,8 @@
 }
 
 /* 7. Forms, Search Input & Image Preview */
-.paw-form-label {
+.paw-form-label,
+.paw-label {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -403,7 +404,10 @@
   margin-bottom: var(--space-2);
 }
 
-.paw-input {
+.paw-input,
+.paw-select,
+.paw-textarea {
+  display: block;
   width: 100%;
   min-height: var(--control-height);
   padding: 0.6rem 1rem;
@@ -414,6 +418,24 @@
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.paw-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 2.5rem;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23756B63' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 16px 16px;
+}
+
+.paw-textarea {
+  min-height: 112px;
+  line-height: 1.6;
+  resize: vertical;
 }
 
 .paw-input-pill {
@@ -438,22 +460,32 @@
   padding-left: 2.65rem;
 }
 
-.paw-input::placeholder {
+.paw-input::placeholder,
+.paw-textarea::placeholder {
   color: var(--color-text-placeholder);
 }
 
-.paw-input:focus {
+.paw-input:focus,
+.paw-select:focus,
+.paw-textarea:focus {
   outline: none;
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(255, 121, 0, 0.18);
 }
 
-.paw-input.is-invalid {
+.paw-input.is-invalid,
+.paw-select.is-invalid,
+.paw-textarea.is-invalid {
   border-color: var(--color-danger);
+}
+
+.paw-input.is-invalid {
   background-image: none;
 }
 
-.paw-input.is-invalid:focus {
+.paw-input.is-invalid:focus,
+.paw-select.is-invalid:focus,
+.paw-textarea.is-invalid:focus {
   box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.18);
 }
 

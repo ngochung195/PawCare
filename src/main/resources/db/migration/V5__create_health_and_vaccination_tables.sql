@@ -1,0 +1,53 @@
+-- Phase 4: Health Records and Vaccinations tables
+
+CREATE TABLE IF NOT EXISTS health_records (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    household_id BIGINT NOT NULL,
+    pet_id BIGINT NOT NULL,
+    record_type VARCHAR(30) NOT NULL,
+    title VARCHAR(150) NOT NULL,
+    description TEXT NOT NULL,
+    source_type VARCHAR(30) NOT NULL DEFAULT 'OWNER',
+    source_name VARCHAR(150) NULL,
+    visit_date DATE NOT NULL,
+    follow_up_date DATE NULL,
+    recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    archived_at TIMESTAMP NULL,
+    created_by BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT pk_health_records PRIMARY KEY (id),
+    CONSTRAINT fk_hr_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_hr_pet FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_hr_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_hr_followup_date CHECK (follow_up_date IS NULL OR follow_up_date >= visit_date),
+    INDEX idx_hr_pet_visit_date (pet_id, visit_date DESC),
+    INDEX idx_hr_household_followup (household_id, follow_up_date),
+    INDEX idx_hr_pet_type_status (pet_id, record_type, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS vaccinations (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    household_id BIGINT NOT NULL,
+    pet_id BIGINT NOT NULL,
+    vaccine_name VARCHAR(150) NOT NULL,
+    vaccinated_date DATE NOT NULL,
+    next_due_date DATE NULL,
+    clinic_name VARCHAR(150) NULL,
+    batch_number VARCHAR(80) NULL,
+    source_type VARCHAR(30) NOT NULL DEFAULT 'VET_CLINIC',
+    notes TEXT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    archived_at TIMESTAMP NULL,
+    created_by BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT pk_vaccinations PRIMARY KEY (id),
+    CONSTRAINT fk_vac_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_vac_pet FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_vac_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_vac_dates CHECK (next_due_date IS NULL OR next_due_date >= vaccinated_date),
+    INDEX idx_vac_pet_date (pet_id, vaccinated_date DESC),
+    INDEX idx_vac_household_next_due (household_id, next_due_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

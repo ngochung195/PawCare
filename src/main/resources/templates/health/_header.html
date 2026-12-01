@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="healthHeader(pet, activeHealthTab)">
+    <div class="mb-3">
+        <a th:href="@{/pets/{id}(id=${pet.id})}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại hồ sơ <span th:text="${pet.name}">thú cưng</span>
+        </a>
+    </div>
+
+    <div th:if="${pet.isArchived()}" class="paw-alert paw-alert-warning" role="status">
+        <div class="paw-alert-body">
+            <span>Thú cưng này đang ở trạng thái <strong>Đã lưu trữ</strong> (chỉ xem). Bạn vẫn có thể tra cứu toàn bộ lịch sử sức khỏe và tiêm phòng.</span>
+        </div>
+    </div>
+
+    <!-- Pet Context Header -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="paw-pet-photo-wrap" style="width: 72px; height: 72px; border-radius: 14px;">
+                    <img th:src="${pet.displayAvatarUrl()}"
+                         th:alt="'Ảnh của ' + ${pet.name}"
+                         th:attr="data-fallback=${pet.fallbackAvatarPath()}"
+                         onerror="this.onerror=null;this.src=this.dataset.fallback;">
+                </div>
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="paw-badge" th:text="${pet.species.displayName}">Chó</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${pet.householdName}">Hộ gia đình</span>
+                    </div>
+                    <h1 class="h3 mb-0">
+                        Sức khỏe của <span style="color: var(--color-primary-text);" th:text="${pet.name}">Milo</span>
+                    </h1>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${!pet.isArchived()}">
+                <a th:href="@{/pets/{id}/health/records/new(id=${pet.id})}" class="paw-btn paw-btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 5v14"/>
+                        <path d="M5 12h14"/>
+                    </svg>
+                    <span>Thêm hồ sơ sức khỏe</span>
+                </a>
+                <a th:href="@{/pets/{id}/health/vaccinations/new(id=${pet.id})}" class="paw-btn paw-btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m18 2 4 4"/>
+                        <path d="m17 7 3-3"/>
+                        <path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/>
+                        <path d="m9 11 4 4"/>
+                        <path d="m5 19-3 3"/>
+                    </svg>
+                    <span>Ghi nhận tiêm phòng</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Health Module Navigation Tabs -->
+        <nav class="paw-pill-tabs mt-4 pt-3 border-top" aria-label="Điều hướng sức khỏe thú cưng">
+            <a th:href="@{/pets/{id}/health(id=${pet.id})}"
+               class="paw-pill-tab"
+               th:classappend="${activeHealthTab == 'overview'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12h4l3-9 4 18 3-9h4"/>
+                </svg>
+                <span>Tổng quan &amp; Dòng thời gian</span>
+            </a>
+            <a th:href="@{/pets/{id}/health/records(id=${pet.id})}"
+               class="paw-pill-tab"
+               th:classappend="${activeHealthTab == 'records'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <path d="M14 2v6h6"/>
+                    <path d="M16 13H8"/>
+                    <path d="M16 17H8"/>
+                </svg>
+                <span>Hồ sơ sức khỏe</span>
+            </a>
+            <a th:href="@{/pets/{id}/health/vaccinations(id=${pet.id})}"
+               class="paw-pill-tab"
+               th:classappend="${activeHealthTab == 'vaccinations'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span>Sổ tiêm phòng</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Medical Disclaimer Banner -->
+    <div class="paw-alert paw-alert-info mb-4" role="note">
+        <div class="paw-alert-body d-flex align-items-start gap-2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0 mt-1" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 16v-4"/>
+                <path d="M12 8h.01"/>
+            </svg>
+            <span style="font-size: var(--text-sm);">
+                <strong>Lưu ý y tế:</strong> PawCare chỉ là sổ theo dõi thông tin sức khỏe do thành viên gia đình ghi nhận; hệ thống <strong>không</strong> tự động chẩn đoán, không kê đơn thuốc và không thay thế tư vấn của bác sĩ thú y.
+            </span>
+        </div>
+    </div>
+</div>
+</body>
+</html>

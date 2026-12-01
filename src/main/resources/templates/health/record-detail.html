@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="record-detail-heading">
+    <div th:replace="~{health/_header :: healthHeader(${pet}, ${activeHealthTab})}"></div>
+
+    <div class="mb-3">
+        <a th:href="@{/pets/{id}/health/records(id=${pet.id})}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại danh sách hồ sơ sức khỏe
+        </a>
+    </div>
+
+    <div th:if="${record.isArchived()}" class="paw-alert paw-alert-warning" role="status">
+        <div class="paw-alert-body">
+            <span>Hồ sơ sức khỏe này đang ở trạng thái <strong>Đã lưu trữ</strong>. Toàn bộ dữ liệu lịch sử vẫn được bảo toàn.</span>
+        </div>
+    </div>
+
+    <article class="paw-card">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 pb-3 mb-4 border-bottom">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="paw-badge"
+                          th:classappend="${record.recordType.name() == 'ALLERGY'} ? ' paw-badge-danger' : (${record.recordType.name() == 'CHRONIC_CONDITION'} ? ' paw-badge-warning' : (${record.recordType.name() == 'CARE_NOTE'} ? ' paw-badge-muted' : ''))"
+                          th:text="${record.recordType.displayName}">Khám thú y</span>
+                    <span th:if="${record.isArchived()}" class="paw-badge paw-badge-muted">Đã lưu trữ</span>
+                </div>
+                <h2 id="record-detail-heading" class="h3 mb-1" th:text="${record.title}">Tiêu đề hồ sơ</h2>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    Ghi nhận lúc <span class="tabular-nums fw-semibold" th:text="${record.recordedAtFormatted()}">01/01/2026 09:00</span>
+                    bởi <strong th:text="${record.recordedByName}">Thành viên</strong>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${!pet.isArchived()}">
+                <a th:if="${!record.isArchived()}"
+                   th:href="@{/pets/{petId}/health/records/{rid}/edit(petId=${pet.id},rid=${record.id})}"
+                   class="paw-btn paw-btn-primary">Chỉnh sửa</a>
+
+                <button th:if="${!record.isArchived()}" type="button"
+                        class="paw-btn paw-btn-danger-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Lưu trữ hồ sơ sức khỏe"
+                        th:attr="data-confirm-message='Hồ sơ này sẽ được chuyển sang mục Đã lưu trữ và vẫn giữ nguyên dữ liệu lịch sử. Bạn có muốn tiếp tục?',
+                                 data-confirm-action=@{/pets/{petId}/health/records/{rid}/archive(petId=${pet.id},rid=${record.id})}"
+                        data-confirm-submit="Lưu trữ hồ sơ">
+                    Lưu trữ
+                </button>
+
+                <form th:if="${record.isArchived()}"
+                      th:action="@{/pets/{petId}/health/records/{rid}/restore(petId=${pet.id},rid=${record.id})}"
+                      method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary">Khôi phục hồ sơ</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Metadata Grid -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Ngày khám / ghi nhận</div>
+                    <div class="fw-bold tabular-nums" th:text="${record.visitDateFormatted()}">01/01/2026</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Ngày tái khám dự kiến</div>
+                    <div class="fw-bold tabular-nums"
+                         th:text="${record.followUpDateFormatted() != null ? record.followUpDateFormatted() : 'Không có'}">Không có</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Nguồn thông tin</div>
+                    <div class="fw-bold" th:text="${record.sourceType.displayName}">Phòng khám thú y</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Phòng khám / Bác sĩ</div>
+                    <div class="fw-bold"
+                         th:text="${record.sourceName != null and !#strings.isEmpty(record.sourceName) ? record.sourceName : 'Không ghi rõ'}">Không ghi rõ</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Description Body -->
+        <div>
+            <h3 class="h6 mb-2">Nội dung chi tiết</h3>
+            <div class="p-3 rounded-3 border" style="background-color: var(--color-surface-subtle); white-space: pre-line; line-height: 1.7;"
+                 th:text="${record.description}">Nội dung chi tiết</div>
+        </div>
+    </article>
+</section>
+</body>
+</html>

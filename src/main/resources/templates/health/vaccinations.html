@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Sổ tiêm phòng thú cưng">
+    <div th:replace="~{health/_header :: healthHeader(${pet}, ${activeHealthTab})}"></div>
+
+    <!-- Active / Archived Tabs -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div class="paw-pill-tabs" role="tablist" aria-label="Trạng thái lịch sử tiêm phòng">
+            <a th:href="@{/pets/{id}/health/vaccinations(id=${pet.id},status='ACTIVE')}"
+               class="paw-pill-tab"
+               th:classappend="${selectedStatus.name() == 'ACTIVE'} ? ' active'">
+                Đang hiển thị
+            </a>
+            <a th:href="@{/pets/{id}/health/vaccinations(id=${pet.id},status='ARCHIVED')}"
+               class="paw-pill-tab"
+               th:classappend="${selectedStatus.name() == 'ARCHIVED'} ? ' active'">
+                Đã lưu trữ
+            </a>
+        </div>
+
+        <span class="paw-badge paw-badge-muted tabular-nums"
+              th:text="${#lists.size(vaccinations)} + ' mũi tiêm'">0 mũi tiêm</span>
+    </div>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(vaccinations)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            ${selectedStatus.name() == 'ARCHIVED'} ? 'Chưa có mũi tiêm nào được lưu trữ' : 'Chưa có lịch sử tiêm phòng',
+            ${selectedStatus.name() == 'ARCHIVED'} ? 'Các mũi tiêm khi lưu trữ sẽ nằm tại đây để bảo toàn sổ tiêm chủng.' : 'Ghi nhận các mũi tiêm phòng đã thực hiện và ngày tiêm nhắc lại dự kiến cho thú cưng.',
+            ${selectedStatus.name() == 'ACTIVE' and !pet.isArchived()} ? 'Ghi nhận mũi tiêm đầu tiên' : null,
+            ${selectedStatus.name() == 'ACTIVE' and !pet.isArchived()} ? ('/pets/' + ${pet.id} + '/health/vaccinations/new') : null
+        )}"></div>
+    </th:block>
+
+    <!-- Vaccination Cards -->
+    <div th:if="${!#lists.isEmpty(vaccinations)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive" th:each="vac : ${vaccinations}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge paw-badge-success">Tiêm phòng</span>
+                        <span th:if="${vac.isArchived()}" class="paw-badge paw-badge-muted">Đã lưu trữ</span>
+                        <span th:if="${vac.isOverdue()}" class="paw-badge paw-badge-danger">Quá hạn tiêm nhắc</span>
+                        <span th:if="${vac.isDueSoon()}" class="paw-badge paw-badge-warning">Sắp đến lịch tiêm nhắc</span>
+                    </div>
+
+                    <h2 class="h5 mb-2" th:text="${vac.vaccineName}">Vắc-xin 7 bệnh</h2>
+
+                    <div class="row g-2 mb-2" style="font-size: var(--text-sm);">
+                        <div class="col-12 col-sm-6 col-lg-3">
+                            <span style="color: var(--color-text-secondary);">Ngày tiêm: </span>
+                            <strong class="tabular-nums" th:text="${vac.vaccinatedDateFormatted()}">01/01/2026</strong>
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-3">
+                            <span style="color: var(--color-text-secondary);">Tiêm nhắc dự kiến: </span>
+                            <strong class="tabular-nums"
+                                    th:text="${vac.nextDueDateFormatted() != null ? vac.nextDueDateFormatted() : 'Không có'}">Không có</strong>
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-3">
+                            <span style="color: var(--color-text-secondary);">Cơ sở thú y: </span>
+                            <strong th:text="${vac.clinicName != null and !#strings.isEmpty(vac.clinicName) ? vac.clinicName : 'Không ghi rõ'}">Phòng khám</strong>
+                        </div>
+                        <div class="col-12 col-sm-6 col-lg-3" th:if="${vac.batchNumber != null and !#strings.isEmpty(vac.batchNumber)}">
+                            <span style="color: var(--color-text-secondary);">Số lô: </span>
+                            <strong class="tabular-nums" th:text="${vac.batchNumber}">LOT-01</strong>
+                        </div>
+                    </div>
+
+                    <p th:if="${vac.notes != null and !#strings.isEmpty(vac.notes)}"
+                       class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary); white-space: pre-line;"
+                       th:text="${vac.notes}">Ghi chú</p>
+
+                    <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        <span>Nguồn: <strong th:text="${vac.sourceType.displayName}">Phòng khám thú y</strong></span>
+                        <span>Người ghi nhận: <strong th:text="${vac.recordedByName}">Thành viên</strong></span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2" th:if="${!pet.isArchived()}">
+                    <a th:if="${!vac.isArchived()}"
+                       th:href="@{/pets/{petId}/health/vaccinations/{vid}/edit(petId=${pet.id},vid=${vac.id})}"
+                       class="paw-btn paw-btn-soft paw-btn-sm">Chỉnh sửa</a>
+
+                    <button th:if="${!vac.isArchived()}" type="button"
+                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Lưu trữ lịch sử tiêm phòng"
+                            th:attr="data-confirm-message='Mũi tiêm ' + ${vac.vaccineName} + ' sẽ chuyển sang mục Đã lưu trữ (vẫn bảo toàn dữ liệu cũ). Bạn có muốn tiếp tục?',
+                                     data-confirm-action=@{/pets/{petId}/health/vaccinations/{vid}/archive(petId=${pet.id},vid=${vac.id})}"
+                            data-confirm-submit="Lưu trữ">
+                        Lưu trữ
+                    </button>
+
+                    <form th:if="${vac.isArchived()}"
+                          th:action="@{/pets/{petId}/health/vaccinations/{vid}/restore(petId=${pet.id},vid=${vac.id})}"
+                          method="post" class="d-inline">
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Khôi phục</button>
+                    </form>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

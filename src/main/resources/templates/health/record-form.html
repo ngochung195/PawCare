@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="record-form-heading">
+    <div th:replace="~{health/_header :: healthHeader(${pet}, ${activeHealthTab})}"></div>
+
+    <div class="mb-3">
+        <a th:href="${isEdit} ? @{/pets/{petId}/health/records/{rid}(petId=${pet.id},rid=${recordId})} : @{/pets/{petId}/health/records(petId=${pet.id})}"
+           class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại
+        </a>
+    </div>
+
+    <div class="paw-card" style="max-width: 820px;">
+        <h2 id="record-form-heading" class="h4 mb-1"
+            th:text="${isEdit} ? 'Chỉnh sửa hồ sơ sức khỏe' : 'Thêm hồ sơ sức khỏe mới'">
+            Thêm hồ sơ sức khỏe mới
+        </h2>
+        <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+            Ghi nhận thông tin khám thú y, dị ứng, bệnh nền hoặc lưu ý chăm sóc để các thành viên trong hộ gia đình cùng theo dõi.
+        </p>
+
+        <form th:action="${isEdit} ? @{/pets/{petId}/health/records/{rid}/edit(petId=${pet.id},rid=${recordId})} : @{/pets/{petId}/health/records(petId=${pet.id})}"
+              th:object="${recordForm}" method="post" novalidate>
+
+            <div th:if="${#fields.hasGlobalErrors()}" class="paw-alert paw-alert-danger mb-4" role="alert">
+                <div class="paw-alert-body">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Lỗi dữ liệu</div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label for="recordType" class="paw-label">Loại hồ sơ <span class="text-danger">*</span></label>
+                    <select id="recordType" th:field="*{recordType}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('recordType')} ? ' is-invalid'">
+                        <option th:each="opt : ${recordTypeOptions}"
+                                th:value="${opt.name()}"
+                                th:text="${opt.displayName}">Khám thú y</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('recordType')}" th:errors="*{recordType}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="sourceType" class="paw-label">Nguồn thông tin <span class="text-danger">*</span></label>
+                    <select id="sourceType" th:field="*{sourceType}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('sourceType')} ? ' is-invalid'">
+                        <option th:each="opt : ${sourceTypeOptions}"
+                                th:value="${opt.name()}"
+                                th:text="${opt.displayName}">Chủ nuôi ghi nhận</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('sourceType')}" th:errors="*{sourceType}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="title" class="paw-label">Tiêu đề <span class="text-danger">*</span></label>
+                    <input id="title" type="text" th:field="*{title}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('title')} ? ' is-invalid'"
+                           maxlength="150" placeholder="Ví dụ: Khám tổng quát định kỳ tháng 5">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="visitDate" class="paw-label">Ngày khám / ghi nhận <span class="text-danger">*</span></label>
+                    <input id="visitDate" type="date" th:field="*{visitDate}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('visitDate')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('visitDate')}" th:errors="*{visitDate}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="followUpDate" class="paw-label">Ngày tái khám dự kiến (nếu có)</label>
+                    <input id="followUpDate" type="date" th:field="*{followUpDate}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('followUpDate')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('followUpDate')}" th:errors="*{followUpDate}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="sourceName" class="paw-label">Tên phòng khám / Bác sĩ thú y (tùy chọn)</label>
+                    <input id="sourceName" type="text" th:field="*{sourceName}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('sourceName')} ? ' is-invalid'"
+                           maxlength="150" placeholder="Ví dụ: Phòng khám thú y PetHealth – BS. Minh">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('sourceName')}" th:errors="*{sourceName}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="description" class="paw-label">Nội dung chi tiết <span class="text-danger">*</span></label>
+                    <textarea id="description" th:field="*{description}" rows="5" class="paw-textarea"
+                              th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                              maxlength="3000"
+                              placeholder="Ghi chú biểu hiện, kết quả kiểm tra từ bác sĩ thú y hoặc hướng dẫn chăm sóc tại nhà..."></textarea>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
+                <button type="submit" class="paw-btn paw-btn-primary"
+                        th:text="${isEdit} ? 'Lưu thay đổi' : 'Lưu hồ sơ sức khỏe'">Lưu hồ sơ sức khỏe</button>
+                <a th:href="${isEdit} ? @{/pets/{petId}/health/records/{rid}(petId=${pet.id},rid=${recordId})} : @{/pets/{petId}/health/records(petId=${pet.id})}"
+                   class="paw-btn paw-btn-secondary">Hủy bỏ</a>
+            </div>
+        </form>
+    </div>
+</section>
+</body>
+</html>
