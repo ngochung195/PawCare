@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Lịch chăm sóc theo ngày">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <!-- Date & Pet Filter Bar -->
+    <form th:action="@{/care}" method="get" class="paw-filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="daily-date" class="paw-label">Chọn ngày xem lịch</label>
+                <div class="d-flex gap-2">
+                    <a th:href="@{/care(date=${prevDate},petId=${selectedPetId})}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm" title="Ngày trước">&larr;</a>
+                    <input id="daily-date" type="date" name="date" class="paw-input" th:value="${selectedDate}">
+                    <a th:href="@{/care(date=${nextDate},petId=${selectedPetId})}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm" title="Ngày sau">&rarr;</a>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label for="daily-pet" class="paw-label">Lọc theo thú cưng</label>
+                <select id="daily-pet" name="petId" class="paw-select">
+                    <option value="">Tất cả thú cưng</option>
+                    <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}"
+                            th:selected="${selectedPetId != null and selectedPetId == p.id}">Milo</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4 d-flex flex-wrap gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary">Xem lịch</button>
+                <a th:href="@{/care}" class="paw-btn paw-btn-secondary">Hôm nay</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(tasks)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            'Không có công việc chăm sóc nào trong ngày này',
+            'Bạn có thể chọn ngày khác hoặc tạo thêm lịch chăm sóc mới cho thú cưng trong hộ gia đình.',
+            ${!household.isLocked()} ? 'Tạo lịch chăm sóc' : null,
+            ${!household.isLocked()} ? '/care/tasks/new' : null
+        )}"></div>
+    </th:block>
+
+    <!-- Daily Tasks List -->
+    <div th:if="${!#lists.isEmpty(tasks)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive" th:each="task : ${tasks}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge tabular-nums" th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${task.petName}">Milo</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${task.taskType.displayName}">Cho ăn</span>
+                        <span class="paw-badge"
+                              th:classappend="${task.priority.name() == 'HIGH'} ? ' paw-badge-danger' : (${task.priority.name() == 'MEDIUM'} ? ' paw-badge-warning' : ' paw-badge-muted')"
+                              th:text="'Ưu tiên: ' + ${task.priority.displayName}">Ưu tiên</span>
+                        <span th:if="${task.isOverdue()}" class="paw-badge paw-badge-danger">Quá hạn</span>
+                    </div>
+
+                    <h2 class="h5 mb-1">
+                        <a th:href="@{/care/tasks/{id}(id=${task.id})}" th:text="${task.title}">Cho ăn sáng</a>
+                    </h2>
+
+                    <p th:if="${task.description != null and !#strings.isEmpty(task.description)}"
+                       class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary);"
+                       th:text="${#strings.abbreviate(task.description, 160)}">Mô tả</p>
+
+                    <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        <span>Ngày đến hạn: <strong class="tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</strong></span>
+                        <span>Lặp lại: <strong th:text="${task.recurrenceLabel()}">Hàng ngày</strong></span>
+                        <span>Phụ trách: <strong th:text="${task.assignedToName != null ? task.assignedToName : 'Chưa phân công'}">Thành viên</strong></span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <form th:if="${task.isPending() and !household.isLocked()}"
+                          th:action="@{/care/tasks/{id}/complete(id=${task.id})}" method="post" class="d-inline">
+                        <input type="hidden" name="occurrenceDate" th:value="${task.nextOccurrenceDate}">
+                        <input type="hidden" name="returnTo" value="daily">
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Hoàn thành</button>
+                    </form>
+                    <a th:href="@{/care/tasks/{id}(id=${task.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

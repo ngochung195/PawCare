@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="task-detail-heading">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <div class="mb-3">
+        <a th:href="@{/care/tasks}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại danh sách công việc
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Main Task Info & Completion -->
+        <div class="col-12 col-lg-8">
+            <article class="paw-card mb-4">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 pb-3 mb-4 border-bottom">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="paw-badge"
+                                  th:classappend="${task.status.name() == 'COMPLETED'} ? ' paw-badge-success' : (${task.status.name() == 'MISSED'} ? ' paw-badge-warning' : (${task.status.name() == 'CANCELLED'} ? ' paw-badge-muted' : ''))"
+                                  th:text="${task.status.displayName}">Chờ thực hiện</span>
+                            <span class="paw-badge paw-badge-muted" th:text="${task.petName}">Milo</span>
+                            <span class="paw-badge paw-badge-muted" th:text="${task.taskType.displayName}">Cho ăn</span>
+                            <span class="paw-badge"
+                                  th:classappend="${task.priority.name() == 'HIGH'} ? ' paw-badge-danger' : (${task.priority.name() == 'MEDIUM'} ? ' paw-badge-warning' : ' paw-badge-muted')"
+                                  th:text="'Ưu tiên: ' + ${task.priority.displayName}">Ưu tiên</span>
+                        </div>
+                        <h2 id="task-detail-heading" class="h3 mb-1" th:text="${task.title}">Tên công việc</h2>
+                        <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                            Tạo bởi <strong th:text="${task.createdByName}">Thành viên</strong>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2" th:if="${task.canManage and task.isPending() and !household.isLocked()}">
+                        <a th:href="@{/care/tasks/{id}/edit(id=${task.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">
+                            Chỉnh sửa
+                        </a>
+                        <button type="button"
+                                class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#pawConfirmModal"
+                                data-confirm-title="Hủy lịch chăm sóc"
+                                th:attr="data-confirm-message='Công việc này sẽ chuyển sang trạng thái Đã hủy và không tiếp tục sinh lịch mới. Các nhật ký chăm sóc cũ vẫn được giữ nguyên. Bạn có chắc chắn muốn hủy?',
+                                         data-confirm-action=@{/care/tasks/{id}/cancel(id=${task.id})}"
+                                data-confirm-submit="Xác nhận hủy">
+                            Hủy lịch
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3">
+                        <div class="paw-stat-chip">
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Lần thực hiện kế tiếp</div>
+                            <div class="fw-bold tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="paw-stat-chip">
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Giờ thực hiện</div>
+                            <div class="fw-bold tabular-nums" th:text="${task.scheduledTimeFormatted()}">08:00</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="paw-stat-chip">
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Lặp lại</div>
+                            <div class="fw-bold" th:text="${task.recurrenceLabel()}">Hàng ngày</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="paw-stat-chip">
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Người phụ trách</div>
+                            <div class="fw-bold" th:text="${task.assignedToName != null ? task.assignedToName : 'Chưa phân công'}">Chưa phân công</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${task.description != null and !#strings.isEmpty(task.description)}">
+                    <h3 class="h6 mb-2">Mô tả &amp; hướng dẫn</h3>
+                    <div class="p-3 rounded-3 border" style="background-color: var(--color-surface-subtle); white-space: pre-line; line-height: 1.7;"
+                         th:text="${task.description}">Mô tả</div>
+                </div>
+            </article>
+
+            <!-- Care Log History for this Task -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h3 class="h5 mb-0">Lịch sử thực hiện (CareLog)</h3>
+                    <span class="paw-badge paw-badge-muted tabular-nums"
+                          th:text="${#lists.size(logs)} + ' lần ghi nhận'">0 lần ghi nhận</span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(logs)}" class="py-4 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chưa có nhật ký thực hiện nào cho công việc này.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(logs)}" class="paw-timeline">
+                    <div class="paw-timeline-item" th:each="log : ${logs}">
+                        <div class="p-3 rounded-3 border" style="background-color: var(--color-surface);">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <span class="paw-badge"
+                                      th:classappend="${log.status.name() == 'COMPLETED'} ? ' paw-badge-success' : ' paw-badge-warning'"
+                                      th:text="${log.status.displayName}">Đã hoàn thành</span>
+                                <span class="tabular-nums" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                      th:text="'Ngày lịch: ' + ${log.occurrenceDateFormatted()}">01/12/2026</span>
+                            </div>
+                            <div style="font-size: var(--text-sm); color: var(--color-text-primary);" class="fw-semibold mb-1">
+                                Thực hiện bởi <span th:text="${log.performedByName}">Thành viên</span>
+                                lúc <span class="tabular-nums" th:text="${log.performedAtFormatted()}">01/12/2026 08:05</span>
+                            </div>
+                            <p th:if="${log.notes != null and !#strings.isEmpty(log.notes)}"
+                               class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary); white-space: pre-line;"
+                               th:text="${log.notes}">Ghi chú</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Action Column -->
+        <div class="col-12 col-lg-4">
+            <!-- Complete / Miss Card -->
+            <div class="paw-card mb-4" th:if="${task.isPending() and !household.isLocked()}">
+                <h3 class="h5 mb-2">Ghi nhận thực hiện</h3>
+                <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Mỗi lần xác nhận sẽ tạo một bản ghi nhật ký mới (không ghi đè lịch sử cũ) cho ngày
+                    <strong class="tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</strong>.
+                </p>
+
+                <form th:action="@{/care/tasks/{id}/complete(id=${task.id})}" th:object="${completeForm}" method="post" class="mb-3">
+                    <input type="hidden" th:field="*{occurrenceDate}">
+                    <div class="mb-3">
+                        <label for="completeNotes" class="paw-label">Ghi chú thực hiện (tùy chọn)</label>
+                        <textarea id="completeNotes" th:field="*{notes}" rows="3" class="paw-textarea"
+                                  maxlength="1000" placeholder="Ví dụ: Bé ăn hết phần, uống đủ nước..."></textarea>
+                    </div>
+                    <button type="submit" class="paw-btn paw-btn-primary w-100">
+                        Xác nhận hoàn thành
+                    </button>
+                </form>
+
+                <form th:action="@{/care/tasks/{id}/miss(id=${task.id})}" method="post">
+                    <input type="hidden" name="occurrenceDate" th:value="${task.nextOccurrenceDate}">
+                    <button type="submit" class="paw-btn paw-btn-secondary w-100">
+                        Đánh dấu bỏ lỡ lần này
+                    </button>
+                </form>
+            </div>
+
+            <!-- Assign Member Card (Owner Only) -->
+            <div class="paw-card" th:if="${household.isOwner() and task.isPending() and !household.isLocked()}">
+                <h3 class="h5 mb-2">Phân công thành viên</h3>
+                <p class="mb-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    Chủ hộ có thể chỉ định hoặc thay đổi người phụ trách công việc này.
+                </p>
+                <form th:action="@{/care/tasks/{id}/assign(id=${task.id})}" method="post">
+                    <div class="mb-3">
+                        <label for="assign-member" class="paw-label">Thành viên phụ trách</label>
+                        <select id="assign-member" name="assignedToUserId" class="paw-select">
+                            <option value="">Chưa phân công</option>
+                            <option th:each="m : ${household.members}"
+                                    th:value="${m.userId}"
+                                    th:text="${m.fullName}"
+                                    th:selected="${task.assignedToId != null and task.assignedToId == m.userId}">Thành viên</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="paw-btn paw-btn-soft w-100">Lưu phân công</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

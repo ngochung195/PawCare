@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="careHeader(household, activeCareTab)">
+    <div th:if="${household.isLocked()}" class="paw-alert paw-alert-warning" role="status">
+        <div class="paw-alert-body">
+            <span>Hộ gia đình <strong><span th:text="${household.name}">Gia đình</span></strong> đang ở trạng thái <strong>Tạm khóa</strong> (chỉ xem). Bạn vẫn có thể xem lịch và nhật ký chăm sóc cũ.</span>
+        </div>
+    </div>
+
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge" th:text="${household.name}">Hộ gia đình</span>
+                    <span class="paw-badge paw-badge-muted">Chăm sóc định kỳ</span>
+                </div>
+                <h1 class="h3 mb-1">
+                    Lịch chăm sóc <span style="color: var(--color-primary-text);">thú cưng</span>
+                </h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Phân công công việc hàng ngày và lưu nhật ký thực hiện minh bạch cho cả gia đình.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${!household.isLocked()}">
+                <a th:href="@{/care/tasks/new}" class="paw-btn paw-btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 5v14"/><path d="M5 12h14"/>
+                    </svg>
+                    <span>Tạo lịch chăm sóc</span>
+                </a>
+            </div>
+        </div>
+
+        <nav class="paw-pill-tabs mt-4 pt-3 border-top" aria-label="Điều hướng lịch chăm sóc">
+            <a th:href="@{/care}" class="paw-pill-tab"
+               th:classappend="${activeCareTab == 'daily'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
+                </svg>
+                <span>Lịch theo ngày</span>
+            </a>
+            <a th:href="@{/care/weekly}" class="paw-pill-tab"
+               th:classappend="${activeCareTab == 'weekly'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>
+                </svg>
+                <span>Lịch theo tuần</span>
+            </a>
+            <a th:href="@{/care/tasks}" class="paw-pill-tab"
+               th:classappend="${activeCareTab == 'tasks'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                </svg>
+                <span>Tất cả công việc</span>
+            </a>
+            <a th:href="@{/care/logs}" class="paw-pill-tab"
+               th:classappend="${activeCareTab == 'logs'} ? ' active'">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>
+                </svg>
+                <span>Nhật ký chăm sóc</span>
+            </a>
+        </nav>
+    </div>
+</div>
+</body>
+</html>

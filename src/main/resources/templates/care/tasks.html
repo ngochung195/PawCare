@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Tất cả công việc chăm sóc">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <!-- Filter Bar -->
+    <form th:action="@{/care/tasks}" method="get" class="paw-filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="tasks-pet" class="paw-label">Thú cưng</label>
+                <select id="tasks-pet" name="petId" class="paw-select">
+                    <option value="">Tất cả thú cưng</option>
+                    <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}"
+                            th:selected="${selectedPetId != null and selectedPetId == p.id}">Milo</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+                <label for="tasks-status" class="paw-label">Trạng thái</label>
+                <select id="tasks-status" name="status" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="opt : ${statusOptions}" th:value="${opt.name()}" th:text="${opt.displayName}"
+                            th:selected="${selectedStatus == opt}">Chờ thực hiện</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="tasks-type" class="paw-label">Loại công việc</label>
+                <select id="tasks-type" name="type" class="paw-select">
+                    <option value="">Tất cả loại</option>
+                    <option th:each="opt : ${taskTypeOptions}" th:value="${opt.name()}" th:text="${opt.displayName}"
+                            th:selected="${selectedType == opt}">Cho ăn</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+                <label for="tasks-assignee" class="paw-label">Người phụ trách</label>
+                <select id="tasks-assignee" name="assignedToId" class="paw-select">
+                    <option value="">Tất cả thành viên</option>
+                    <option th:each="m : ${household.members}" th:value="${m.userId}" th:text="${m.fullName}"
+                            th:selected="${selectedAssignedToId != null and selectedAssignedToId == m.userId}">Thành viên</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-lg-2 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/care/tasks}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(tasks)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            'Chưa có lịch chăm sóc nào phù hợp',
+            'Tạo lịch cho ăn, đi dạo, tắm rửa hoặc nhắc uống thuốc để cả gia đình cùng phối hợp chăm sóc thú cưng.',
+            ${!household.isLocked()} ? 'Tạo lịch chăm sóc đầu tiên' : null,
+            ${!household.isLocked()} ? '/care/tasks/new' : null
+        )}"></div>
+    </th:block>
+
+    <!-- Task Cards -->
+    <div th:if="${!#lists.isEmpty(tasks)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive" th:each="task : ${tasks}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge"
+                              th:classappend="${task.status.name() == 'COMPLETED'} ? ' paw-badge-success' : (${task.status.name() == 'MISSED'} ? ' paw-badge-warning' : (${task.status.name() == 'CANCELLED'} ? ' paw-badge-muted' : ''))"
+                              th:text="${task.status.displayName}">Chờ thực hiện</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${task.petName}">Milo</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${task.taskType.displayName}">Cho ăn</span>
+                        <span class="paw-badge"
+                              th:classappend="${task.priority.name() == 'HIGH'} ? ' paw-badge-danger' : (${task.priority.name() == 'MEDIUM'} ? ' paw-badge-warning' : ' paw-badge-muted')"
+                              th:text="${task.priority.displayName}">Trung bình</span>
+                    </div>
+
+                    <h2 class="h5 mb-1">
+                        <a th:href="@{/care/tasks/{id}(id=${task.id})}" th:text="${task.title}">Tên công việc</a>
+                    </h2>
+
+                    <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        <span>Giờ: <strong class="tabular-nums" th:text="${task.scheduledTimeFormatted()}">08:00</strong></span>
+                        <span>Lần kế tiếp: <strong class="tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</strong></span>
+                        <span>Lặp: <strong th:text="${task.recurrenceLabel()}">Hàng ngày</strong></span>
+                        <span>Phụ trách: <strong th:text="${task.assignedToName != null ? task.assignedToName : 'Chưa phân công'}">Chưa phân công</strong></span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a th:href="@{/care/tasks/{id}(id=${task.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Xem chi tiết</a>
+                    <a th:if="${task.canManage and task.isPending() and !household.isLocked()}"
+                       th:href="@{/care/tasks/{id}/edit(id=${task.id})}"
+                       class="paw-btn paw-btn-soft paw-btn-sm">Chỉnh sửa</a>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

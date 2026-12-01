@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Lịch chăm sóc theo tuần">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <!-- Week Navigation & Pet Filter -->
+    <form th:action="@{/care/weekly}" method="get" class="paw-filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="paw-label">Tuần đang xem</label>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a th:href="@{/care/weekly(date=${prevWeek},petId=${selectedPetId})}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Tuần trước</a>
+                    <span class="fw-bold tabular-nums px-2" style="font-size: var(--text-sm);">
+                        <span th:text="${#temporals.format(weekStart, 'dd/MM/yyyy')}">01/12/2026</span>
+                        &ndash;
+                        <span th:text="${#temporals.format(weekEnd, 'dd/MM/yyyy')}">07/12/2026</span>
+                    </span>
+                    <a th:href="@{/care/weekly(date=${nextWeek},petId=${selectedPetId})}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm">Tuần sau &rarr;</a>
+                </div>
+                <input type="hidden" name="date" th:value="${weekStart}">
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label for="weekly-pet" class="paw-label">Lọc theo thú cưng</label>
+                <select id="weekly-pet" name="petId" class="paw-select">
+                    <option value="">Tất cả thú cưng</option>
+                    <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}"
+                            th:selected="${selectedPetId != null and selectedPetId == p.id}">Milo</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary">Lọc</button>
+                <a th:href="@{/care/weekly}" class="paw-btn paw-btn-secondary">Tuần này</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- 7-Day Responsive Grid -->
+    <div class="row g-3">
+        <div class="col-12 col-md-6 col-xl-4" th:each="day : ${weekDays}">
+            <div class="paw-card h-100"
+                 th:style="${day.today} ? 'border-color: var(--color-primary); box-shadow: 0 6px 20px rgba(255, 121, 0, 0.12);' : ''">
+                <div class="d-flex align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <h2 class="h6 mb-0" th:text="${day.dayLabel}">Thứ 2</h2>
+                        <span class="tabular-nums" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="${day.shortDate()}">01/12</span>
+                    </div>
+                    <span th:if="${day.today}" class="paw-badge">Hôm nay</span>
+                    <span th:if="${!day.today}" class="paw-badge paw-badge-muted tabular-nums"
+                          th:text="${#lists.size(day.tasks)} + ' việc'">0 việc</span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(day.tasks)}" class="py-3 text-center"
+                     style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    Không có lịch dự kiến
+                </div>
+
+                <div th:if="${!#lists.isEmpty(day.tasks)}" class="d-flex flex-column gap-2">
+                    <a th:each="task : ${day.tasks}"
+                       th:href="@{/care/tasks/{id}(id=${task.id})}"
+                       class="p-2 rounded-3 border text-decoration-none d-block"
+                       style="background-color: var(--color-surface-subtle); color: var(--color-text-primary);">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <span class="fw-bold tabular-nums" style="font-size: var(--text-xs); color: var(--color-primary-text);"
+                                  th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                            <span class="paw-badge paw-badge-muted" style="padding: 0.15rem 0.55rem;"
+                                  th:text="${task.petName}">Milo</span>
+                        </div>
+                        <div class="fw-semibold" style="font-size: var(--text-sm);" th:text="${task.title}">Cho ăn sáng</div>
+                        <div style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                             th:text="${task.assignedToName != null ? 'Phụ trách: ' + task.assignedToName : 'Chưa phân công'}">Phụ trách</div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

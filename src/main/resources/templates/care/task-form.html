@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="task-form-heading">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <div class="mb-3">
+        <a th:href="${isEdit} ? @{/care/tasks/{id}(id=${taskId})} : @{/care/tasks}"
+           class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại
+        </a>
+    </div>
+
+    <div class="paw-card" style="max-width: 860px;">
+        <h2 id="task-form-heading" class="h4 mb-1"
+            th:text="${isEdit} ? 'Chỉnh sửa lịch chăm sóc' : 'Tạo lịch chăm sóc mới'">
+            Tạo lịch chăm sóc mới
+        </h2>
+        <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+            Thiết lập công việc một lần hoặc lặp định kỳ (hàng ngày, hàng tuần, hàng tháng hoặc mỗi N ngày). Hệ thống chỉ sinh lần thực hiện kế tiếp khi bạn hoàn thành.
+        </p>
+
+        <form th:action="${isEdit} ? @{/care/tasks/{id}/edit(id=${taskId})} : @{/care/tasks}"
+              th:object="${taskForm}" method="post" novalidate>
+
+            <div th:if="${#fields.hasGlobalErrors()}" class="paw-alert paw-alert-danger mb-4" role="alert">
+                <div class="paw-alert-body">
+                    <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Lỗi dữ liệu</div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label for="petId" class="paw-label">Thú cưng <span class="text-danger">*</span></label>
+                    <select id="petId" th:field="*{petId}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('petId')} ? ' is-invalid'">
+                        <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}">Milo</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('petId')}" th:errors="*{petId}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="taskType" class="paw-label">Loại công việc <span class="text-danger">*</span></label>
+                    <select id="taskType" th:field="*{taskType}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('taskType')} ? ' is-invalid'">
+                        <option th:each="opt : ${taskTypeOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Cho ăn</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('taskType')}" th:errors="*{taskType}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="title" class="paw-label">Tên công việc <span class="text-danger">*</span></label>
+                    <input id="title" type="text" th:field="*{title}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('title')} ? ' is-invalid'"
+                           maxlength="150" placeholder="Ví dụ: Cho ăn hạt buổi sáng, Đi dạo công viên chiều...">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="priority" class="paw-label">Mức độ ưu tiên <span class="text-danger">*</span></label>
+                    <select id="priority" th:field="*{priority}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('priority')} ? ' is-invalid'">
+                        <option th:each="opt : ${priorityOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Trung bình</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('priority')}" th:errors="*{priority}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="assignedToUserId" class="paw-label">Người phụ trách (tùy chọn)</label>
+                    <select id="assignedToUserId" th:field="*{assignedToUserId}" class="paw-select">
+                        <option value="">Chưa phân công (ai cũng có thể thực hiện)</option>
+                        <option th:each="m : ${household.members}"
+                                th:if="${household.isOwner() or m.userId == household.currentUserId}"
+                                th:value="${m.userId}"
+                                th:text="${m.fullName}">Thành viên</option>
+                    </select>
+                    <div class="paw-field-hint" th:if="${!household.isOwner()}">
+                        Thành viên thường có thể tự nhận việc hoặc để trống để Chủ hộ phân công.
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label for="startDate" class="paw-label">Ngày bắt đầu <span class="text-danger">*</span></label>
+                    <input id="startDate" type="date" th:field="*{startDate}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('startDate')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label for="scheduledTime" class="paw-label">Giờ thực hiện <span class="text-danger">*</span></label>
+                    <input id="scheduledTime" type="time" th:field="*{scheduledTime}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('scheduledTime')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('scheduledTime')}" th:errors="*{scheduledTime}"></div>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label for="endDate" class="paw-label">Ngày kết thúc lặp (tùy chọn)</label>
+                    <input id="endDate" type="date" th:field="*{endDate}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('endDate')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('endDate')}" th:errors="*{endDate}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="recurrenceType" class="paw-label">Lịch lặp lại <span class="text-danger">*</span></label>
+                    <select id="recurrenceType" th:field="*{recurrenceType}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('recurrenceType')} ? ' is-invalid'">
+                        <option th:each="opt : ${recurrenceOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Một lần</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('recurrenceType')}" th:errors="*{recurrenceType}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="recurrenceInterval" class="paw-label">Chu kỳ lặp (N ngày / tuần / tháng)</label>
+                    <input id="recurrenceInterval" type="number" min="1" max="365" th:field="*{recurrenceInterval}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('recurrenceInterval')} ? ' is-invalid'">
+                    <div class="paw-field-hint">Mặc định là 1 (ví dụ: mỗi 1 ngày, mỗi 2 tuần hoặc mỗi 3 ngày).</div>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('recurrenceInterval')}" th:errors="*{recurrenceInterval}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="description" class="paw-label">Mô tả &amp; hướng dẫn (tùy chọn)</label>
+                    <textarea id="description" th:field="*{description}" rows="4" class="paw-textarea"
+                              th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                              maxlength="2000"
+                              placeholder="Ví dụ: 80g hạt trộn 1 thìa pate, hoặc ghi chú liều dùng theo chỉ định bác sĩ thú y..."></textarea>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
+                <button type="submit" class="paw-btn paw-btn-primary"
+                        th:text="${isEdit} ? 'Lưu thay đổi' : 'Tạo lịch chăm sóc'">Tạo lịch chăm sóc</button>
+                <a th:href="${isEdit} ? @{/care/tasks/{id}(id=${taskId})} : @{/care/tasks}"
+                   class="paw-btn paw-btn-secondary">Hủy bỏ</a>
+            </div>
+        </form>
+    </div>
+</section>
+</body>
+</html>

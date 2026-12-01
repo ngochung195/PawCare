@@ -19,7 +19,6 @@
 }
 
 .paw-banner-card {
-  border-top: 4px solid var(--color-primary);
   background: linear-gradient(180deg, #FFFBF6 0%, #FFFFFF 38%);
 }
 
@@ -616,6 +615,16 @@ input[type="password"]::-ms-clear {
   color: var(--color-warning-text);
 }
 
+.paw-alert-info {
+  background: linear-gradient(90deg, #FFFFFF 0%, #FFF2E3 100%);
+  border-color: #FFD1A3;
+  color: #5C3A1E;
+}
+
+.paw-alert-info svg {
+  color: var(--color-primary);
+}
+
 /* 9. Auth Card, Feature Icons, Hero, Avatar, Table, Timeline & Skeleton */
 .paw-auth-wrapper {
   flex: 1 0 auto;
@@ -845,7 +854,7 @@ input[type="password"]::-ms-clear {
   display: none;
   flex: 0 0 auto;
   align-self: flex-end;
-  margin-bottom: -33px;
+  margin-bottom: -35px;
   z-index: 5;
   pointer-events: none;
 }
@@ -1050,7 +1059,9 @@ input[type="password"]::-ms-clear {
 }
 
 @keyframes pawSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .paw-alert {
@@ -1068,6 +1079,7 @@ input[type="password"]::-ms-clear {
     opacity: 0;
     transform: translateY(-6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1085,7 +1097,7 @@ input[type="password"]::-ms-clear {
     align-items: stretch;
   }
 
-  .paw-pets-hero-right > div {
+  .paw-pets-hero-right>div {
     width: 100%;
   }
 
@@ -1109,11 +1121,11 @@ input[type="password"]::-ms-clear {
     margin-bottom: var(--space-4);
   }
 
-  .paw-page-header > div:last-child {
+  .paw-page-header>div:last-child {
     width: 100%;
   }
 
-  .paw-page-header > div:last-child .paw-btn {
+  .paw-page-header>div:last-child .paw-btn {
     flex: 1 1 auto;
   }
 

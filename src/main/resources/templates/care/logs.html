@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Nhật ký chăm sóc hộ gia đình">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <!-- Filter Bar -->
+    <form th:action="@{/care/logs}" method="get" class="paw-filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-3">
+                <label for="logs-pet" class="paw-label">Thú cưng</label>
+                <select id="logs-pet" name="petId" class="paw-select">
+                    <option value="">Tất cả thú cưng</option>
+                    <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}"
+                            th:selected="${selectedPetId != null and selectedPetId == p.id}">Milo</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-3">
+                <label for="logs-status" class="paw-label">Kết quả</label>
+                <select id="logs-status" name="status" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option value="COMPLETED" th:selected="${selectedStatus != null and selectedStatus.name() == 'COMPLETED'}">Đã hoàn thành</option>
+                    <option value="MISSED" th:selected="${selectedStatus != null and selectedStatus.name() == 'MISSED'}">Bỏ lỡ</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="logs-from" class="paw-label">Từ ngày</label>
+                <input id="logs-from" type="date" name="from" class="paw-input" th:value="${fromDate}">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="logs-to" class="paw-label">Đến ngày</label>
+                <input id="logs-to" type="date" name="to" class="paw-input" th:value="${toDate}">
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/care/logs}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(logs)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            'Chưa có nhật ký chăm sóc nào',
+            'Khi thành viên đánh dấu hoàn thành hoặc bỏ lỡ một công việc chăm sóc, lịch sử sẽ được lưu lại tại đây.',
+            'Xem lịch hôm nay',
+            '/care'
+        )}"></div>
+    </th:block>
+
+    <!-- Logs List -->
+    <div th:if="${!#lists.isEmpty(logs)}" class="d-flex flex-column gap-3">
+        <article class="paw-card" th:each="log : ${logs}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge"
+                              th:classappend="${log.status.name() == 'COMPLETED'} ? ' paw-badge-success' : ' paw-badge-warning'"
+                              th:text="${log.status.displayName}">Đã hoàn thành</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${log.petName}">Milo</span>
+                        <span class="paw-badge paw-badge-muted" th:text="${log.taskTypeSnapshot.displayName}">Cho ăn</span>
+                        <span class="tabular-nums fw-semibold" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="'Ngày lịch: ' + ${log.occurrenceDateFormatted()}">01/12/2026</span>
+                    </div>
+
+                    <h2 class="h6 mb-1">
+                        <a th:href="@{/care/tasks/{id}(id=${log.careTaskId})}" th:text="${log.taskTitleSnapshot}">Cho ăn sáng</a>
+                    </h2>
+
+                    <p th:if="${log.notes != null and !#strings.isEmpty(log.notes)}"
+                       class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary); white-space: pre-line;"
+                       th:text="${log.notes}">Ghi chú</p>
+
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        Thực hiện bởi <strong th:text="${log.performedByName}">Thành viên</strong>
+                        lúc <span class="tabular-nums fw-semibold" th:text="${log.performedAtFormatted()}">01/12/2026 08:05</span>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>
