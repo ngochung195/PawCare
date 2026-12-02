@@ -10,6 +10,9 @@ import com.pawcare.user.entity.SystemRole;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.entity.UserStatus;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -80,10 +83,17 @@ public class UserService {
     }
 
     public List<UserProfileDto> listAllUsers() {
-        return userRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
+        return userRepository.findAll(Sort.by(Sort.Direction.ASC, "id"))
                 .stream()
                 .map(UserProfileDto::from)
                 .toList();
+    }
+
+    public Page<UserProfileDto> listUsersPage(int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "id"));
+        return userRepository.findAll(pageable).map(UserProfileDto::from);
     }
 
     @Transactional

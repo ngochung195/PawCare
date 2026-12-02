@@ -1,27 +1,23 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+      th:replace="~{layouts/admin-layout :: layout(${pageTitle}, 'Quản lý người dùng', ~{::section})}">
 <body>
 <section aria-labelledby="admin-users-heading">
-    <div class="paw-page-header">
+    <div class="admin-page-header">
         <div>
-            <span class="paw-badge mb-2">Khu vực quản trị hệ thống</span>
-            <h1 id="admin-users-heading" class="paw-page-title">
-                Quản lý <span class="text-brand-orange">người dùng</span>
-            </h1>
-            <p class="paw-page-subtitle">
+            <h1 id="admin-users-heading" class="admin-page-title">Quản lý người dùng</h1>
+            <p class="admin-page-subtitle">
                 Xem danh sách tài khoản toàn hệ thống và khóa hoặc mở khóa tài khoản vi phạm.
             </p>
         </div>
-        <div class="paw-stat-chip">
-            <span style="font-size: var(--text-xs); color: var(--color-text-secondary);">Tổng tài khoản:</span>
-            <strong class="ms-1 tabular-nums" th:text="${#lists.size(users)}">0</strong>
+        <div class="admin-badge tabular-nums">
+            Tổng tài khoản: <span th:text="${usersPage.totalElements}">0</span>
         </div>
     </div>
 
-    <div class="paw-card p-0 overflow-hidden">
+    <div class="admin-card p-0 overflow-hidden">
         <div class="table-responsive">
-            <table class="paw-table">
+            <table class="admin-table">
                 <thead>
                 <tr>
                     <th>Mã</th>
@@ -36,31 +32,33 @@
                     <td class="tabular-nums fw-semibold" th:text="${u.id}">1</td>
                     <td>
                         <div class="d-flex align-items-center gap-3">
-                            <span class="paw-user-dot" style="width: 36px; height: 36px;" aria-hidden="true"
+                            <span class="admin-user-avatar" style="width: 34px; height: 34px;" aria-hidden="true"
                                   th:text="${#strings.substring(u.fullName, 0, 1).toUpperCase()}">U</span>
                             <div class="min-w-0">
                                 <div class="fw-bold text-truncate" th:text="${u.fullName}">Tên</div>
-                                <div class="text-truncate" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                <div class="text-truncate" style="font-size: 0.78rem; color: var(--admin-secondary);"
                                      th:text="${u.email}">tenban@gmail.com</div>
                             </div>
                         </div>
                     </td>
                     <td>
-                        <span class="paw-badge"
-                              th:classappend="${u.role.name() == 'ADMIN'} ? '' : ' paw-badge-muted'"
+                        <span class="admin-badge"
+                              th:classappend="${u.role.name() == 'ADMIN'} ? '' : ' admin-badge-muted'"
                               th:text="${u.role.name() == 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}">Người dùng</span>
                     </td>
                     <td>
-                        <span th:if="${u.status.name() == 'ACTIVE'}" class="paw-badge paw-badge-success">
-                            <span class="paw-status-dot"></span> Đang hoạt động
+                        <span th:if="${u.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">
+                            Đang hoạt động
                         </span>
-                        <span th:if="${u.status.name() == 'LOCKED'}" class="paw-badge paw-badge-danger">Đang bị khóa</span>
+                        <span th:if="${u.status.name() == 'LOCKED'}" class="admin-badge admin-badge-danger">
+                            Đang bị khóa
+                        </span>
                     </td>
                     <td class="text-end">
                         <th:block th:if="${u.id != currentAdminId}">
                             <button th:if="${u.status.name() == 'ACTIVE'}"
                                     type="button"
-                                    class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                    class="admin-btn admin-btn-danger-outline admin-btn-sm"
                                     data-bs-toggle="modal"
                                     data-bs-target="#pawConfirmModal"
                                     data-confirm-title="Khóa tài khoản người dùng"
@@ -71,14 +69,48 @@
                             </button>
                             <form th:if="${u.status.name() == 'LOCKED'}"
                                   th:action="@{/admin/users/{id}/unlock(id=${u.id})}" method="post" class="d-inline">
-                                <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Mở khóa</button>
+                                <button type="submit" class="admin-btn admin-btn-secondary admin-btn-sm">Mở khóa</button>
                             </form>
                         </th:block>
-                        <span th:if="${u.id == currentAdminId}" class="paw-badge paw-badge-muted">Tài khoản hiện tại</span>
+                        <span th:if="${u.id == currentAdminId}" class="admin-badge admin-badge-muted">Tài khoản hiện tại</span>
                     </td>
                 </tr>
                 </tbody>
             </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="admin-pagination-bar" th:if="${usersPage.totalElements > 0}">
+            <div class="tabular-nums">
+                Trang <strong th:text="${usersPage.number + 1}">1</strong> / <strong th:text="${usersPage.totalPages}">1</strong>
+                &middot;
+                Hiển thị <strong th:text="${usersPage.numberOfElements}">0</strong> / <strong th:text="${usersPage.totalElements}">0</strong> tài khoản
+            </div>
+
+            <nav aria-label="Phân trang danh sách người dùng" th:if="${usersPage.totalPages > 1}">
+                <ul class="admin-pagination">
+                    <li>
+                        <a class="admin-page-link"
+                           th:classappend="${usersPage.first} ? ' disabled'"
+                           th:href="@{/admin/users(page=${usersPage.number - 1},size=${usersPage.size})}">
+                            &larr; Trước
+                        </a>
+                    </li>
+                    <li th:each="p : ${#numbers.sequence(0, usersPage.totalPages - 1)}">
+                        <a class="admin-page-link tabular-nums"
+                           th:classappend="${p == usersPage.number} ? ' active'"
+                           th:href="@{/admin/users(page=${p},size=${usersPage.size})}"
+                           th:text="${p + 1}">1</a>
+                    </li>
+                    <li>
+                        <a class="admin-page-link"
+                           th:classappend="${usersPage.last} ? ' disabled'"
+                           th:href="@{/admin/users(page=${usersPage.number + 1},size=${usersPage.size})}">
+                            Sau &rarr;
+                        </a>
+                    </li>
+                </ul>
+            </nav>
         </div>
     </div>
 </section>

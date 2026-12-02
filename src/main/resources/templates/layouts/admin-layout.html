@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="layout(pageTitle, breadcrumbCurrent, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle != null ? pageTitle : 'PawCare Admin'}">PawCare Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
+    <link rel="stylesheet" th:href="@{/css/tokens.css}">
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body class="admin-body">
+<div class="admin-shell">
+    <!-- Desktop Collapsible Admin Sidebar -->
+    <aside class="admin-sidebar" aria-label="Thanh điều hướng quản trị">
+        <a th:href="@{/admin/users}" class="admin-sidebar-brand">
+            <img th:src="@{/images/logo-pawcare.svg}" alt="Biểu tượng PawCare" width="34" height="34" class="flex-shrink-0">
+            <span class="admin-brand-text">
+                <span class="admin-brand-title">Paw<span style="color: var(--admin-primary);">Care</span></span>
+                <span class="admin-brand-sub" style="color: var(--admin-primary-text);">Admin Console</span>
+            </span>
+        </a>
+
+        <div th:replace="~{fragments/admin-sidebar :: adminNavItems}"></div>
+
+        <div class="admin-sidebar-footer">
+            <a th:href="@{/dashboard}" class="admin-nav-item" title="Về trang người dùng">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6"/>
+                </svg>
+                <span class="admin-sidebar-footer-text">Về trang người dùng</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Right Column -->
+    <div class="admin-main-wrap">
+        <!-- Admin Topbar Header -->
+        <header class="admin-topbar">
+            <div class="admin-topbar-left">
+                <!-- Desktop Sidebar Collapse Button -->
+                <button type="button" id="adminSidebarToggle" class="admin-icon-btn d-none d-lg-inline-flex"
+                        aria-label="Thu gọn hoặc mở rộng menu" aria-expanded="true" title="Thu gọn / Mở rộng menu">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
+                    </svg>
+                </button>
+
+                <!-- Mobile Offcanvas Trigger -->
+                <button type="button" class="admin-icon-btn d-inline-flex d-lg-none"
+                        data-bs-toggle="offcanvas" data-bs-target="#adminMobileSidebar"
+                        aria-controls="adminMobileSidebar" aria-label="Mở menu quản trị">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>
+                    </svg>
+                </button>
+
+                <!-- Breadcrumb -->
+                <nav aria-label="Breadcrumb">
+                    <ol class="admin-breadcrumb">
+                        <li><a th:href="@{/admin/users}">Quản trị</a></li>
+                        <li aria-hidden="true">/</li>
+                        <li class="admin-breadcrumb-current" th:text="${breadcrumbCurrent}">Trang hiện tại</li>
+                    </ol>
+                </nav>
+            </div>
+
+            <div class="admin-topbar-right" sec:authorize="isAuthenticated()">
+                <div class="admin-user-pill">
+                    <span class="admin-user-avatar" aria-hidden="true"
+                          th:text="${#strings.substring(#authentication.principal.fullName, 0, 1).toUpperCase()}">A</span>
+                    <span class="d-none d-sm-inline text-truncate" style="max-width: 150px;"
+                          th:text="${#authentication.principal.fullName}">Quản trị viên</span>
+                </div>
+
+                <form th:action="@{/logout}" method="post" class="d-inline">
+                    <button type="submit" class="admin-btn admin-btn-danger-outline admin-btn-sm">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+                        </svg>
+                        <span class="d-none d-sm-inline">Đăng xuất</span>
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="admin-content">
+            <div th:replace="~{fragments/flash-messages :: flashMessages}"></div>
+            <div th:replace="${content}"></div>
+        </main>
+
+        <!-- Admin Footer -->
+        <footer class="admin-footer">
+            <span><strong>PawCare Admin Console</strong> &mdash; Quản trị hệ thống</span>
+            <span>Chỉ dành cho tài khoản Quản trị viên (ROLE_ADMIN)</span>
+        </footer>
+    </div>
+</div>
+
+<!-- Mobile / Tablet Admin Offcanvas Sidebar -->
+<div class="offcanvas offcanvas-start admin-offcanvas" tabindex="-1" id="adminMobileSidebar" aria-labelledby="adminMobileSidebarLabel">
+    <div class="offcanvas-header border-bottom">
+        <span class="d-inline-flex align-items-center gap-2" id="adminMobileSidebarLabel">
+            <img th:src="@{/images/logo-pawcare.svg}" alt="Biểu tượng PawCare" width="32" height="32" class="flex-shrink-0">
+            <span class="admin-brand-text">
+                <span class="admin-brand-title">Paw<span style="color: var(--admin-primary);">Care</span></span>
+                <span class="admin-brand-sub" style="color: var(--admin-primary-text);">Admin Console</span>
+            </span>
+        </span>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng menu"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column justify-content-between p-0">
+        <div th:replace="~{fragments/admin-sidebar :: adminNavItems}"></div>
+        <div class="admin-sidebar-footer">
+            <a th:href="@{/dashboard}" class="admin-nav-item">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6"/>
+                </svg>
+                <span>Về trang người dùng</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/confirm-modal :: confirmModal}"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+        crossorigin="anonymous"></script>
+<script th:src="@{/js/app.js}" defer></script>
+<script th:src="@{/js/confirm-modal.js}" defer></script>
+<script th:src="@{/js/admin.js}" defer></script>
+</body>
+</html>
