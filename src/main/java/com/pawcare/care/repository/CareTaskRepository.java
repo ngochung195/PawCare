@@ -63,4 +63,5 @@ public interface CareTaskRepository extends JpaRepository<CareTask, Long> {
             @Param("rangeEnd") LocalDate rangeEnd,
             @Param("petId") Long petId
     );
+    long countByHouseholdId(Long householdId);
 }

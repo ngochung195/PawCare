@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Chi tiết hộ gia đình',
+          content=~{::section}
+      )}">
+<body>
+<section>
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <div class="mb-2">
+                <a th:href="@{/admin/households}" class="small fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);">
+                    &larr; Quay lại danh sách hộ gia đình
+                </a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="admin-page-title mb-0" th:text="${household.name}">Gia đình PawCare</h1>
+                <span class="admin-badge admin-badge-muted tabular-nums" th:text="'#' + ${household.id}">#1</span>
+                <span th:if="${household.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">
+                    Đang hoạt động
+                </span>
+                <span th:if="${household.status.name() == 'LOCKED'}" class="admin-badge admin-badge-danger">
+                    Đã khóa
+                </span>
+                <span th:if="${household.status.name() == 'DELETED'}" class="admin-badge admin-badge-muted">
+                    Đã xóa
+                </span>
+            </div>
+            <p class="admin-page-subtitle mt-1 mb-0">
+                Chế độ giám sát chỉ đọc — không can thiệp quyền Owner/Member và không hiển thị nội dung hồ sơ sức khỏe riêng tư.
+            </p>
+        </div>
+    </div>
+
+    <!-- Overview KPI Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Thành viên hoạt động</div>
+                <div class="fs-3 fw-bold tabular-nums mt-1" style="color: var(--admin-text);"
+                     th:text="${#lists.size(household.members)}">0</div>
+                <div class="small text-muted mt-1">Bao gồm Chủ hộ &amp; Thành viên</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Thú cưng</div>
+                <div class="fs-3 fw-bold tabular-nums mt-1" style="color: var(--admin-primary);"
+                     th:text="${#lists.size(household.pets)}">0</div>
+                <div class="small text-muted mt-1">Hồ sơ thú cưng trong hộ</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Công việc chăm sóc</div>
+                <div class="fs-3 fw-bold tabular-nums mt-1" style="color: var(--admin-text);"
+                     th:text="${household.totalCareTasks}">0</div>
+                <div class="small text-muted mt-1"
+                     th:text="${household.totalHealthRecords} + ' hồ sơ sức khỏe (chỉ đếm tổng)'">0 hồ sơ sức khỏe</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Tổng chi phí ghi nhận</div>
+                <div class="fs-4 fw-bold tabular-nums mt-1" style="color: var(--admin-text);"
+                     th:text="${household.totalExpenseFormatted()}">0 đ</div>
+                <div class="small text-muted mt-1"
+                     th:text="${household.totalExpensesCount} + ' khoản chi đang hoạt động'">0 khoản chi</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Household Info + Members -->
+        <div class="col-12 col-lg-5">
+            <!-- Basic Info Card -->
+            <div class="admin-card p-4 mb-4">
+                <h2 class="h6 fw-bold mb-3" style="color: var(--admin-text);">Thông tin hộ gia đình</h2>
+                <dl class="row mb-0 small g-2">
+                    <dt class="col-5 text-muted fw-semibold">Mã Household</dt>
+                    <dd class="col-7 mb-1 tabular-nums fw-semibold" th:text="'#' + ${household.id}">#1</dd>
+
+                    <dt class="col-5 text-muted fw-semibold">Tên hộ gia đình</dt>
+                    <dd class="col-7 mb-1 fw-semibold" th:text="${household.name}">Gia đình PawCare</dd>
+
+                    <dt class="col-5 text-muted fw-semibold">Chủ hộ (Owner)</dt>
+                    <dd class="col-7 mb-1">
+                        <a th:if="${household.ownerId != null}"
+                           th:href="@{/admin/users/{id}(id=${household.ownerId})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--admin-primary);"
+                           th:text="${household.ownerName}">Owner</a>
+                        <span th:if="${household.ownerId == null}">—</span>
+                        <div class="text-muted" th:if="${household.ownerId != null}" th:text="${household.ownerEmail}">owner@example.com</div>
+                    </dd>
+
+                    <dt class="col-5 text-muted fw-semibold">Trạng thái</dt>
+                    <dd class="col-7 mb-1" th:text="${household.status.displayName}">Đang hoạt động</dd>
+
+                    <dt class="col-5 text-muted fw-semibold">Ngày tạo</dt>
+                    <dd class="col-7 mb-1 tabular-nums" th:text="${household.createdAtFormatted()}">01/12/2026 08:00</dd>
+
+                    <th:block th:if="${household.archivedAt != null}">
+                        <dt class="col-5 text-muted fw-semibold">Ngày lưu trữ</dt>
+                        <dd class="col-7 mb-1 tabular-nums" th:text="${household.archivedAtFormatted()}">—</dd>
+                    </th:block>
+
+                    <dt class="col-5 text-muted fw-semibold">Mô tả</dt>
+                    <dd class="col-7 mb-0" th:text="${household.description != null ? household.description : 'Chưa có mô tả'}">
+                        Chưa có mô tả
+                    </dd>
+                </dl>
+            </div>
+
+            <!-- Members List Card -->
+            <div class="admin-card">
+                <div class="p-3 px-4 border-bottom d-flex align-items-center justify-content-between"
+                     style="border-color: var(--admin-border) !important;">
+                    <h2 class="h6 fw-bold mb-0" style="color: var(--admin-text);">Danh sách thành viên</h2>
+                    <span class="admin-badge admin-badge-muted tabular-nums"
+                          th:text="${#lists.size(household.members)} + ' thành viên'">0 thành viên</span>
+                </div>
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Thành viên</th>
+                            <th>Vai trò</th>
+                            <th class="text-end">Tham gia</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(household.members)}">
+                            <td colspan="3" class="text-center py-4 text-muted small">
+                                Chưa có thành viên hoạt động nào.
+                            </td>
+                        </tr>
+                        <tr th:each="m : ${household.members}">
+                            <td>
+                                <a th:href="@{/admin/users/{id}(id=${m.userId})}"
+                                   class="fw-semibold text-decoration-none"
+                                   style="color: var(--admin-text);"
+                                   th:text="${m.fullName}">Thành viên</a>
+                                <div class="small text-muted" th:text="${m.email}">member@example.com</div>
+                            </td>
+                            <td>
+                                <span th:if="${m.householdRole.name() == 'OWNER'}"
+                                      class="admin-badge admin-badge-primary">Chủ hộ (Owner)</span>
+                                <span th:if="${m.householdRole.name() == 'MEMBER'}"
+                                      class="admin-badge admin-badge-muted">Thành viên (Member)</span>
+                            </td>
+                            <td class="text-end small text-muted tabular-nums"
+                                th:text="${m.joinedAtFormatted()}">01/12/2026</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Pets List -->
+        <div class="col-12 col-lg-7">
+            <div class="admin-card">
+                <div class="p-3 px-4 border-bottom d-flex align-items-center justify-content-between"
+                     style="border-color: var(--admin-border) !important;">
+                    <h2 class="h6 fw-bold mb-0" style="color: var(--admin-text);">Danh sách thú cưng thuộc hộ gia đình</h2>
+                    <span class="admin-badge admin-badge-primary tabular-nums"
+                          th:text="${#lists.size(household.pets)} + ' thú cưng'">0 thú cưng</span>
+                </div>
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th style="width: 68px;">ID</th>
+                            <th>Tên thú cưng</th>
+                            <th>Loài</th>
+                            <th>Giống</th>
+                            <th>Giới tính</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(household.pets)}">
+                            <td colspan="6" class="text-center py-5 text-muted small">
+                                Hộ gia đình này chưa có thú cưng nào được thêm.
+                            </td>
+                        </tr>
+                        <tr th:each="p : ${household.pets}">
+                            <td class="fw-semibold tabular-nums" th:text="${p.id}">1</td>
+                            <td>
+                                <div class="fw-semibold" th:text="${p.name}">Kẹo</div>
+                                <div class="small text-muted tabular-nums" th:text="'Thêm lúc ' + ${p.createdAtFormatted()}">01/12/2026</div>
+                            </td>
+                            <td th:text="${p.species.displayName}">Chó</td>
+                            <td class="text-muted" th:text="${p.breed != null ? p.breed : '—'}">Pomeranian</td>
+                            <td th:text="${p.gender != null ? p.gender.displayName : '—'}">Đực</td>
+                            <td>
+                                <span th:if="${p.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">
+                                    Đang chăm sóc
+                                </span>
+                                <span th:if="${p.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted"
+                                      th:text="${p.status.displayName}">Đã lưu trữ</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -45,6 +45,18 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     long countByHouseholdIdIn(Collection<Long> householdIds);
 
+    List<Pet> findByHouseholdIdOrderByIdAsc(Long householdId);
+
+    @Query("""
+            SELECT p.household.id AS householdId, COUNT(p) AS totalCount
+            FROM Pet p
+            WHERE p.household.id IN :householdIds
+            GROUP BY p.household.id
+            """)
+    List<HouseholdPetCountProjection> countByHouseholdIds(
+            @Param("householdIds") Collection<Long> householdIds
+    );
+
     long countByStatus(PetStatus status);
 
     @Query("""
@@ -65,5 +77,10 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     interface SpeciesCountProjection {
         PetSpecies getSpecies();
         long getPetCount();
+    }
+
+    interface HouseholdPetCountProjection {
+        Long getHouseholdId();
+        long getTotalCount();
     }
 }

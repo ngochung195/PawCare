@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Quản lý hộ gia đình',
+          content=~{::section}
+      )}">
+<body>
+<section aria-labelledby="admin-households-heading">
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1 id="admin-households-heading" class="admin-page-title">Quản lý hộ gia đình</h1>
+            <p class="admin-page-subtitle">
+                Giám sát toàn bộ Household trên hệ thống, thành viên, thú cưng và trạng thái hoạt động.
+            </p>
+        </div>
+        <div class="admin-badge tabular-nums">
+            Tổng hộ gia đình: <span th:text="${householdsPage.totalElements}">0</span>
+        </div>
+    </div>
+
+    <!-- Search, Filter & Sort Bar (synchronized with User Management) -->
+    <form method="get" th:action="@{/admin/households}" class="admin-card mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+                <label for="h-q" class="paw-label">Tìm theo tên hộ gia đình</label>
+                <input id="h-q" type="text" name="q" class="paw-input"
+                       th:value="${keyword}" placeholder="Ví dụ: CozyHouse, Gia đình...">
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-3">
+                <label for="h-owner" class="paw-label">Chủ hộ (Owner)</label>
+                <select id="h-owner" name="ownerId" class="paw-select">
+                    <option value="">Tất cả chủ hộ</option>
+                    <option th:each="o : ${ownerOptions}"
+                            th:value="${o.id}"
+                            th:text="${o.fullName + ' (' + o.email + ')'}"
+                            th:selected="${selectedOwnerId != null and selectedOwnerId == o.id}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="h-status" class="paw-label">Trạng thái</label>
+                <select id="h-status" name="status" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="s : ${statusOptions}"
+                            th:value="${s.name()}"
+                            th:text="${s.displayName}"
+                            th:selected="${selectedStatus != null and selectedStatus == s}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="h-sort" class="paw-label">Sắp xếp</label>
+                <select id="h-sort" name="sort" class="paw-select">
+                    <option value="id_asc" th:selected="${selectedSort == 'id_asc'}">ID tăng dần</option>
+                    <option value="id_desc" th:selected="${selectedSort == 'id_desc'}">ID giảm dần</option>
+                    <option value="name_asc" th:selected="${selectedSort == 'name_asc'}">Tên A &rarr; Z</option>
+                    <option value="created_desc" th:selected="${selectedSort == 'created_desc'}">Mới tạo nhất</option>
+                    <option value="created_asc" th:selected="${selectedSort == 'created_asc'}">Tạo cũ nhất</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="admin-btn admin-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/admin/households}" class="admin-btn admin-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Households Table -->
+    <div class="admin-card p-0 overflow-hidden">
+        <div th:if="${#lists.isEmpty(households)}" class="p-5 text-center"
+             style="font-size: 0.875rem; color: var(--admin-secondary);">
+            Không tìm thấy hộ gia đình nào khớp với điều kiện lọc hiện tại.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(households)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th style="width: 72px;">ID</th>
+                    <th>Hộ gia đình</th>
+                    <th>Chủ hộ (Owner)</th>
+                    <th class="text-center" style="width: 115px;">Thành viên</th>
+                    <th class="text-center" style="width: 110px;">Thú cưng</th>
+                    <th style="width: 155px;">Ngày tạo</th>
+                    <th style="width: 155px;">Trạng thái</th>
+                    <th class="text-end" style="width: 120px;">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="h : ${households}">
+                    <td class="fw-semibold tabular-nums" th:text="${h.id}">1</td>
+                    <td>
+                        <a th:href="@{/admin/households/{id}(id=${h.id})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--admin-text);"
+                           th:text="${h.name}">Gia đình PawCare</a>
+                    </td>
+                    <td>
+                        <div th:if="${h.ownerId != null}">
+                            <a th:href="@{/admin/users/{id}(id=${h.ownerId})}"
+                               class="fw-semibold text-decoration-none"
+                               style="color: var(--admin-text);"
+                               th:text="${h.ownerName}">Chủ hộ</a>
+                            <div class="small text-muted" th:text="${h.ownerEmail}">owner@example.com</div>
+                        </div>
+                        <span th:if="${h.ownerId == null}" class="text-muted">—</span>
+                    </td>
+                    <td class="text-center">
+                        <span class="admin-badge admin-badge-muted tabular-nums" th:text="${h.memberCount}">0</span>
+                    </td>
+                    <td class="text-center">
+                        <span class="admin-badge admin-badge-primary tabular-nums" th:text="${h.petCount}">0</span>
+                    </td>
+                    <td class="small text-muted tabular-nums text-nowrap" th:text="${h.createdAtFormatted()}">01/12/2026 08:00</td>
+                    <td>
+                        <span th:if="${h.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success text-nowrap">
+                            Đang hoạt động
+                        </span>
+                        <span th:if="${h.status.name() == 'LOCKED'}" class="admin-badge admin-badge-danger text-nowrap">
+                            Đã khóa
+                        </span>
+                        <span th:if="${h.status.name() == 'DELETED'}" class="admin-badge admin-badge-muted text-nowrap">
+                            Đã xóa
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <a th:href="@{/admin/households/{id}(id=${h.id})}"
+                           class="admin-btn admin-btn-secondary admin-btn-sm">Chi tiết</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="admin-pagination-bar" th:if="${householdsPage.totalElements > 0}">
+            <div class="tabular-nums">
+                Trang <strong th:text="${householdsPage.number + 1}">1</strong> / <strong th:text="${householdsPage.totalPages}">1</strong>
+                &middot;
+                Hiển thị <strong th:text="${householdsPage.numberOfElements}">0</strong> / <strong th:text="${householdsPage.totalElements}">0</strong> hộ gia đình
+            </div>
+
+            <nav aria-label="Phân trang danh sách hộ gia đình" th:if="${householdsPage.totalPages > 1}">
+                <ul class="admin-pagination">
+                    <li>
+                        <a class="admin-page-link"
+                           th:classappend="${householdsPage.first} ? ' disabled'"
+                           th:href="@{/admin/households(q=${keyword},ownerId=${selectedOwnerId},status=${selectedStatus},sort=${selectedSort},page=${householdsPage.number - 1},size=${householdsPage.size})}">
+                            &larr; Trước
+                        </a>
+                    </li>
+                    <li th:each="p : ${#numbers.sequence(0, householdsPage.totalPages - 1)}">
+                        <a class="admin-page-link tabular-nums"
+                           th:classappend="${p == householdsPage.number} ? ' active'"
+                           th:href="@{/admin/households(q=${keyword},ownerId=${selectedOwnerId},status=${selectedStatus},sort=${selectedSort},page=${p},size=${householdsPage.size})}"
+                           th:text="${p + 1}">1</a>
+                    </li>
+                    <li>
+                        <a class="admin-page-link"
+                           th:classappend="${householdsPage.last} ? ' disabled'"
+                           th:href="@{/admin/households(q=${keyword},ownerId=${selectedOwnerId},status=${selectedStatus},sort=${selectedSort},page=${householdsPage.number + 1},size=${householdsPage.size})}">
+                            Sau &rarr;
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</section>
+</body>
+</html>

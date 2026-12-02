@@ -119,6 +119,16 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("yearEnd") LocalDate yearEnd
     );
 
+    @Query("""
+            SELECT COALESCE(SUM(e.amount), 0)
+            FROM Expense e
+            WHERE e.household.id = :householdId
+              AND e.status = com.pawcare.expense.entity.ExpenseStatus.ACTIVE
+            """)
+    BigDecimal sumAllActiveAmountByHousehold(@Param("householdId") Long householdId);
+
+    long countByHouseholdIdAndStatus(Long householdId, ExpenseStatus status);
+
     interface CategoryTotalProjection {
         ExpenseCategory getCategory();
         BigDecimal getTotalAmount();

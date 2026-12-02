@@ -69,4 +69,5 @@ public interface HealthRecordRepository extends JpaRepository<HealthRecord, Long
             @Param("householdId") Long householdId,
             Pageable pageable
     );
+    long countByHouseholdId(Long householdId);
 }

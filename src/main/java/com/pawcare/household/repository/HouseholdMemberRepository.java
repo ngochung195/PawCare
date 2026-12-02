@@ -78,4 +78,31 @@ public interface HouseholdMemberRepository extends JpaRepository<HouseholdMember
             @Param("email") String email,
             @Param("status") MemberStatus status
     );
+
+    @Query("""
+            SELECT hm.household.id AS householdId, COUNT(hm) AS totalCount
+            FROM HouseholdMember hm
+            WHERE hm.household.id IN :householdIds
+              AND hm.status = com.pawcare.household.entity.MemberStatus.ACTIVE
+            GROUP BY hm.household.id
+            """)
+    List<HouseholdCountProjection> countActiveMembersByHouseholdIds(
+            @Param("householdIds") Collection<Long> householdIds
+    );
+
+    @Query("""
+            SELECT hm FROM HouseholdMember hm
+            JOIN FETCH hm.user u
+            WHERE hm.household.id IN :householdIds
+              AND hm.role = com.pawcare.household.entity.HouseholdRole.OWNER
+              AND hm.status = com.pawcare.household.entity.MemberStatus.ACTIVE
+            """)
+    List<HouseholdMember> findActiveOwnersByHouseholdIds(
+            @Param("householdIds") Collection<Long> householdIds
+    );
+
+    interface HouseholdCountProjection {
+        Long getHouseholdId();
+        long getTotalCount();
+    }
 }

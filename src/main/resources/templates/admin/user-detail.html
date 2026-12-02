@@ -86,7 +86,12 @@
                         <tbody>
                         <tr th:each="hh : ${userDetail.households}">
                             <td class="tabular-nums fw-semibold" th:text="${hh.householdId}">3</td>
-                            <td class="fw-bold" th:text="${hh.householdName}">CozyHouse</td>
+                            <td class="fw-bold">
+                                <a th:href="@{/admin/households/{id}(id=${hh.householdId})}"
+                                   class="text-decoration-none"
+                                   style="color: var(--admin-primary);"
+                                   th:text="${hh.householdName}">CozyHouse</a>
+                            </td>
                             <td>
                                 <span class="admin-badge"
                                       th:classappend="${hh.householdRole.name() == 'OWNER'} ? '' : ' admin-badge-muted'"
