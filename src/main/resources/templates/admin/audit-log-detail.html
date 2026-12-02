@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Chi tiết nhật ký',
+          content=~{::section}
+      )}">
+<body>
+<section>
+    <div class="admin-page-header">
+        <div>
+            <div class="mb-2">
+                <a th:href="@{/admin/audit-logs}" class="small fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);">
+                    &larr; Quay lại nhật ký hoạt động
+                </a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="admin-page-title mb-0" th:text="'Bản ghi nhật ký #' + ${log.id}">Bản ghi nhật ký #1</h1>
+                <span class="admin-badge admin-badge-primary" th:text="${log.action.displayName}">Khóa tài khoản</span>
+                <span th:if="${log.result.name() == 'SUCCESS'}" class="admin-badge admin-badge-success">Thành công</span>
+                <span th:if="${log.result.name() == 'FAILURE'}" class="admin-badge admin-badge-danger">Thất bại</span>
+            </div>
+            <p class="admin-page-subtitle mt-1 mb-0">
+                Bản ghi kiểm toán bất biến — không hỗ trợ chỉnh sửa hoặc xóa qua giao diện.
+            </p>
+        </div>
+    </div>
+
+    <div class="admin-card p-4">
+        <h2 class="h6 fw-bold mb-3" style="color: var(--admin-text);">Thông tin chi tiết sự kiện</h2>
+        <dl class="row mb-0 small g-3">
+            <dt class="col-sm-3 text-muted fw-semibold">Mã bản ghi</dt>
+            <dd class="col-sm-9 mb-0 tabular-nums fw-semibold" th:text="'#' + ${log.id}">#1</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Thời gian thực hiện</dt>
+            <dd class="col-sm-9 mb-0 tabular-nums" th:text="${log.createdAtFormatted()}">01/12/2026 08:00:00</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Người thực hiện (Actor)</dt>
+            <dd class="col-sm-9 mb-0">
+                <a th:if="${log.actorId != null}"
+                   th:href="@{/admin/users/{id}(id=${log.actorId})}"
+                   class="fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);"
+                   th:text="${log.actorName}">Admin</a>
+                <span th:if="${log.actorId == null}" class="fw-semibold" th:text="${log.actorName}">Hệ thống</span>
+                <span class="text-muted ms-2" th:text="'(' + ${log.actorEmail} + ')'">(admin@gmail.com)</span>
+            </dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Hành động (Action)</dt>
+            <dd class="col-sm-9 mb-0">
+                <span th:text="${log.action.displayName}">Khóa tài khoản</span>
+                <span class="text-muted ms-2 tabular-nums" th:text="'[' + ${log.action.name()} + ']'">[USER_LOCK]</span>
+            </dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Đối tượng tác động (Target)</dt>
+            <dd class="col-sm-9 mb-0 tabular-nums">
+                <a th:if="${log.targetType == 'USER' and log.targetId != null}"
+                   th:href="@{/admin/users/{id}(id=${log.targetId})}"
+                   class="fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);"
+                   th:text="${log.targetLabel()}">USER #1</a>
+                <span th:if="${log.targetType != 'USER' or log.targetId == null}"
+                      class="fw-semibold"
+                      th:text="${log.targetLabel()}">SYSTEM</span>
+            </dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Kết quả (Result)</dt>
+            <dd class="col-sm-9 mb-0" th:text="${log.result.displayName}">Thành công</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Mô tả chi tiết</dt>
+            <dd class="col-sm-9 mb-0" th:text="${log.description != null ? log.description : 'Không có mô tả bổ sung'}">
+                Đã khóa tài khoản.
+            </dd>
+        </dl>
+    </div>
+</section>
+</body>
+</html>

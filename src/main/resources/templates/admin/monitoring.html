@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Giám sát hệ thống',
+          content=~{::section}
+      )}">
+<body>
+<section aria-labelledby="admin-monitoring-heading">
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1 id="admin-monitoring-heading" class="admin-page-title">Giám sát hệ thống</h1>
+            <p class="admin-page-subtitle">
+                Theo dõi trạng thái vận hành ứng dụng, kết nối cơ sở dữ liệu và tài nguyên JVM ở mức an toàn.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a th:href="@{/admin/monitoring}" class="admin-btn admin-btn-secondary admin-btn-sm">
+                Kiểm tra lại
+            </a>
+        </div>
+    </div>
+
+    <!-- Top Status Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Trạng thái ứng dụng</div>
+                <div class="mt-2 d-flex align-items-center gap-2">
+                    <span th:if="${health.applicationStatus == 'UP'}" class="admin-badge admin-badge-success">
+                        HOẠT ĐỘNG ỔN ĐỊNH (UP)
+                    </span>
+                    <span th:if="${health.applicationStatus != 'UP'}" class="admin-badge admin-badge-danger">
+                        CẢNH BÁO (DEGRADED)
+                    </span>
+                </div>
+                <div class="small text-muted mt-2 tabular-nums">
+                    Phiên bản: <strong th:text="${health.applicationVersion}">0.0.1-SNAPSHOT</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Kết nối cơ sở dữ liệu</div>
+                <div class="mt-2 d-flex align-items-center gap-2">
+                    <span th:if="${health.databaseUp}" class="admin-badge admin-badge-success">
+                        ĐÃ KẾT NỐI
+                    </span>
+                    <span th:if="${!health.databaseUp}" class="admin-badge admin-badge-danger">
+                        MẤT KẾT NỐI
+                    </span>
+                </div>
+                <div class="small text-muted mt-2 tabular-nums">
+                    Độ trễ phản hồi: <strong th:text="${health.databaseLatencyMs} + ' ms'">1 ms</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Thời gian hoạt động (Uptime)</div>
+                <div class="fs-5 fw-bold tabular-nums mt-1" style="color: var(--admin-text);"
+                     th:text="${health.uptimeFormatted}">0 phút</div>
+                <div class="small text-muted mt-1 tabular-nums">
+                    Khởi động: <span th:text="${health.startedAtFormatted()}">01/12/2026</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card p-3 h-100">
+                <div class="small text-muted fw-semibold">Bộ nhớ JVM Heap</div>
+                <div class="fs-5 fw-bold tabular-nums mt-1" style="color: var(--admin-primary);"
+                     th:text="${health.heapUsedMb + ' / ' + health.heapMaxMb + ' MB'}">128 / 1024 MB</div>
+                <div class="progress mt-2" style="height: 6px; background: var(--admin-border);">
+                    <div class="progress-bar" role="progressbar"
+                         th:style="'width: ' + ${health.heapUsagePercent} + '%; background: var(--admin-primary);'"
+                         th:attr="aria-valuenow=${health.heapUsagePercent}"
+                         aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Metadata Details -->
+    <div class="admin-card p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h6 fw-bold mb-0" style="color: var(--admin-text);">Thông số sức khỏe hệ thống</h2>
+            <span class="small text-muted tabular-nums">
+                Cập nhật lúc: <strong th:text="${health.checkedAtFormatted()}">01/12/2026 08:00:00</strong>
+            </span>
+        </div>
+
+        <dl class="row mb-0 small g-3">
+            <dt class="col-sm-4 text-muted fw-semibold">Tên ứng dụng</dt>
+            <dd class="col-sm-8 mb-0 fw-semibold" th:text="${health.applicationName}">PawCare</dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Phiên bản ứng dụng</dt>
+            <dd class="col-sm-8 mb-0 tabular-nums" th:text="${health.applicationVersion}">0.0.1-SNAPSHOT</dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Profile đang hoạt động</dt>
+            <dd class="col-sm-8 mb-0">
+                <span class="admin-badge admin-badge-muted" th:text="${health.activeProfiles}">local</span>
+            </dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Hệ quản trị CSDL</dt>
+            <dd class="col-sm-8 mb-0" th:text="${health.databaseProduct}">MySQL 8.0</dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Java Runtime</dt>
+            <dd class="col-sm-8 mb-0 tabular-nums" th:text="'Java ' + ${health.javaVersion}">Java 17</dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Số nhân CPU khả dụng</dt>
+            <dd class="col-sm-8 mb-0 tabular-nums" th:text="${health.availableProcessors} + ' cores'">8 cores</dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Tổng bản ghi Nhật ký kiểm toán</dt>
+            <dd class="col-sm-8 mb-0 tabular-nums">
+                <a th:href="@{/admin/audit-logs}" class="fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);"
+                   th:text="${health.totalAuditLogs} + ' bản ghi'">0 bản ghi</a>
+            </dd>
+
+            <dt class="col-sm-4 text-muted fw-semibold">Endpoint sức khỏe nội bộ</dt>
+            <dd class="col-sm-8 mb-0">
+                <code>/admin/monitoring/health</code>
+                <span class="text-muted ms-2">(chỉ dành cho ROLE_ADMIN, không lộ thông tin nhạy cảm)</span>
+            </dd>
+        </dl>
+    </div>
+</section>
+</body>
+</html>

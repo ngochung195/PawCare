@@ -2,6 +2,8 @@ package com.pawcare.admin.service;
 
 import com.pawcare.admin.dto.AdminUserDetailDto;
 import com.pawcare.admin.dto.AdminUserListItemDto;
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.household.entity.HouseholdMember;
@@ -31,15 +33,18 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final HouseholdMemberRepository householdMemberRepository;
     private final PetRepository petRepository;
+    private final AdminAuditLogService auditLogService;
 
     public AdminUserService(
             UserRepository userRepository,
             HouseholdMemberRepository householdMemberRepository,
-            PetRepository petRepository
+            PetRepository petRepository,
+            AdminAuditLogService auditLogService
     ) {
         this.userRepository = userRepository;
         this.householdMemberRepository = householdMemberRepository;
         this.petRepository = petRepository;
+        this.auditLogService = auditLogService;
     }
 
     public Page<AdminUserListItemDto> searchUsers(
@@ -78,12 +83,17 @@ public class AdminUserService {
         return AdminUserDetailDto.from(user, memberships, relatedPetsCount);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessRuleException.class)
     public void updateUserStatus(Long targetUserId, Long currentAdminId, UserStatus newStatus) {
+        AuditAction action = (newStatus == UserStatus.LOCKED) ? AuditAction.USER_LOCK : AuditAction.USER_UNLOCK;
         if (targetUserId == null || targetUserId <= 0 || newStatus == null) {
+            auditLogService.record(currentAdminId, action, "USER", targetUserId, AuditResult.FAILURE,
+                    "Yêu cầu cập nhật trạng thái tài khoản không hợp lệ.");
             throw new BusinessRuleException("Yêu cầu cập nhật trạng thái không hợp lệ.");
         }
         if (targetUserId.equals(currentAdminId) && newStatus == UserStatus.LOCKED) {
+            auditLogService.record(currentAdminId, action, "USER", targetUserId, AuditResult.FAILURE,
+                    "Từ chối tự khóa tài khoản Quản trị viên hiện tại.");
             throw new BusinessRuleException("Quản trị viên không thể tự khóa tài khoản của chính mình.");
         }
 
@@ -97,20 +107,31 @@ public class AdminUserService {
                 && target.getStatus() == UserStatus.ACTIVE) {
             long activeAdmins = userRepository.countByRoleAndStatus(SystemRole.ADMIN, UserStatus.ACTIVE);
             if (activeAdmins <= 1) {
+                auditLogService.record(currentAdminId, action, "USER", targetUserId, AuditResult.FAILURE,
+                        "Từ chối khóa tài khoản Quản trị viên hoạt động cuối cùng (" + target.getEmail() + ").");
                 throw new BusinessRuleException("Không thể khóa tài khoản Quản trị viên đang hoạt động cuối cùng của hệ thống.");
             }
         }
 
         target.setStatus(newStatus);
         userRepository.save(target);
+
+        String desc = (newStatus == UserStatus.LOCKED)
+                ? "Đã khóa tài khoản " + target.getEmail() + "."
+                : "Đã mở khóa tài khoản " + target.getEmail() + ".";
+        auditLogService.record(currentAdminId, action, "USER", target.getId(), AuditResult.SUCCESS, desc);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessRuleException.class)
     public void updateUserRole(Long targetUserId, Long currentAdminId, SystemRole newRole) {
         if (targetUserId == null || targetUserId <= 0 || newRole == null) {
+            auditLogService.record(currentAdminId, AuditAction.USER_ROLE_CHANGE, "USER", targetUserId, AuditResult.FAILURE,
+                    "Yêu cầu cập nhật vai trò không hợp lệ.");
             throw new BusinessRuleException("Yêu cầu cập nhật vai trò không hợp lệ.");
         }
         if (targetUserId.equals(currentAdminId)) {
+            auditLogService.record(currentAdminId, AuditAction.USER_ROLE_CHANGE, "USER", targetUserId, AuditResult.FAILURE,
+                    "Từ chối tự thay đổi vai trò của Quản trị viên hiện tại.");
             throw new BusinessRuleException("Quản trị viên không thể tự thay đổi vai trò của chính mình.");
         }
 
@@ -124,16 +145,24 @@ public class AdminUserService {
                 && target.getStatus() == UserStatus.ACTIVE) {
             long activeAdmins = userRepository.countByRoleAndStatus(SystemRole.ADMIN, UserStatus.ACTIVE);
             if (activeAdmins <= 1) {
+                auditLogService.record(currentAdminId, AuditAction.USER_ROLE_CHANGE, "USER", targetUserId, AuditResult.FAILURE,
+                        "Từ chối hạ quyền Quản trị viên cuối cùng (" + target.getEmail() + ").");
                 throw new BusinessRuleException("Không thể hạ quyền Quản trị viên cuối cùng của hệ thống.");
             }
         }
 
         if (newRole == SystemRole.ADMIN && target.getStatus() == UserStatus.LOCKED) {
+            auditLogService.record(currentAdminId, AuditAction.USER_ROLE_CHANGE, "USER", targetUserId, AuditResult.FAILURE,
+                    "Từ chối nâng quyền ADMIN cho tài khoản đang bị khóa (" + target.getEmail() + ").");
             throw new BusinessRuleException("Không thể nâng quyền Quản trị viên cho tài khoản đang bị khóa.");
         }
 
+        SystemRole oldRole = target.getRole();
         target.setRole(newRole);
         userRepository.save(target);
+
+        auditLogService.record(currentAdminId, AuditAction.USER_ROLE_CHANGE, "USER", target.getId(), AuditResult.SUCCESS,
+                "Đã đổi vai trò tài khoản " + target.getEmail() + " từ " + oldRole.name() + " sang " + newRole.name() + ".");
     }
 
     private User findUserOrThrow(Long userId) {
