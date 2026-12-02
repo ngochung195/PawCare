@@ -566,7 +566,7 @@ body.admin-sidebar-collapsed .admin-nav-item {
 
 /* Admin Footer */
 .admin-footer {
-  min-height: var(--admin-footer-height);
+  height: var(--admin-footer-height);
   border-top: 1px solid var(--admin-border);
   background-color: var(--admin-surface);
   padding: 0 1.5rem;
@@ -577,6 +577,9 @@ body.admin-sidebar-collapsed .admin-nav-item {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
 }
 
 /* Mobile Offcanvas */
