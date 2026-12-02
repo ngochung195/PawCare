@@ -1,7 +1,9 @@
 package com.pawcare.user.repository;
 
+import com.pawcare.user.entity.SystemRole;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.entity.UserStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +20,28 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     long countByStatus(UserStatus status);
+
+    long countByRoleAndStatus(SystemRole role, UserStatus status);
+
+    @Query("SELECT u.status FROM User u WHERE u.id = :id")
+    Optional<UserStatus> findStatusById(@Param("id") Long id);
+
+    @Query("""
+            SELECT u FROM User u
+            WHERE (:role IS NULL OR u.role = :role)
+              AND (:status IS NULL OR u.status = :status)
+              AND (
+                    :keyword IS NULL
+                    OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                  )
+            """)
+    Page<User> searchUsers(
+            @Param("keyword") String keyword,
+            @Param("role") SystemRole role,
+            @Param("status") UserStatus status,
+            Pageable pageable
+    );
 
     @Query("""
             SELECT MONTH(u.createdAt) AS monthNumber, COUNT(u) AS totalCount

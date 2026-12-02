@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(${pageTitle}, 'Chi tiết người dùng #' + ${userDetail.id}, ~{::section})}">
+<body>
+<section aria-labelledby="admin-user-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/admin/users}" class="d-inline-flex align-items-center gap-1 fw-semibold text-decoration-none"
+           style="font-size: 0.85rem; color: var(--admin-primary-text);">
+            &larr; Quay lại danh sách người dùng
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: User Profile & Household Memberships -->
+        <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+            <div class="admin-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-4 border-bottom">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="admin-user-avatar" style="width: 52px; height: 52px; font-size: 1.15rem;" aria-hidden="true"
+                              th:text="${#strings.substring(userDetail.fullName, 0, 1).toUpperCase()}">U</span>
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="admin-badge tabular-nums" th:text="'ID #' + ${userDetail.id}">ID #1</span>
+                                <span class="admin-badge"
+                                      th:classappend="${userDetail.role.name() == 'ADMIN'} ? '' : ' admin-badge-muted'"
+                                      th:text="${userDetail.role.name() == 'ADMIN' ? 'Quản trị viên (ADMIN)' : 'Người dùng (USER)'}">USER</span>
+                                <span th:if="${userDetail.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">Đang hoạt động</span>
+                                <span th:if="${userDetail.status.name() == 'LOCKED'}" class="admin-badge admin-badge-danger">Đang bị khóa</span>
+                            </div>
+                            <h1 id="admin-user-detail-heading" class="h4 fw-bold mb-0" th:text="${userDetail.fullName}">Họ tên</h1>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <div style="font-size: 0.78rem; color: var(--admin-secondary);">Email đăng nhập</div>
+                        <div class="fw-semibold" th:text="${userDetail.email}">tenban@gmail.com</div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <div style="font-size: 0.78rem; color: var(--admin-secondary);">Số điện thoại</div>
+                        <div class="fw-semibold tabular-nums"
+                             th:text="${userDetail.phone != null ? userDetail.phone : 'Chưa cập nhật'}">Chưa cập nhật</div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <div style="font-size: 0.78rem; color: var(--admin-secondary);">Ngày đăng ký</div>
+                        <div class="fw-semibold tabular-nums" th:text="${userDetail.createdAtFormatted()}">01/12/2026 08:00</div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <div style="font-size: 0.78rem; color: var(--admin-secondary);">Số thú cưng trong các hộ gia đình tham gia</div>
+                        <div class="fw-bold tabular-nums" style="color: var(--admin-primary-text);"
+                             th:text="${userDetail.relatedPetsCount} + ' thú cưng'">0 thú cưng</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Households Joined -->
+            <div class="admin-card p-0 overflow-hidden">
+                <div class="px-4 py-3 border-bottom d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Các hộ gia đình tham gia</h2>
+                        <div style="font-size: 0.78rem; color: var(--admin-secondary);">
+                            Vai trò Chủ hộ / Thành viên thuộc phạm vi hộ gia đình, tách biệt với vai trò hệ thống ADMIN / USER.
+                        </div>
+                    </div>
+                    <span class="admin-badge admin-badge-muted tabular-nums"
+                          th:text="${#lists.size(userDetail.households)} + ' hộ gia đình'">0 hộ gia đình</span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(userDetail.households)}" class="p-4 text-center"
+                     style="font-size: 0.875rem; color: var(--admin-secondary);">
+                    Người dùng này chưa tham gia hộ gia đình nào đang hoạt động.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(userDetail.households)}" class="table-responsive">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>ID Hộ</th>
+                            <th>Tên hộ gia đình</th>
+                            <th>Vai trò trong hộ</th>
+                            <th>Trạng thái hộ</th>
+                            <th class="text-end">Ngày tham gia</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="hh : ${userDetail.households}">
+                            <td class="tabular-nums fw-semibold" th:text="${hh.householdId}">3</td>
+                            <td class="fw-bold" th:text="${hh.householdName}">CozyHouse</td>
+                            <td>
+                                <span class="admin-badge"
+                                      th:classappend="${hh.householdRole.name() == 'OWNER'} ? '' : ' admin-badge-muted'"
+                                      th:text="${hh.householdRole.name() == 'OWNER' ? 'Chủ hộ (OWNER)' : 'Thành viên (MEMBER)'}">Thành viên</span>
+                            </td>
+                            <td>
+                                <span class="admin-badge"
+                                      th:classappend="${hh.householdStatus.name() == 'ACTIVE'} ? ' admin-badge-success' : ' admin-badge-warning'"
+                                      th:text="${hh.householdStatus.displayName}">Đang hoạt động</span>
+                            </td>
+                            <td class="text-end tabular-nums" style="color: var(--admin-secondary); font-size: 0.825rem;"
+                                th:text="${hh.joinedAtFormatted()}">01/12/2026 08:00</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Status & Role Management Controls -->
+        <div class="col-12 col-lg-4 d-flex flex-column gap-4">
+            <!-- Account Status Management -->
+            <div class="admin-card">
+                <h2 class="h6 fw-bold mb-2">Quản lý trạng thái tài khoản</h2>
+                <p style="font-size: 0.825rem; color: var(--admin-secondary);" class="mb-3">
+                    Khóa tài khoản sẽ chấm dứt ngay phiên đăng nhập đang hoạt động nhưng vẫn giữ nguyên toàn bộ dữ liệu liên quan.
+                </p>
+
+                <div th:if="${userDetail.id == currentAdminId}" class="admin-badge admin-badge-muted">
+                    Không thể tự khóa tài khoản đang đăng nhập
+                </div>
+
+                <th:block th:if="${userDetail.id != currentAdminId}">
+                    <button th:if="${userDetail.status.name() == 'ACTIVE'}"
+                            type="button"
+                            class="admin-btn admin-btn-danger-outline w-100"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Xác nhận khóa tài khoản"
+                            th:attr="data-confirm-message='Bạn có chắc chắn muốn khóa tài khoản ' + ${userDetail.fullName} + ' (' + ${userDetail.email} + ')? Người dùng sẽ bị đăng xuất ngay lập tức.',
+                                     data-confirm-action=@{/admin/users/{id}/lock(id=${userDetail.id},returnTo='detail')}"
+                            data-confirm-submit="Khóa tài khoản">
+                        Khóa tài khoản này
+                    </button>
+
+                    <form th:if="${userDetail.status.name() == 'LOCKED'}"
+                          th:action="@{/admin/users/{id}/unlock(id=${userDetail.id},returnTo='detail')}" method="post">
+                        <button type="submit" class="admin-btn admin-btn-primary w-100">Mở khóa tài khoản</button>
+                    </form>
+                </th:block>
+            </div>
+
+            <!-- System Role Management -->
+            <div class="admin-card">
+                <h2 class="h6 fw-bold mb-2">Quản lý vai trò hệ thống</h2>
+                <p style="font-size: 0.825rem; color: var(--admin-secondary);" class="mb-3">
+                    Chỉ phân quyền <strong>ADMIN</strong> khi thực sự cần thiết. Hệ thống luôn yêu cầu ít nhất một Quản trị viên đang hoạt động.
+                </p>
+
+                <div th:if="${userDetail.id == currentAdminId}" class="admin-badge admin-badge-muted">
+                    Không thể tự thay đổi vai trò của chính mình
+                </div>
+
+                <th:block th:if="${userDetail.id != currentAdminId}">
+                    <button th:if="${userDetail.role.name() == 'USER'}"
+                            type="button"
+                            class="admin-btn admin-btn-secondary w-100"
+                            th:disabled="${userDetail.status.name() == 'LOCKED'}"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Cấp quyền Quản trị viên (ADMIN)"
+                            th:attr="data-confirm-message='Bạn có chắc chắn muốn cấp quyền Quản trị viên toàn hệ thống cho ' + ${userDetail.fullName} + '?',
+                                     data-confirm-action=@{/admin/users/{id}/role(id=${userDetail.id},role='ADMIN')}"
+                            data-confirm-submit="Xác nhận cấp quyền ADMIN">
+                        Cấp quyền Quản trị viên (ADMIN)
+                    </button>
+
+                    <button th:if="${userDetail.role.name() == 'ADMIN'}"
+                            type="button"
+                            class="admin-btn admin-btn-danger-outline w-100"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Chuyển về vai trò Người dùng (USER)"
+                            th:attr="data-confirm-message='Thu hồi quyền Quản trị viên của ' + ${userDetail.fullName} + ' và chuyển về vai trò Người dùng thường?',
+                                     data-confirm-action=@{/admin/users/{id}/role(id=${userDetail.id},role='USER')}"
+                            data-confirm-submit="Chuyển về USER">
+                        Hạ về vai trò Người dùng (USER)
+                    </button>
+                </th:block>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

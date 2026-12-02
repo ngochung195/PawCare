@@ -7,22 +7,74 @@
         <div>
             <h1 id="admin-users-heading" class="admin-page-title">Quản lý người dùng</h1>
             <p class="admin-page-subtitle">
-                Xem danh sách tài khoản toàn hệ thống và khóa hoặc mở khóa tài khoản vi phạm.
+                Tìm kiếm, lọc, xem chi tiết, khóa/mở khóa tài khoản và quản lý vai trò hệ thống toàn nền tảng.
             </p>
         </div>
         <div class="admin-badge tabular-nums">
-            Tổng tài khoản: <span th:text="${usersPage.totalElements}">0</span>
+            Tổng kết quả: <span th:text="${usersPage.totalElements}">0</span>
         </div>
     </div>
 
+    <!-- Search, Filter & Sort Bar -->
+    <form th:action="@{/admin/users}" method="get" class="admin-card mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="u-q" class="paw-label">Tìm theo họ tên hoặc email</label>
+                <input id="u-q" type="text" name="q" class="paw-input"
+                       th:value="${keyword}" placeholder="Ví dụ: Ngọc Hưng, gmail.com...">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="u-role" class="paw-label">Vai trò</label>
+                <select id="u-role" name="role" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option value="ADMIN" th:selected="${selectedRole != null and selectedRole.name() == 'ADMIN'}">Quản trị viên</option>
+                    <option value="USER" th:selected="${selectedRole != null and selectedRole.name() == 'USER'}">Người dùng</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="u-status" class="paw-label">Trạng thái</label>
+                <select id="u-status" name="status" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option value="ACTIVE" th:selected="${selectedStatus != null and selectedStatus.name() == 'ACTIVE'}">Đang hoạt động</option>
+                    <option value="LOCKED" th:selected="${selectedStatus != null and selectedStatus.name() == 'LOCKED'}">Đang bị khóa</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-2">
+                <label for="u-sort" class="paw-label">Sắp xếp</label>
+                <select id="u-sort" name="sort" class="paw-select">
+                    <option value="id_asc" th:selected="${selectedSort == 'id_asc'}">ID tăng dần</option>
+                    <option value="id_desc" th:selected="${selectedSort == 'id_desc'}">ID giảm dần</option>
+                    <option value="name_asc" th:selected="${selectedSort == 'name_asc'}">Họ tên A &rarr; Z</option>
+                    <option value="created_desc" th:selected="${selectedSort == 'created_desc'}">Mới đăng ký nhất</option>
+                    <option value="created_asc" th:selected="${selectedSort == 'created_asc'}">Đăng ký sớm nhất</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="admin-btn admin-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/admin/users}" class="admin-btn admin-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Users Table -->
     <div class="admin-card p-0 overflow-hidden">
-        <div class="table-responsive">
+        <div th:if="${#lists.isEmpty(users)}" class="p-5 text-center"
+             style="font-size: 0.875rem; color: var(--admin-secondary);">
+            Không tìm thấy tài khoản nào phù hợp với bộ lọc hiện tại.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(users)}" class="table-responsive">
             <table class="admin-table">
                 <thead>
                 <tr>
-                    <th>Mã</th>
+                    <th>ID</th>
                     <th>Người dùng</th>
                     <th>Vai trò</th>
+                    <th>Ngày đăng ký</th>
                     <th>Trạng thái</th>
                     <th class="text-end">Thao tác</th>
                 </tr>
@@ -35,7 +87,10 @@
                             <span class="admin-user-avatar" style="width: 34px; height: 34px;" aria-hidden="true"
                                   th:text="${#strings.substring(u.fullName, 0, 1).toUpperCase()}">U</span>
                             <div class="min-w-0">
-                                <div class="fw-bold text-truncate" th:text="${u.fullName}">Tên</div>
+                                <a th:href="@{/admin/users/{id}(id=${u.id})}"
+                                   class="fw-bold text-truncate d-block text-decoration-none"
+                                   style="color: var(--admin-text);"
+                                   th:text="${u.fullName}">Tên</a>
                                 <div class="text-truncate" style="font-size: 0.78rem; color: var(--admin-secondary);"
                                      th:text="${u.email}">tenban@gmail.com</div>
                             </div>
@@ -46,6 +101,8 @@
                               th:classappend="${u.role.name() == 'ADMIN'} ? '' : ' admin-badge-muted'"
                               th:text="${u.role.name() == 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}">Người dùng</span>
                     </td>
+                    <td class="tabular-nums" style="color: var(--admin-secondary); font-size: 0.825rem;"
+                        th:text="${u.createdAtFormatted()}">01/12/2026 08:00</td>
                     <td>
                         <span th:if="${u.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">
                             Đang hoạt động
@@ -55,24 +112,33 @@
                         </span>
                     </td>
                     <td class="text-end">
-                        <th:block th:if="${u.id != currentAdminId}">
-                            <button th:if="${u.status.name() == 'ACTIVE'}"
-                                    type="button"
-                                    class="admin-btn admin-btn-danger-outline admin-btn-sm"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#pawConfirmModal"
-                                    data-confirm-title="Khóa tài khoản người dùng"
-                                    th:attr="data-confirm-message='Khóa tài khoản của ' + ${u.fullName} + ' (' + ${u.email} + ')? Người dùng này sẽ không thể đăng nhập cho đến khi được mở khóa.',
-                                             data-confirm-action=@{/admin/users/{id}/lock(id=${u.id})}"
-                                    data-confirm-submit="Khóa tài khoản">
-                                Khóa
-                            </button>
-                            <form th:if="${u.status.name() == 'LOCKED'}"
-                                  th:action="@{/admin/users/{id}/unlock(id=${u.id})}" method="post" class="d-inline">
-                                <button type="submit" class="admin-btn admin-btn-secondary admin-btn-sm">Mở khóa</button>
-                            </form>
-                        </th:block>
-                        <span th:if="${u.id == currentAdminId}" class="admin-badge admin-badge-muted">Tài khoản hiện tại</span>
+                        <div class="d-inline-flex align-items-center justify-content-end gap-2">
+                            <a th:href="@{/admin/users/{id}(id=${u.id})}"
+                               class="admin-btn admin-btn-secondary admin-btn-sm">Chi tiết</a>
+
+                            <span class="d-inline-flex align-items-center justify-content-center" style="width: 88px;">
+                                <th:block th:if="${u.id != currentAdminId}">
+                                    <button th:if="${u.status.name() == 'ACTIVE'}"
+                                            type="button"
+                                            class="admin-btn admin-btn-danger-outline admin-btn-sm w-100 justify-content-center"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#pawConfirmModal"
+                                            data-confirm-title="Khóa tài khoản người dùng"
+                                            th:attr="data-confirm-message='Khóa tài khoản của ' + ${u.fullName} + ' (' + ${u.email} + ')? Phiên đăng nhập hiện tại sẽ bị chấm dứt và dữ liệu liên quan vẫn được bảo toàn.',
+                                                     data-confirm-action=@{/admin/users/{id}/lock(id=${u.id})}"
+                                            data-confirm-submit="Khóa tài khoản">
+                                        Khóa
+                                    </button>
+                                    <form th:if="${u.status.name() == 'LOCKED'}"
+                                          th:action="@{/admin/users/{id}/unlock(id=${u.id})}" method="post" class="d-inline w-100">
+                                        <button type="submit" class="admin-btn admin-btn-secondary admin-btn-sm w-100 justify-content-center">Mở khóa</button>
+                                    </form>
+                                </th:block>
+                                <span th:if="${u.id == currentAdminId}"
+                                      class="admin-badge admin-badge-muted w-100 justify-content-center"
+                                      style="height: 32px;">Bạn</span>
+                            </span>
+                        </div>
                     </td>
                 </tr>
                 </tbody>
@@ -92,20 +158,20 @@
                     <li>
                         <a class="admin-page-link"
                            th:classappend="${usersPage.first} ? ' disabled'"
-                           th:href="@{/admin/users(page=${usersPage.number - 1},size=${usersPage.size})}">
+                           th:href="@{/admin/users(q=${keyword},role=${selectedRole},status=${selectedStatus},sort=${selectedSort},page=${usersPage.number - 1},size=${usersPage.size})}">
                             &larr; Trước
                         </a>
                     </li>
                     <li th:each="p : ${#numbers.sequence(0, usersPage.totalPages - 1)}">
                         <a class="admin-page-link tabular-nums"
                            th:classappend="${p == usersPage.number} ? ' active'"
-                           th:href="@{/admin/users(page=${p},size=${usersPage.size})}"
+                           th:href="@{/admin/users(q=${keyword},role=${selectedRole},status=${selectedStatus},sort=${selectedSort},page=${p},size=${usersPage.size})}"
                            th:text="${p + 1}">1</a>
                     </li>
                     <li>
                         <a class="admin-page-link"
                            th:classappend="${usersPage.last} ? ' disabled'"
-                           th:href="@{/admin/users(page=${usersPage.number + 1},size=${usersPage.size})}">
+                           th:href="@{/admin/users(q=${keyword},role=${selectedRole},status=${selectedStatus},sort=${selectedSort},page=${usersPage.number + 1},size=${usersPage.size})}">
                             Sau &rarr;
                         </a>
                     </li>

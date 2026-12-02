@@ -1,5 +1,6 @@
 package com.pawcare.config;
 
+import com.pawcare.security.AccountStatusEnforcementFilter;
 import com.pawcare.security.CustomAuthenticationFailureHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -16,9 +18,14 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
         private final CustomAuthenticationFailureHandler authenticationFailureHandler;
+        private final AccountStatusEnforcementFilter accountStatusEnforcementFilter;
 
-        public SecurityConfig(CustomAuthenticationFailureHandler authenticationFailureHandler) {
+        public SecurityConfig(
+                CustomAuthenticationFailureHandler authenticationFailureHandler,
+                AccountStatusEnforcementFilter accountStatusEnforcementFilter
+        ) {
                 this.authenticationFailureHandler = authenticationFailureHandler;
+                this.accountStatusEnforcementFilter = accountStatusEnforcementFilter;
         }
 
         @Bean
@@ -56,7 +63,8 @@ public class SecurityConfig {
                                 .sessionManagement(session -> session
                                                 .sessionFixation().migrateSession())
                                 .exceptionHandling(ex -> ex
-                                                .accessDeniedPage("/error/403"));
+                                                .accessDeniedPage("/error/403"))
+                                .addFilterAfter(accountStatusEnforcementFilter, UsernamePasswordAuthenticationFilter.class);
 
                 return http.build();
         }
