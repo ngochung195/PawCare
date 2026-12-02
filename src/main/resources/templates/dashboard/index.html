@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="dashboard-heading">
+    <!-- Locked Household Notice -->
+    <div th:if="${dashboard.household.isLocked()}" class="paw-alert paw-alert-warning" role="status">
+        <div class="paw-alert-body">
+            <span>Hộ gia đình <strong><span th:text="${dashboard.household.name}">Gia đình</span></strong> đang tạm khóa (chỉ xem).</span>
+        </div>
+    </div>
+
+    <!-- Dashboard Top Banner + Household Switcher -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge" th:text="${dashboard.household.name}">CozyHouse</span>
+                    <span class="paw-badge paw-badge-muted"
+                          th:text="${dashboard.household.isOwner()} ? 'Chủ hộ' : 'Thành viên'">Chủ hộ</span>
+                </div>
+                <h1 id="dashboard-heading" class="h3 mb-1">
+                    Bảng điều khiển <span style="color: var(--color-primary-text);">PawCare</span>
+                </h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Tổng hợp thú cưng, sức khỏe, lịch chăm sóc, nhắc nhở và chi phí của hộ gia đình đang chọn.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <!-- Household Switcher (if user belongs to 2+ households) -->
+                <form th:if="${#lists.size(myHouseholds) > 1}" th:action="@{/dashboard}" method="get"
+                      class="d-flex align-items-center gap-2">
+                    <label for="dashboard-hh-switch" class="visually-hidden">Chọn hộ gia đình</label>
+                    <select id="dashboard-hh-switch" name="householdId" class="paw-select"
+                            style="min-width: 210px; min-height: 40px; padding-top: 0.35rem; padding-bottom: 0.35rem;"
+                            onchange="this.form.submit()">
+                        <option th:each="hh : ${myHouseholds}"
+                                th:value="${hh.id}"
+                                th:text="${hh.name}"
+                                th:selected="${hh.id == dashboard.household.id}">Hộ gia đình</option>
+                    </select>
+                </form>
+
+                <a th:if="${!dashboard.household.isLocked()}" th:href="@{/care/tasks/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                    + Tạo lịch chăm sóc
+                </a>
+                <a th:if="${!dashboard.household.isLocked()}" th:href="@{/expenses/new}" class="paw-btn paw-btn-secondary paw-btn-sm">
+                    + Thêm khoản chi
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4 Summary KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/pets}" class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Thú cưng đang chăm sóc
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1" style="color: var(--color-text-primary);"
+                     th:text="${dashboard.totalPets}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-primary-text); font-weight: 600;">
+                    Xem danh sách &rarr;
+                </div>
+            </a>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/care}" class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Công việc hôm nay
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1" style="color: var(--color-primary-text);"
+                     th:text="${#lists.size(dashboard.todayTasks)}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    <span th:text="${#lists.size(dashboard.upcomingTasks)}">0</span> việc sắp tới (7 ngày)
+                </div>
+            </a>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/expenses/statistics}" class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Chi phí tháng <span th:text="${dashboard.monthlyExpenseStats.month} + '/' + ${dashboard.monthlyExpenseStats.year}">12/2026</span>
+                </div>
+                <div class="h3 fw-bold tabular-nums mt-1 mb-1" style="color: var(--color-success-text);"
+                     th:text="${dashboard.monthlyExpenseStats.monthlyTotalFormatted()}">0 ₫</div>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    <span th:text="${dashboard.monthlyExpenseStats.monthlyCount}">0</span> khoản chi trong tháng
+                </div>
+            </a>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/notifications}" class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Thông báo chưa đọc
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1"
+                     th:style="${dashboard.unreadNotificationCount > 0} ? 'color: var(--color-danger-text);' : 'color: var(--color-text-primary);'"
+                     th:text="${dashboard.unreadNotificationCount}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    <span th:text="${#lists.size(dashboard.upcomingReminders)}">0</span> nhắc nhở sắp tới
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Main 2-Column Responsive Dashboard Grid -->
+    <div class="row g-4">
+        <!-- Left Column: Pets, Today's Tasks, Upcoming Tasks, Recent Care Logs -->
+        <div class="col-12 col-xl-7 d-flex flex-column gap-4">
+            <!-- Pet Overview -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0">Thú cưng trong hộ gia đình</h2>
+                    <div class="d-flex gap-2">
+                        <a th:if="${dashboard.household.isOwner() and !dashboard.household.isLocked()}"
+                           th:href="@{/pets/new}" class="paw-btn paw-btn-soft paw-btn-sm">+ Thêm thú cưng</a>
+                        <a th:href="@{/pets}" class="paw-btn paw-btn-secondary paw-btn-sm">Xem tất cả</a>
+                    </div>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.pets)}" class="py-3 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chưa có thú cưng nào đang hoạt động trong hộ gia đình này.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.pets)}" class="row g-3">
+                    <div class="col-12 col-md-6" th:each="pet : ${dashboard.pets}">
+                        <div class="p-3 rounded-3 border d-flex align-items-center gap-3"
+                             style="background-color: var(--color-surface-subtle);">
+                            <img th:src="${pet.displayAvatarUrl()}"
+                                 th:alt="'Ảnh của ' + ${pet.name}"
+                                 th:attr="data-fallback=${pet.fallbackAvatarPath()}"
+                                 onerror="this.onerror=null;this.src=this.dataset.fallback;"
+                                 loading="lazy"
+                                 class="paw-pet-thumb">
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <a th:href="@{/pets/{id}(id=${pet.id})}" class="fw-bold text-truncate"
+                                       style="color: var(--color-text-primary);" th:text="${pet.name}">Kẹo</a>
+                                    <span class="paw-badge paw-badge-muted" style="padding: 0.15rem 0.5rem;"
+                                          th:text="${pet.species.displayName}">Chó</span>
+                                </div>
+                                <div class="text-truncate mb-2" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${pet.breed != null ? pet.breed : 'Chưa rõ giống'}">Giống</div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a th:href="@{/pets/{id}(id=${pet.id})}" class="fw-semibold" style="font-size: var(--text-xs);">Hồ sơ</a>
+                                    <span style="color: var(--color-border-strong);">&bull;</span>
+                                    <a th:href="@{/pets/{id}/health(id=${pet.id})}" class="fw-semibold" style="font-size: var(--text-xs);">Sức khỏe</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Today's Tasks & Upcoming Tasks -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0">Công việc cần thực hiện hôm nay</h2>
+                    <a th:href="@{/care}" class="paw-btn paw-btn-secondary paw-btn-sm">Mở lịch chăm sóc</a>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.todayTasks)}" class="py-3 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Tuyệt vời! Không còn công việc nào đang chờ trong hôm nay.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.todayTasks)}" class="d-flex flex-column gap-2">
+                    <div class="p-3 rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2"
+                         th:each="task : ${dashboard.todayTasks}">
+                        <div style="min-width: 0;">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="paw-badge tabular-nums" th:text="${task.scheduledTimeFormatted()}">07:30</span>
+                                <span class="paw-badge paw-badge-muted" th:text="${task.petName}">Kẹo</span>
+                                <span th:if="${task.isOverdue()}" class="paw-badge paw-badge-danger">Quá hạn</span>
+                            </div>
+                            <a th:href="@{/care/tasks/{id}(id=${task.id})}" class="fw-bold d-block"
+                               style="color: var(--color-text-primary); font-size: var(--text-sm);"
+                               th:text="${task.title}">Cho ăn sáng</a>
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                Phụ trách: <strong th:text="${task.assignedToName != null ? task.assignedToName : 'Chưa phân công'}">Thành viên</strong>
+                            </div>
+                        </div>
+                        <form th:if="${task.isPending() and !dashboard.household.isLocked()}"
+                              th:action="@{/care/tasks/{id}/complete(id=${task.id})}" method="post" class="d-inline">
+                            <input type="hidden" name="occurrenceDate" th:value="${task.nextOccurrenceDate}">
+                            <input type="hidden" name="returnTo" value="daily">
+                            <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Hoàn thành</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Upcoming Tasks (Next 7 Days) -->
+                <div th:if="${!#lists.isEmpty(dashboard.upcomingTasks)}" class="mt-4 pt-3 border-top">
+                    <h3 class="h6 mb-2">Công việc sắp tới (7 ngày)</h3>
+                    <div class="d-flex flex-column gap-2">
+                        <a th:each="uTask : ${dashboard.upcomingTasks}"
+                           th:href="@{/care/tasks/{id}(id=${uTask.id})}"
+                           class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 border text-decoration-none"
+                           style="background-color: var(--color-surface-subtle); color: var(--color-text-primary); font-size: var(--text-sm);">
+                            <span>
+                                <strong th:text="${uTask.title}">Chải lông</strong>
+                                <span style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                      th:text="' · ' + ${uTask.petName}"> · Mimi</span>
+                            </span>
+                            <span class="paw-badge paw-badge-muted tabular-nums"
+                                  th:text="${uTask.nextOccurrenceDateFormatted()} + ' ' + ${uTask.scheduledTimeFormatted()}">04/12 09:30</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Care Logs -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0">Nhật ký chăm sóc gần đây</h2>
+                    <a th:href="@{/care/logs}" class="fw-semibold" style="font-size: var(--text-sm);">Xem tất cả &rarr;</a>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.recentCareLogs)}" class="py-3 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chưa có nhật ký chăm sóc nào được ghi nhận.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.recentCareLogs)}" class="d-flex flex-column gap-2">
+                    <div class="p-2 px-3 rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2"
+                         th:each="log : ${dashboard.recentCareLogs}">
+                        <div>
+                            <div class="fw-semibold" style="font-size: var(--text-sm);">
+                                <a th:href="@{/care/tasks/{id}(id=${log.careTaskId})}" th:text="${log.taskTitleSnapshot}">Cho ăn sáng</a>
+                                <span style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                      th:text="' · ' + ${log.petName}"> · Kẹo</span>
+                            </div>
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                <span th:text="${log.performedByName}">Thành viên</span> ·
+                                <span class="tabular-nums" th:text="${log.performedAtFormatted()}">01/12/2026 07:35</span>
+                            </div>
+                        </div>
+                        <span class="paw-badge"
+                              th:classappend="${log.status.name() == 'COMPLETED'} ? ' paw-badge-success' : ' paw-badge-warning'"
+                              th:text="${log.status.displayName}">Đã hoàn thành</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Expense Summary, Upcoming Vaccinations & Reminders, Recent Health, Unread Notifications -->
+        <div class="col-12 col-xl-5 d-flex flex-column gap-4">
+            <!-- Monthly Expense Summary -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h2 class="h5 mb-0">Chi phí tháng <span th:text="${dashboard.monthlyExpenseStats.month} + '/' + ${dashboard.monthlyExpenseStats.year}">12/2026</span></h2>
+                        <div class="h4 fw-bold tabular-nums mt-1 mb-0" style="color: var(--color-primary-text);"
+                             th:text="${dashboard.monthlyExpenseStats.monthlyTotalFormatted()}">0 ₫</div>
+                    </div>
+                    <a th:href="@{/expenses/statistics}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.monthlyExpenseStats.categories)}" class="py-2"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chưa có khoản chi nào trong tháng này.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.monthlyExpenseStats.categories)}" class="d-flex flex-column gap-2">
+                    <div th:each="cat : ${dashboard.monthlyExpenseStats.categories}">
+                        <div class="d-flex justify-content-between mb-1" style="font-size: var(--text-xs);">
+                            <strong th:text="${cat.category.displayName}">Thức ăn</strong>
+                            <span class="tabular-nums" th:text="${cat.totalAmountFormatted()} + ' (' + ${cat.percentage} + '%)'">350.000 ₫ (50%)</span>
+                        </div>
+                        <div class="rounded-pill overflow-hidden" style="height: 7px; background-color: var(--color-surface-subtle);">
+                            <div class="h-100 rounded-pill" style="background-color: var(--color-primary);"
+                                 th:styleappend="'width:' + ${cat.percentage} + '%;'"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upcoming Vaccinations & Reminders -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0">Tiêm phòng &amp; Nhắc nhở sắp tới</h2>
+                    <a th:href="@{/reminders}" class="fw-semibold" style="font-size: var(--text-sm);">Quản lý &rarr;</a>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.upcomingVaccinations) and #lists.isEmpty(dashboard.upcomingReminders)}"
+                     class="py-3 text-center" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Không có lịch tiêm phòng hoặc nhắc nhở nào sắp đến hạn.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.upcomingVaccinations)}" class="mb-3">
+                    <div class="fw-bold mb-2" style="font-size: var(--text-xs); color: var(--color-text-secondary); text-transform: uppercase;">
+                        Tiêm phòng (30 ngày tới)
+                    </div>
+                    <div class="d-flex flex-column gap-2">
+                        <a th:each="vac : ${dashboard.upcomingVaccinations}"
+                           th:href="@{/pets/{id}/health/vaccinations(id=${vac.petId})}"
+                           class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between gap-2 text-decoration-none"
+                           style="background-color: var(--color-surface-subtle); color: var(--color-text-primary);">
+                            <div>
+                                <div class="fw-semibold" style="font-size: var(--text-sm);" th:text="${vac.vaccineName}">Vắc-xin 7 bệnh</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);" th:text="${vac.petName}">Kẹo</div>
+                            </div>
+                            <span class="paw-badge tabular-nums"
+                                  th:classappend="${vac.isOverdue()} ? ' paw-badge-danger' : ' paw-badge-warning'"
+                                  th:text="${vac.nextDueDateFormatted()}">12/12/2026</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.upcomingReminders)}">
+                    <div class="fw-bold mb-2" style="font-size: var(--text-xs); color: var(--color-text-secondary); text-transform: uppercase;">
+                        Nhắc nhở (14 ngày tới)
+                    </div>
+                    <div class="d-flex flex-column gap-2">
+                        <a th:each="rem : ${dashboard.upcomingReminders}"
+                           th:href="@{/reminders}"
+                           class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between gap-2 text-decoration-none"
+                           style="color: var(--color-text-primary);">
+                            <div style="min-width: 0;">
+                                <div class="fw-semibold text-truncate" style="font-size: var(--text-sm);" th:text="${rem.title}">Nhắc nhở</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="'Người nhận: ' + ${rem.recipientName}">Người nhận</div>
+                            </div>
+                            <span class="paw-badge paw-badge-muted tabular-nums flex-shrink-0"
+                                  th:text="${rem.triggerAtFormatted()}">03/12 08:00</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Health Records -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0">Hồ sơ sức khỏe gần đây</h2>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.recentHealthRecords)}" class="py-2 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chưa có hồ sơ sức khỏe nào được ghi nhận.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.recentHealthRecords)}" class="d-flex flex-column gap-2">
+                    <a th:each="hr : ${dashboard.recentHealthRecords}"
+                       th:href="@{/pets/{petId}/health/records/{rid}(petId=${hr.petId},rid=${hr.id})}"
+                       class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between gap-2 text-decoration-none"
+                       style="color: var(--color-text-primary);">
+                        <div style="min-width: 0;">
+                            <div class="fw-semibold text-truncate" style="font-size: var(--text-sm);" th:text="${hr.title}">Khám tổng quát</div>
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                <span th:text="${hr.petName}">Kẹo</span> · <span th:text="${hr.recordType.displayName}">Khám thú y</span>
+                            </div>
+                        </div>
+                        <span class="tabular-nums flex-shrink-0" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="${hr.visitDateFormatted()}">17/11/2026</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Unread Notifications -->
+            <div class="paw-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h5 mb-0">Thông báo chưa đọc</h2>
+                    <a th:href="@{/notifications}" class="fw-semibold" style="font-size: var(--text-sm);">Xem tất cả &rarr;</a>
+                </div>
+
+                <div th:if="${#lists.isEmpty(dashboard.unreadNotifications)}" class="py-2 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Bạn đã đọc hết thông báo trong hộ gia đình này.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(dashboard.unreadNotifications)}" class="d-flex flex-column gap-2">
+                    <a th:each="notif : ${dashboard.unreadNotifications}"
+                       th:href="@{/notifications/{id}(id=${notif.id})}"
+                       class="p-2 px-3 rounded-3 border d-block text-decoration-none"
+                       style="background: linear-gradient(90deg, #FFFFFF 0%, #FFF7EE 100%); border-color: #FFD1A3; color: var(--color-text-primary);">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <span class="fw-bold text-truncate" style="font-size: var(--text-sm);" th:text="${notif.title}">Thông báo</span>
+                            <span class="tabular-nums flex-shrink-0" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                  th:text="${notif.createdAtFormatted()}">01/12 08:00</span>
+                        </div>
+                        <div class="text-truncate" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                             th:text="${notif.message}">Nội dung</div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>
