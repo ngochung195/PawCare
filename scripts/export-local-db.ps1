@@ -72,7 +72,8 @@ $orderedTables = @(
     @{ Order = "08"; Name = "care_tasks" },
     @{ Order = "09"; Name = "care_logs" },
     @{ Order = "10"; Name = "reminders" },
-    @{ Order = "11"; Name = "notifications" }
+    @{ Order = "11"; Name = "notifications" },
+    @{ Order = "12"; Name = "expenses" }
 )
 
 $env:MYSQL_PWD = $dbPass

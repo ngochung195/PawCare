@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-label="Danh sách chi phí thú cưng">
+    <div th:replace="~{expense/_header :: expenseHeader(${household}, ${activeExpenseTab})}"></div>
+
+    <!-- Quick Summary Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Tổng chi tháng <span th:text="${currentMonthStats.month} + '/' + ${currentMonthStats.year}">12/2026</span>
+                </div>
+                <div class="h3 fw-bold tabular-nums mt-1 mb-0" style="color: var(--color-primary-text);"
+                     th:text="${currentMonthStats.monthlyTotalFormatted()}">0 ₫</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Tổng theo bộ lọc hiện tại
+                </div>
+                <div class="h3 fw-bold tabular-nums mt-1 mb-0" style="color: var(--color-text-primary);"
+                     th:text="${filteredTotalFormatted}">0 ₫</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Số khoản chi khớp bộ lọc
+                </div>
+                <div class="h3 fw-bold tabular-nums mt-1 mb-0" style="color: var(--color-success-text);"
+                     th:text="${#lists.size(expenses)}">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active / Archived Tabs -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div class="paw-pill-tabs" role="tablist" aria-label="Trạng thái khoản chi">
+            <a th:href="@{/expenses(status='ACTIVE',petId=${selectedPetId},category=${selectedCategory},from=${fromDate},to=${toDate},q=${keyword})}"
+               class="paw-pill-tab"
+               th:classappend="${selectedStatus.name() == 'ACTIVE'} ? ' active'">Đang tính</a>
+            <a th:href="@{/expenses(status='ARCHIVED',petId=${selectedPetId},category=${selectedCategory},from=${fromDate},to=${toDate},q=${keyword})}"
+               class="paw-pill-tab"
+               th:classappend="${selectedStatus.name() == 'ARCHIVED'} ? ' active'">Đã lưu trữ</a>
+        </div>
+
+        <a th:href="@{/expenses/statistics}" class="fw-semibold" style="font-size: var(--text-sm);">
+            Xem biểu đồ &amp; phân tích danh mục &rarr;
+        </a>
+    </div>
+
+    <!-- Filter Bar -->
+    <form th:action="@{/expenses}" method="get" class="paw-filter-bar">
+        <input type="hidden" name="status" th:value="${selectedStatus.name()}">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+                <label for="exp-q" class="paw-label">Tìm kiếm</label>
+                <input id="exp-q" type="text" name="q" class="paw-input"
+                       th:value="${keyword}" placeholder="Mô tả hoặc ghi chú...">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="exp-cat" class="paw-label">Danh mục</label>
+                <select id="exp-cat" name="category" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="opt : ${categoryOptions}" th:value="${opt.name()}" th:text="${opt.displayName}"
+                            th:selected="${selectedCategory == opt}">Thức ăn</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="exp-pet" class="paw-label">Thú cưng</label>
+                <select id="exp-pet" name="petId" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}"
+                            th:selected="${selectedPetId != null and selectedPetId == p.id}">Kẹo</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="exp-from" class="paw-label">Từ ngày</label>
+                <input id="exp-from" type="date" name="from" class="paw-input" th:value="${fromDate}">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="exp-to" class="paw-label">Đến ngày</label>
+                <input id="exp-to" type="date" name="to" class="paw-input" th:value="${toDate}">
+            </div>
+
+            <div class="col-12 col-md-1 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary w-100">Lọc</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <th:block th:if="${#lists.isEmpty(expenses)}">
+        <div th:replace="~{fragments/empty-state :: emptyState(
+            ${selectedStatus.name() == 'ARCHIVED'} ? 'Chưa có khoản chi nào được lưu trữ' : 'Chưa có khoản chi phí nào phù hợp',
+            ${selectedStatus.name() == 'ARCHIVED'} ? 'Các khoản chi đã lưu trữ sẽ hiển thị tại đây và không tính vào tổng thống kê.' : 'Hãy ghi nhận khoản chi đầu tiên để theo dõi ngân sách chăm sóc thú cưng theo từng tháng.',
+            ${selectedStatus.name() == 'ACTIVE' and !household.isLocked()} ? 'Thêm khoản chi đầu tiên' : null,
+            ${selectedStatus.name() == 'ACTIVE' and !household.isLocked()} ? '/expenses/new' : null
+        )}"></div>
+    </th:block>
+
+    <!-- Expense Cards -->
+    <div th:if="${!#lists.isEmpty(expenses)}" class="d-flex flex-column gap-3">
+        <article class="paw-card paw-card-interactive" th:each="exp : ${expenses}">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge" th:text="${exp.category.displayName}">Thức ăn</span>
+                        <span th:if="${exp.petName != null}" class="paw-badge paw-badge-muted" th:text="${exp.petName}">Kẹo</span>
+                        <span th:if="${exp.petName == null}" class="paw-badge paw-badge-muted">Chi chung hộ gia đình</span>
+                        <span th:if="${exp.isArchived()}" class="paw-badge paw-badge-muted">Đã lưu trữ</span>
+                        <span class="tabular-nums fw-semibold" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                              th:text="${exp.expenseDateFormatted()}">01/12/2026</span>
+                    </div>
+
+                    <h2 class="h6 mb-1">
+                        <a th:href="@{/expenses/{id}(id=${exp.id})}" th:text="${exp.description}">Mua hạt cá hồi 2kg</a>
+                    </h2>
+
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        Người ghi nhận: <strong th:text="${exp.recordedByName}">Thành viên</strong>
+                    </div>
+                </div>
+
+                <div class="text-end d-flex flex-column align-items-end gap-2">
+                    <div class="h5 fw-bold tabular-nums mb-0" style="color: var(--color-primary-text);"
+                         th:text="${exp.amountFormatted()}">350.000 ₫</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a th:href="@{/expenses/{id}(id=${exp.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                        <a th:if="${exp.canManage and !exp.isArchived() and !household.isLocked()}"
+                           th:href="@{/expenses/{id}/edit(id=${exp.id})}"
+                           class="paw-btn paw-btn-soft paw-btn-sm">Sửa</a>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+</body>
+</html>

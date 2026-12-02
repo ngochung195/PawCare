@@ -5,6 +5,7 @@ public enum PetSpecies {
     CAT("Mèo"),
     BIRD("Chim"),
     RABBIT("Thỏ"),
+    HAMSTER("Chuột Hamster"),
     OTHER("Khác");
 
     private final String displayName;

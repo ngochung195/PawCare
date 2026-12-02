@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="expense-form-heading">
+    <div th:replace="~{expense/_header :: expenseHeader(${household}, ${activeExpenseTab})}"></div>
+
+    <div class="mb-3">
+        <a th:href="${isEdit} ? @{/expenses/{id}(id=${expenseId})} : @{/expenses}"
+           class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại
+        </a>
+    </div>
+
+    <div class="paw-card">
+        <h2 id="expense-form-heading" class="h4 mb-1"
+            th:text="${isEdit} ? 'Chỉnh sửa khoản chi phí' : 'Ghi nhận khoản chi phí mới'">
+            Ghi nhận khoản chi phí mới
+        </h2>
+        <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+            Nhập chính xác số tiền (VNĐ), danh mục và ngày chi để thống kê hàng tháng luôn chuẩn xác.
+        </p>
+
+        <form th:action="${isEdit} ? @{/expenses/{id}/edit(id=${expenseId})} : @{/expenses}"
+              th:object="${expenseForm}" method="post" novalidate>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label for="amount" class="paw-label">Số tiền (VNĐ) <span class="text-danger">*</span></label>
+                    <input id="amount" type="number" step="1000" min="1" th:field="*{amount}" class="paw-input tabular-nums"
+                           th:classappend="${#fields.hasErrors('amount')} ? ' is-invalid'"
+                           placeholder="Ví dụ: 350000">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('amount')}" th:errors="*{amount}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="expenseDate" class="paw-label">Ngày chi tiêu <span class="text-danger">*</span></label>
+                    <input id="expenseDate" type="date" th:field="*{expenseDate}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('expenseDate')} ? ' is-invalid'">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('expenseDate')}" th:errors="*{expenseDate}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="category" class="paw-label">Danh mục <span class="text-danger">*</span></label>
+                    <select id="category" th:field="*{category}" class="paw-select"
+                            th:classappend="${#fields.hasErrors('category')} ? ' is-invalid'">
+                        <option th:each="opt : ${categoryOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Thức ăn</option>
+                    </select>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('category')}" th:errors="*{category}"></div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="petId" class="paw-label">Thú cưng liên quan (tùy chọn)</label>
+                    <select id="petId" th:field="*{petId}" class="paw-select">
+                        <option value="">Chi chung cho cả hộ gia đình</option>
+                        <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}">Kẹo</option>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label for="description" class="paw-label">Mô tả khoản chi <span class="text-danger">*</span></label>
+                    <input id="description" type="text" th:field="*{description}" class="paw-input"
+                           th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                           maxlength="255" placeholder="Ví dụ: Mua túi hạt Royal Canin 2kg, Tiêm vắc-xin 7 bệnh...">
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                </div>
+
+                <div class="col-12">
+                    <label for="notes" class="paw-label">Ghi chú thêm (tùy chọn)</label>
+                    <textarea id="notes" th:field="*{notes}" rows="4" class="paw-textarea"
+                              th:classappend="${#fields.hasErrors('notes')} ? ' is-invalid'"
+                              maxlength="2000" placeholder="Cửa hàng mua, số hóa đơn hoặc lưu ý thêm..."></textarea>
+                    <div class="paw-field-error" th:if="${#fields.hasErrors('notes')}" th:errors="*{notes}"></div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
+                <button type="submit" class="paw-btn paw-btn-primary"
+                        th:text="${isEdit} ? 'Lưu thay đổi' : 'Lưu khoản chi'">Lưu khoản chi</button>
+                <a th:href="${isEdit} ? @{/expenses/{id}(id=${expenseId})} : @{/expenses}"
+                   class="paw-btn paw-btn-secondary">Hủy bỏ</a>
+            </div>
+        </form>
+    </div>
+</section>
+</body>
+</html>

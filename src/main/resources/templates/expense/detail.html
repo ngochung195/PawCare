@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="expense-detail-heading">
+    <div th:replace="~{expense/_header :: expenseHeader(${household}, ${activeExpenseTab})}"></div>
+
+    <div class="mb-3">
+        <a th:href="@{/expenses}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại danh sách chi phí
+        </a>
+    </div>
+
+    <div th:if="${expense.isArchived()}" class="paw-alert paw-alert-warning" role="status">
+        <div class="paw-alert-body">
+            <span>Khoản chi này đang ở trạng thái <strong>Đã lưu trữ</strong> và không được tính vào tổng chi tiêu tháng.</span>
+        </div>
+    </div>
+
+    <article class="paw-card">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 pb-3 mb-4 border-bottom">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="paw-badge" th:text="${expense.category.displayName}">Thức ăn</span>
+                    <span th:if="${expense.petName != null}" class="paw-badge paw-badge-muted" th:text="${expense.petName}">Kẹo</span>
+                    <span th:if="${expense.petName == null}" class="paw-badge paw-badge-muted">Chi chung hộ gia đình</span>
+                    <span th:if="${expense.isArchived()}" class="paw-badge paw-badge-muted">Đã lưu trữ</span>
+                </div>
+                <h2 id="expense-detail-heading" class="h3 mb-1" th:text="${expense.description}">Mô tả khoản chi</h2>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    Ghi nhận bởi <strong th:text="${expense.recordedByName}">Thành viên</strong>
+                    lúc <span class="tabular-nums" th:text="${expense.createdAtFormatted()}">01/12/2026 09:00</span>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${expense.canManage and !household.isLocked()}">
+                <a th:if="${!expense.isArchived()}" th:href="@{/expenses/{id}/edit(id=${expense.id})}"
+                   class="paw-btn paw-btn-primary">Chỉnh sửa</a>
+
+                <button th:if="${!expense.isArchived()}" type="button"
+                        class="paw-btn paw-btn-danger-outline"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Lưu trữ khoản chi phí"
+                        th:attr="data-confirm-message='Khoản chi này sẽ chuyển sang mục Đã lưu trữ và được trừ khỏi tổng thống kê tháng. Bạn có muốn tiếp tục?',
+                                 data-confirm-action=@{/expenses/{id}/archive(id=${expense.id})}"
+                        data-confirm-submit="Lưu trữ">
+                    Lưu trữ
+                </button>
+
+                <form th:if="${expense.isArchived()}" th:action="@{/expenses/{id}/restore(id=${expense.id})}"
+                      method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary">Khôi phục</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-4">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Số tiền</div>
+                    <div class="h5 fw-bold tabular-nums mb-0" style="color: var(--color-primary-text);"
+                         th:text="${expense.amountFormatted()}">350.000 ₫</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Ngày chi tiêu</div>
+                    <div class="fw-bold tabular-nums" th:text="${expense.expenseDateFormatted()}">01/12/2026</div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Thú cưng</div>
+                    <div class="fw-bold" th:text="${expense.petName != null ? expense.petName : 'Chi chung hộ gia đình'}">Kẹo</div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <h3 class="h6 mb-2">Ghi chú</h3>
+            <div class="p-3 rounded-3 border" style="background-color: var(--color-surface-subtle); white-space: pre-line; line-height: 1.7;"
+                 th:text="${expense.notes != null and !#strings.isEmpty(expense.notes) ? expense.notes : 'Không có ghi chú thêm.'}">Ghi chú</div>
+        </div>
+    </article>
+</section>
+</body>
+</html>

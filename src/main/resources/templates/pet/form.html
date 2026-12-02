@@ -3,22 +3,21 @@
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
 <section aria-labelledby="pet-form-heading">
-    <div class="mb-4">
-        <a th:href="${isEdit ? '/pets/' + petId : '/pets'}" class="d-inline-block mb-2 fw-semibold" style="font-size: var(--text-sm);">
-            &larr; Quay lại
-        </a>
-        <h1 id="pet-form-heading" class="paw-page-title">
-            <span th:if="${!isEdit}">Thêm <span class="text-brand-orange">thú cưng mới</span></span>
-            <span th:if="${isEdit}">Chỉnh sửa <span class="text-brand-orange">hồ sơ thú cưng</span></span>
-        </h1>
-        <p class="paw-page-subtitle">
-            Chỉ cần nhập tên và loài thú cưng; các thông tin khác có thể bổ sung bất cứ lúc nào.
-        </p>
-    </div>
+    <div class="mx-auto" style="max-width: 1120px;">
+        <div class="mb-4">
+            <a th:href="${isEdit ? '/pets/' + petId : '/pets'}" class="d-inline-block mb-2 fw-semibold" style="font-size: var(--text-sm);">
+                &larr; Quay lại
+            </a>
+            <h1 id="pet-form-heading" class="paw-page-title">
+                <span th:if="${!isEdit}">Thêm <span class="text-brand-orange">thú cưng mới</span></span>
+                <span th:if="${isEdit}">Chỉnh sửa <span class="text-brand-orange">hồ sơ thú cưng</span></span>
+            </h1>
+            <p class="paw-page-subtitle">
+                Chỉ cần nhập tên và loài thú cưng; các thông tin khác có thể bổ sung bất cứ lúc nào.
+            </p>
+        </div>
 
-    <div class="row">
-        <div class="col-12 col-lg-9">
-            <div class="paw-card">
+        <div class="paw-card">
                 <form th:action="${isEdit ? '/pets/' + petId + '/edit' : '/pets'}"
                       th:object="${petForm}" method="post" enctype="multipart/form-data" novalidate>
 
@@ -156,7 +155,6 @@
                 </form>
             </div>
         </div>
-    </div>
 </section>
 </body>
 </html>

@@ -58,11 +58,11 @@
                      th:classappend="${h.isLocked()} ? ' locked-household' : (${activeHouseholdId != null and activeHouseholdId == h.id} ? ' active-household')">
                 <!-- Left Cover Image (household-cover-1.jpg / household-cover-2.jpg with SVG fallback) -->
                 <div class="paw-household-cover">
-                    <img th:if="${iterStat.index % 2 == 0}"
+                    <img th:if="${h.id % 2 != 0}"
                          th:src="@{/images/banners/household-cover-1.jpg}"
                          th:alt="'Ảnh bìa ' + ${h.name}"
                          onerror="this.onerror=null;this.src='/images/placeholders/pet-dog.svg';">
-                    <img th:if="${iterStat.index % 2 != 0}"
+                    <img th:if="${h.id % 2 == 0}"
                          th:src="@{/images/banners/household-cover-2.jpg}"
                          th:alt="'Ảnh bìa ' + ${h.name}"
                          onerror="this.onerror=null;this.src='/images/placeholders/pet-cat.svg';">

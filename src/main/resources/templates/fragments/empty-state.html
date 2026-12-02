@@ -2,7 +2,8 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="emptyState(title, description, ctaText, ctaHref)" class="paw-card text-center py-5">
-    <img th:src="@{/images/placeholders/pet-other.svg}" alt="Trạng thái trống" width="76" height="76" class="mb-3">
+    <img th:src="@{/images/banners/household-empty.png}" alt="Trạng thái trống"
+         class="mb-3" style="width: 150px; height: auto; border-radius: var(--radius-md);">
     <h2 class="h5 mb-2" th:text="${title}">Chưa có dữ liệu</h2>
     <p class="mx-auto mb-4" style="max-width: 48ch; color: var(--color-text-secondary); font-size: var(--text-sm);"
        th:text="${description}">Mô tả</p>
