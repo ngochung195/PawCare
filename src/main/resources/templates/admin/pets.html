@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Quản lý thú cưng',
+          content=~{::section}
+      )}">
+<body>
+<section aria-labelledby="admin-pets-heading">
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1 id="admin-pets-heading" class="admin-page-title">Quản lý thú cưng</h1>
+            <p class="admin-page-subtitle">
+                Giám sát tổng quan hồ sơ thú cưng trên toàn hệ thống theo loài và hộ gia đình sở hữu.
+            </p>
+        </div>
+        <div class="admin-badge tabular-nums">
+            Tổng thú cưng: <span th:text="${petsPage.totalElements}">0</span>
+        </div>
+    </div>
+
+    <!-- Search, Filter & Sort Bar (synchronized with User & Household Management) -->
+    <form method="get" th:action="@{/admin/pets}" class="admin-card mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+                <label for="p-q" class="paw-label">Tìm theo tên thú cưng</label>
+                <input id="p-q" type="text" name="q" class="paw-input"
+                       th:value="${keyword}" placeholder="Ví dụ: Kẹo, Mimi, Bông...">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="p-species" class="paw-label">Loài</label>
+                <select id="p-species" name="species" class="paw-select">
+                    <option value="">Tất cả loài</option>
+                    <option th:each="sp : ${speciesOptions}"
+                            th:value="${sp.name()}"
+                            th:text="${sp.displayName}"
+                            th:selected="${selectedSpecies != null and selectedSpecies == sp}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="p-household" class="paw-label">Hộ gia đình</label>
+                <select id="p-household" name="householdId" class="paw-select">
+                    <option value="">Tất cả hộ gia đình</option>
+                    <option th:each="hh : ${householdOptions}"
+                            th:value="${hh.id}"
+                            th:text="${hh.name}"
+                            th:selected="${selectedHouseholdId != null and selectedHouseholdId == hh.id}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-2">
+                <label for="p-sort" class="paw-label">Sắp xếp</label>
+                <select id="p-sort" name="sort" class="paw-select">
+                    <option value="id_asc" th:selected="${selectedSort == 'id_asc'}">ID tăng dần</option>
+                    <option value="id_desc" th:selected="${selectedSort == 'id_desc'}">ID giảm dần</option>
+                    <option value="name_asc" th:selected="${selectedSort == 'name_asc'}">Tên A &rarr; Z</option>
+                    <option value="created_desc" th:selected="${selectedSort == 'created_desc'}">Mới tạo nhất</option>
+                    <option value="created_asc" th:selected="${selectedSort == 'created_asc'}">Tạo cũ nhất</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="admin-btn admin-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/admin/pets}" class="admin-btn admin-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Pets Table -->
+    <div class="admin-card p-0 overflow-hidden">
+        <div th:if="${#lists.isEmpty(pets)}" class="p-5 text-center"
+             style="font-size: 0.875rem; color: var(--admin-secondary);">
+            Không tìm thấy thú cưng nào khớp với điều kiện lọc hiện tại.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(pets)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th style="width: 68px;">ID</th>
+                    <th>Thú cưng</th>
+                    <th style="width: 120px;">Loài</th>
+                    <th>Giống</th>
+                    <th style="width: 110px;">Giới tính</th>
+                    <th>Hộ gia đình</th>
+                    <th style="width: 155px;">Ngày tạo</th>
+                    <th class="text-end" style="width: 115px;">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${pets}">
+                    <td class="fw-semibold tabular-nums" th:text="${p.id}">1</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-3">
+                            <img th:if="${p.avatarUrl != null}"
+                                 th:src="@{${p.avatarUrl}}"
+                                 th:alt="${p.name}"
+                                 class="rounded-circle flex-shrink-0 object-fit-cover"
+                                 style="width: 38px; height: 38px; border: 1px solid var(--admin-border);">
+                            <span th:if="${p.avatarUrl == null}"
+                                  class="rounded-circle flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                                  style="width: 38px; height: 38px; background: var(--admin-primary-soft); border: 1px solid var(--admin-border); padding: 6px;">
+                                <img th:src="@{/images/logo-pawcare.svg}" th:alt="${p.name}"
+                                     style="width: 100%; height: 100%; object-fit: contain;">
+                            </span>
+                            <div>
+                                <a th:href="@{/admin/pets/{id}(id=${p.id})}"
+                                   class="fw-semibold text-decoration-none"
+                                   style="color: var(--admin-text);"
+                                   th:text="${p.name}">Kẹo</a>
+                                <div class="small" th:if="${p.status.name() != 'ACTIVE'}">
+                                    <span class="admin-badge admin-badge-muted" th:text="${p.status.displayName}">Đã lưu trữ</span>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="admin-badge admin-badge-primary text-nowrap" th:text="${p.species.displayName}">Chó</span>
+                    </td>
+                    <td class="text-muted" th:text="${p.breed != null ? p.breed : '—'}">Pomeranian</td>
+                    <td th:text="${p.gender != null ? p.gender.displayName : '—'}">Đực</td>
+                    <td>
+                        <a th:href="@{/admin/households/{id}(id=${p.householdId})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--admin-primary);"
+                           th:text="${p.householdName}">CozyHouse</a>
+                    </td>
+                    <td class="small text-muted tabular-nums text-nowrap" th:text="${p.createdAtFormatted()}">01/12/2026 08:00</td>
+                    <td class="text-end">
+                        <a th:href="@{/admin/pets/{id}(id=${p.id})}"
+                           class="admin-btn admin-btn-secondary admin-btn-sm">Chi tiết</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="admin-pagination-bar" th:if="${petsPage.totalElements > 0}">
+            <div class="tabular-nums">
+                Trang <strong th:text="${petsPage.number + 1}">1</strong> / <strong th:text="${petsPage.totalPages}">1</strong>
+                &middot;
+                Hiển thị <strong th:text="${petsPage.numberOfElements}">0</strong> / <strong th:text="${petsPage.totalElements}">0</strong> thú cưng
+            </div>
+
+            <nav aria-label="Phân trang danh sách thú cưng" th:if="${petsPage.totalPages > 1}">
+                <ul class="admin-pagination">
+                    <li>
+                        <a class="admin-page-link"
+                           th:classappend="${petsPage.first} ? ' disabled'"
+                           th:href="@{/admin/pets(q=${keyword},species=${selectedSpecies},householdId=${selectedHouseholdId},sort=${selectedSort},page=${petsPage.number - 1},size=${petsPage.size})}">
+                            &larr; Trước
+                        </a>
+                    </li>
+                    <li th:each="pg : ${#numbers.sequence(0, petsPage.totalPages - 1)}">
+                        <a class="admin-page-link tabular-nums"
+                           th:classappend="${pg == petsPage.number} ? ' active'"
+                           th:href="@{/admin/pets(q=${keyword},species=${selectedSpecies},householdId=${selectedHouseholdId},sort=${selectedSort},page=${pg},size=${petsPage.size})}"
+                           th:text="${pg + 1}">1</a>
+                    </li>
+                    <li>
+                        <a class="admin-page-link"
+                           th:classappend="${petsPage.last} ? ' disabled'"
+                           th:href="@{/admin/pets(q=${keyword},species=${selectedSpecies},householdId=${selectedHouseholdId},sort=${selectedSort},page=${petsPage.number + 1},size=${petsPage.size})}">
+                            Sau &rarr;
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -3,6 +3,7 @@ package com.pawcare.pet.repository;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.entity.PetSpecies;
 import com.pawcare.pet.entity.PetStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,6 +21,28 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
             WHERE p.id = :id
             """)
     Optional<Pet> findByIdWithHousehold(@Param("id") Long id);
+
+    @Query(
+            value = """
+                    SELECT p FROM Pet p
+                    JOIN FETCH p.household h
+                    WHERE (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
+                      AND (:species IS NULL OR p.species = :species)
+                      AND (:householdId IS NULL OR h.id = :householdId)
+                    """,
+            countQuery = """
+                    SELECT COUNT(p) FROM Pet p
+                    WHERE (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
+                      AND (:species IS NULL OR p.species = :species)
+                      AND (:householdId IS NULL OR p.household.id = :householdId)
+                    """
+    )
+    Page<Pet> searchAdminPets(
+            @Param("keyword") String keyword,
+            @Param("species") PetSpecies species,
+            @Param("householdId") Long householdId,
+            Pageable pageable
+    );
 
     @Query("""
             SELECT p FROM Pet p

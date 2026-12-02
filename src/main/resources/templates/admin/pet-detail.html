@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Chi tiết thú cưng',
+          content=~{::section}
+      )}">
+<body>
+<section>
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <div class="mb-2">
+                <a th:href="@{/admin/pets}" class="small fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);">
+                    &larr; Quay lại danh sách thú cưng
+                </a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="admin-page-title mb-0" th:text="${pet.name}">Kẹo</h1>
+                <span class="admin-badge admin-badge-muted tabular-nums" th:text="'#' + ${pet.id}">#1</span>
+                <span class="admin-badge admin-badge-primary" th:text="${pet.species.displayName}">Chó</span>
+                <span th:if="${pet.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">
+                    Đang chăm sóc
+                </span>
+                <span th:if="${pet.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted"
+                      th:text="${pet.status.displayName}">Đã lưu trữ</span>
+            </div>
+            <p class="admin-page-subtitle mt-1 mb-0">
+                Chế độ giám sát chỉ đọc — không hiển thị hồ sơ sức khỏe, lịch sử khám chữa bệnh hay ghi chú riêng của người chăm sóc.
+            </p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Pet Avatar & Quick Identity -->
+        <div class="col-12 col-lg-4">
+            <div class="admin-card p-4 text-center h-100">
+                <div class="mb-3 d-flex justify-content-center">
+                    <img th:if="${pet.avatarUrl != null}"
+                         th:src="@{${pet.avatarUrl}}"
+                         th:alt="${pet.name}"
+                         class="rounded-circle object-fit-cover"
+                         style="width: 128px; height: 128px; border: 3px solid var(--admin-border);">
+                    <span th:if="${pet.avatarUrl == null}"
+                          class="rounded-circle d-inline-flex align-items-center justify-content-center"
+                          style="width: 128px; height: 128px; background: var(--admin-primary-soft); border: 3px solid var(--admin-border); padding: 22px;">
+                        <img th:src="@{/images/logo-pawcare.svg}" th:alt="${pet.name}"
+                             style="width: 100%; height: 100%; object-fit: contain;">
+                    </span>
+                </div>
+
+                <h2 class="h5 fw-bold mb-1" style="color: var(--admin-text);" th:text="${pet.name}">Kẹo</h2>
+                <p class="small text-muted mb-3">
+                    <span th:text="${pet.species.displayName}">Chó</span>
+                    <span th:if="${pet.breed != null}" th:text="' · ' + ${pet.breed}"> · Pomeranian</span>
+                </p>
+
+                <div class="pt-3 border-top text-start small" style="border-color: var(--admin-border) !important;">
+                    <div class="text-muted fw-semibold mb-1">Hộ gia đình sở hữu</div>
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <a th:href="@{/admin/households/{id}(id=${pet.householdId})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--admin-primary);"
+                           th:text="${pet.householdName}">CozyHouse</a>
+                        <span class="admin-badge admin-badge-muted" th:text="${pet.householdStatus.displayName}">Đang hoạt động</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Basic Pet Profile Information -->
+        <div class="col-12 col-lg-8">
+            <div class="admin-card p-4 h-100">
+                <h2 class="h6 fw-bold mb-3" style="color: var(--admin-text);">Thông tin tổng quan thú cưng</h2>
+                <dl class="row mb-0 small g-3">
+                    <dt class="col-sm-4 text-muted fw-semibold">Mã thú cưng</dt>
+                    <dd class="col-sm-8 mb-0 tabular-nums fw-semibold" th:text="'#' + ${pet.id}">#1</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Tên thú cưng</dt>
+                    <dd class="col-sm-8 mb-0 fw-semibold" th:text="${pet.name}">Kẹo</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Loài</dt>
+                    <dd class="col-sm-8 mb-0" th:text="${pet.species.displayName}">Chó</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Giống</dt>
+                    <dd class="col-sm-8 mb-0" th:text="${pet.breed != null ? pet.breed : 'Chưa cập nhật'}">Pomeranian</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Giới tính</dt>
+                    <dd class="col-sm-8 mb-0" th:text="${pet.gender != null ? pet.gender.displayName : 'Chưa rõ'}">Đực</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Ngày sinh / Tuổi</dt>
+                    <dd class="col-sm-8 mb-0 tabular-nums">
+                        <span th:text="${pet.birthDateFormatted()}">Chưa cập nhật</span>
+                        <span class="text-muted ms-2" th:if="${pet.birthDate != null}"
+                              th:text="'(' + ${pet.ageLabel()} + ')'">(1 tuổi)</span>
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Cân nặng</dt>
+                    <dd class="col-sm-8 mb-0 tabular-nums" th:text="${pet.weightFormatted()}">Chưa cập nhật</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Màu lông</dt>
+                    <dd class="col-sm-8 mb-0" th:text="${pet.coatColor != null ? pet.coatColor : 'Chưa cập nhật'}">Vàng kem</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Trạng thái</dt>
+                    <dd class="col-sm-8 mb-0" th:text="${pet.status.displayName}">Đang hoạt động</dd>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Ngày tạo hồ sơ</dt>
+                    <dd class="col-sm-8 mb-0 tabular-nums" th:text="${pet.createdAtFormatted()}">01/12/2026 08:00</dd>
+
+                    <th:block th:if="${pet.archivedAt != null}">
+                        <dt class="col-sm-4 text-muted fw-semibold">Ngày lưu trữ</dt>
+                        <dd class="col-sm-8 mb-0 tabular-nums" th:text="${pet.archivedAtFormatted()}">—</dd>
+                    </th:block>
+
+                    <dt class="col-sm-4 text-muted fw-semibold">Mô tả cơ bản</dt>
+                    <dd class="col-sm-8 mb-0" th:text="${pet.description != null ? pet.description : 'Chưa có mô tả'}">
+                        Chưa có mô tả
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

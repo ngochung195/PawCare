@@ -191,7 +191,10 @@
                         <tr th:each="p : ${household.pets}">
                             <td class="fw-semibold tabular-nums" th:text="${p.id}">1</td>
                             <td>
-                                <div class="fw-semibold" th:text="${p.name}">Kẹo</div>
+                                <a th:href="@{/admin/pets/{id}(id=${p.id})}"
+                                   class="fw-semibold text-decoration-none"
+                                   style="color: var(--admin-primary);"
+                                   th:text="${p.name}">Kẹo</a>
                                 <div class="small text-muted tabular-nums" th:text="'Thêm lúc ' + ${p.createdAtFormatted()}">01/12/2026</div>
                             </td>
                             <td th:text="${p.species.displayName}">Chó</td>
