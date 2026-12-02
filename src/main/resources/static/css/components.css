@@ -858,9 +858,10 @@ input[type="password"]::-ms-clear {
 
 .paw-pets-hero-mascot {
   display: none;
-  flex: 0 0 auto;
-  align-self: flex-end;
-  margin-bottom: -35px;
+  position: absolute;
+  left: 58%;
+  bottom: -17px;
+  transform: translateX(-50%);
   z-index: 5;
   pointer-events: none;
 }

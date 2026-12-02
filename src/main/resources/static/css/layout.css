@@ -47,12 +47,14 @@
   color: var(--color-primary);
 }
 
-/* Center Desktop Navigation with Active Orange Underline */
+/* Right-aligned Desktop Navigation next to Notification Bell */
 .paw-nav-desktop {
   display: none;
   align-items: center;
   gap: 0.25rem;
   height: var(--header-height);
+  margin-left: auto;
+  margin-right: var(--space-2);
 }
 
 @media (min-width: 1140px) {
@@ -72,7 +74,7 @@
   font-weight: 600;
   white-space: nowrap;
   color: var(--color-text-secondary);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-radius: 0;
   transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
@@ -81,20 +83,29 @@
   background-color: rgba(255, 228, 204, 0.28);
 }
 
-.paw-nav-link.active {
-  color: var(--color-primary);
-  background: linear-gradient(180deg, rgba(255, 241, 227, 0.55) 0%, rgba(255, 241, 227, 0.95) 100%);
-}
-
+.paw-nav-link:hover::after,
 .paw-nav-link.active::after {
   content: '';
   position: absolute;
-  left: 0.5rem;
-  right: 0.5rem;
+  left: 0;
+  right: 0;
   bottom: 0;
   height: 3px;
-  border-radius: 3px 3px 0 0;
+  border-radius: 0;
   background-color: var(--color-primary);
+}
+
+.paw-nav-link:hover::after {
+  opacity: 0.55;
+}
+
+.paw-nav-link.active::after {
+  opacity: 1;
+}
+
+.paw-nav-link.active {
+  color: var(--color-primary);
+  background: linear-gradient(180deg, rgba(255, 241, 227, 0.55) 0%, rgba(255, 241, 227, 0.95) 100%);
 }
 
 .paw-nav-link svg {
