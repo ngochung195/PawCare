@@ -63,6 +63,13 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     );
 
     @Query("""
+            SELECT COALESCE(SUM(e.amount), 0)
+            FROM Expense e
+            WHERE e.status = com.pawcare.expense.entity.ExpenseStatus.ACTIVE
+            """)
+    BigDecimal sumAllActiveAmount();
+
+    @Query("""
             SELECT COUNT(e)
             FROM Expense e
             WHERE e.household.id = :householdId

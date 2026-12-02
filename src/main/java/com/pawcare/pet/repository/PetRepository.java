@@ -3,6 +3,7 @@ package com.pawcare.pet.repository;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.entity.PetSpecies;
 import com.pawcare.pet.entity.PetStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,4 +41,26 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     );
 
     long countByHouseholdIdAndStatus(Long householdId, PetStatus status);
+
+    long countByStatus(PetStatus status);
+
+    @Query("""
+            SELECT p.species AS species, COUNT(p) AS petCount
+            FROM Pet p
+            GROUP BY p.species
+            ORDER BY COUNT(p) DESC
+            """)
+    List<SpeciesCountProjection> countGroupedBySpecies();
+
+    @Query("""
+            SELECT p FROM Pet p
+            JOIN FETCH p.household h
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<Pet> findRecentWithHousehold(Pageable pageable);
+
+    interface SpeciesCountProjection {
+        PetSpecies getSpecies();
+        long getPetCount();
+    }
 }

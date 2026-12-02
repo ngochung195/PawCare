@@ -23,7 +23,7 @@
 <div class="admin-shell">
     <!-- Desktop Collapsible Admin Sidebar -->
     <aside class="admin-sidebar" aria-label="Thanh điều hướng quản trị">
-        <a th:href="@{/admin/users}" class="admin-sidebar-brand">
+        <a th:href="@{/admin}" class="admin-sidebar-brand">
             <img th:src="@{/images/logo-pawcare.svg}" alt="Biểu tượng PawCare" width="34" height="34" class="flex-shrink-0">
             <span class="admin-brand-text">
                 <span class="admin-brand-title">Paw<span style="color: var(--admin-primary);">Care</span></span>
@@ -68,7 +68,7 @@
                 <!-- Breadcrumb -->
                 <nav aria-label="Breadcrumb">
                     <ol class="admin-breadcrumb">
-                        <li><a th:href="@{/admin/users}">Quản trị</a></li>
+                        <li><a th:href="@{/admin}">Quản trị</a></li>
                         <li aria-hidden="true">/</li>
                         <li class="admin-breadcrumb-current" th:text="${breadcrumbCurrent}">Trang hiện tại</li>
                     </ol>

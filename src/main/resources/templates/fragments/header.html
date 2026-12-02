@@ -56,7 +56,7 @@
                 </svg>
                 <span>Hồ sơ</span>
             </a>
-            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" class="paw-nav-link" data-nav-prefix="/admin">
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}" class="paw-nav-link" data-nav-prefix="/admin">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
                 </svg>
@@ -167,7 +167,7 @@
                     <a th:href="@{/invitations}" class="paw-mobile-nav-link" data-nav-prefix="/invitations">Lời mời</a>
                     <a th:href="@{/profile}" class="paw-mobile-nav-link" data-nav-prefix="/profile">Hồ sơ cá nhân</a>
                     <a th:href="@{/profile/password}" class="paw-mobile-nav-link">Đổi mật khẩu</a>
-                    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" class="paw-mobile-nav-link" data-nav-prefix="/admin">Quản trị hệ thống</a>
+                    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}" class="paw-mobile-nav-link" data-nav-prefix="/admin">Quản trị hệ thống</a>
                 </th:block>
             </div>
 

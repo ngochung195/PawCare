@@ -48,8 +48,10 @@ class AdminLayoutSecurityIntegrationTest {
     @Test
     void adminCanAccessAdminLayoutWithIsolatedAdminCss() throws Exception {
         mockMvc.perform(get("/admin").with(user(new CustomUserDetails(adminUser))))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/admin/users"));
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/css/admin.css")))
+                .andExpect(content().string(containsString("admin-sidebar")))
+                .andExpect(content().string(containsString("admin-breadcrumb")));
 
         mockMvc.perform(get("/admin/users").with(user(new CustomUserDetails(adminUser))))
                 .andExpect(status().isOk())

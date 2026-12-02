@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(${pageTitle}, 'Dashboard', ~{::section})}">
+<body>
+<section aria-labelledby="admin-dashboard-heading">
+    <!-- Page Header + Year Filter -->
+    <div class="admin-page-header">
+        <div>
+            <h1 id="admin-dashboard-heading" class="admin-page-title">Tổng quan hệ thống</h1>
+            <p class="admin-page-subtitle">
+                Theo dõi số liệu thực tế về người dùng, hộ gia đình, thú cưng và mức độ hoạt động toàn nền tảng PawCare.
+            </p>
+        </div>
+
+        <form th:action="@{/admin}" method="get" class="d-flex align-items-center gap-2">
+            <label for="admin-year-select" style="font-size: 0.825rem; font-weight: 600; color: var(--admin-secondary);">Năm biểu đồ:</label>
+            <select id="admin-year-select" name="year" class="paw-select"
+                    style="width: auto; min-width: 112px; min-height: 38px; padding-top: 0.3rem; padding-bottom: 0.3rem;"
+                    onchange="this.form.submit()">
+                <option th:each="y : ${yearOptions}" th:value="${y}" th:text="'Năm ' + ${y}"
+                        th:selected="${y == stats.selectedYear}">Năm 2026</option>
+            </select>
+        </form>
+    </div>
+
+    <!-- Row 1: Primary Platform KPIs -->
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span style="font-size: 0.8rem; font-weight: 700; color: var(--admin-secondary);">Tổng người dùng</span>
+                    <a th:href="@{/admin/users}" style="font-size: 0.78rem; font-weight: 600; color: var(--admin-primary-text);">Quản lý &rarr;</a>
+                </div>
+                <div class="h2 fw-bold tabular-nums mb-2" th:text="${stats.totalUsers}">0</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="admin-badge admin-badge-success tabular-nums"
+                          th:text="'Hoạt động: ' + ${stats.activeUsers}">Hoạt động: 0</span>
+                    <span class="admin-badge admin-badge-danger tabular-nums"
+                          th:text="'Bị khóa: ' + ${stats.lockedUsers}">Bị khóa: 0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card h-100">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--admin-secondary);" class="mb-2">
+                    Tổng hộ gia đình
+                </div>
+                <div class="h2 fw-bold tabular-nums mb-2" th:text="${stats.totalHouseholds}">0</div>
+                <span class="admin-badge admin-badge-success tabular-nums"
+                      th:text="'Đang hoạt động: ' + ${stats.activeHouseholds}">Đang hoạt động: 0</span>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card h-100">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--admin-secondary);" class="mb-2">
+                    Tổng thú cưng
+                </div>
+                <div class="h2 fw-bold tabular-nums mb-2" th:text="${stats.totalPets}">0</div>
+                <span class="admin-badge tabular-nums"
+                      th:text="'Đang chăm sóc: ' + ${stats.activePets}">Đang chăm sóc: 0</span>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="admin-card h-100">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--admin-secondary);" class="mb-2">
+                    Tổng chi phí ghi nhận
+                </div>
+                <div class="h3 fw-bold tabular-nums mb-2" style="color: var(--admin-primary-text);"
+                     th:text="${stats.totalExpenseFormatted()}">0 ₫</div>
+                <span class="admin-badge admin-badge-muted">Chỉ tính khoản chi đang hoạt động</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: System Operational Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="admin-card h-100 py-3">
+                <div style="font-size: 0.78rem; color: var(--admin-secondary); font-weight: 600;">Lịch chăm sóc (CareTask)</div>
+                <div class="h4 fw-bold tabular-nums mt-1 mb-0" th:text="${stats.totalCareTasks}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="admin-card h-100 py-3">
+                <div style="font-size: 0.78rem; color: var(--admin-secondary); font-weight: 600;">Nhật ký chăm sóc (CareLog)</div>
+                <div class="h4 fw-bold tabular-nums mt-1 mb-0" th:text="${stats.totalCareLogs}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="admin-card h-100 py-3">
+                <div style="font-size: 0.78rem; color: var(--admin-secondary); font-weight: 600;">Hồ sơ sức khỏe</div>
+                <div class="h4 fw-bold tabular-nums mt-1 mb-0" th:text="${stats.totalHealthRecords}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="admin-card h-100 py-3">
+                <div style="font-size: 0.78rem; color: var(--admin-secondary); font-weight: 600;">Tiêm phòng &amp; Nhắc nhở</div>
+                <div class="h4 fw-bold tabular-nums mt-1 mb-0">
+                    <span th:text="${stats.totalVaccinations}">0</span>
+                    <span style="font-size: 0.85rem; color: var(--admin-secondary); font-weight: 500;">
+                        mũi &middot; <span th:text="${stats.totalReminders}">0</span> nhắc nhở
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 3: Charts -->
+    <div class="row g-4 mb-4">
+        <!-- Monthly Registrations Chart -->
+        <div class="col-12 col-xl-8">
+            <div class="admin-card h-100">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h2 class="h6 fw-bold mb-1">Tăng trưởng Người dùng &amp; Hộ gia đình năm <span th:text="${stats.selectedYear}">2026</span></h2>
+                        <p class="mb-0" style="font-size: 0.8rem; color: var(--admin-secondary);">
+                            Số lượng đăng ký mới theo từng tháng (tổng hợp trực tiếp từ cơ sở dữ liệu).
+                        </p>
+                    </div>
+                </div>
+
+                <div th:if="${!stats.hasMonthlyTrendData()}" class="py-5 text-center"
+                     style="font-size: 0.875rem; color: var(--admin-secondary);">
+                    Chưa có dữ liệu đăng ký người dùng hoặc tạo hộ gia đình trong năm <span th:text="${stats.selectedYear}">2026</span>.
+                </div>
+
+                <div th:if="${stats.hasMonthlyTrendData()}" style="position: relative; height: 290px;">
+                    <canvas id="adminGrowthChart" aria-label="Biểu đồ người dùng và hộ gia đình theo tháng"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Species Distribution Chart -->
+        <div class="col-12 col-xl-4">
+            <div class="admin-card h-100">
+                <h2 class="h6 fw-bold mb-1">Phân bố thú cưng theo loài</h2>
+                <p class="mb-3" style="font-size: 0.8rem; color: var(--admin-secondary);">
+                    Thống kê tỉ lệ các loài thú cưng trên toàn hệ thống.
+                </p>
+
+                <div th:if="${#lists.isEmpty(stats.speciesDistribution)}" class="py-5 text-center"
+                     style="font-size: 0.875rem; color: var(--admin-secondary);">
+                    Chưa có thú cưng nào được ghi nhận trên hệ thống.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(stats.speciesDistribution)}">
+                    <div style="position: relative; height: 195px;" class="mb-3">
+                        <canvas id="adminSpeciesChart" aria-label="Biểu đồ phân bố thú cưng theo loài"></canvas>
+                    </div>
+
+                    <div class="d-flex flex-column gap-2 pt-2 border-top">
+                        <div class="d-flex align-items-center justify-content-between"
+                             style="font-size: 0.825rem;"
+                             th:each="sp, stat : ${stats.speciesDistribution}">
+                            <span class="d-inline-flex align-items-center gap-2 fw-semibold">
+                                <span class="d-inline-block rounded-circle flex-shrink-0"
+                                      th:attr="data-species-dot=${stat.index}"
+                                      style="width: 10px; height: 10px; background-color: #FF7900;"
+                                      aria-hidden="true"></span>
+                                <span th:text="${sp.label}">Chó</span>
+                            </span>
+                            <span class="tabular-nums" style="color: var(--admin-secondary);">
+                                <strong style="color: var(--admin-text);" th:text="${sp.count}">0</strong>
+                                (<span th:text="${sp.percentage}">0</span>%)
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 4: Recent System Activities (No private Health Record content) -->
+    <div class="admin-card p-0 overflow-hidden">
+        <div class="px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <h2 class="h6 fw-bold mb-0">Hoạt động gần đây toàn hệ thống</h2>
+                <div style="font-size: 0.78rem; color: var(--admin-secondary);">
+                    Ghi nhận tài khoản mới, hộ gia đình mới và thú cưng mới (không hiển thị thông tin y tế riêng tư).
+                </div>
+            </div>
+            <span class="admin-badge admin-badge-muted tabular-nums"
+                  th:text="${#lists.size(stats.recentActivities)} + ' mục gần nhất'">0 mục gần nhất</span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(stats.recentActivities)}" class="p-4 text-center"
+             style="font-size: 0.875rem; color: var(--admin-secondary);">
+            Chưa có hoạt động nào trên hệ thống.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(stats.recentActivities)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th>Loại sự kiện</th>
+                    <th>Đối tượng</th>
+                    <th>Thông tin tóm tắt</th>
+                    <th class="text-end">Thời gian</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="act : ${stats.recentActivities}">
+                    <td>
+                        <span th:class="${act.badgeClass}" th:text="${act.category}">Người dùng mới</span>
+                    </td>
+                    <td class="fw-bold" th:text="${act.title}">Tên đối tượng</td>
+                    <td style="color: var(--admin-secondary);" th:text="${act.subtitle}">Chi tiết</td>
+                    <td class="text-end tabular-nums" style="color: var(--admin-secondary);"
+                        th:text="${act.occurredAtFormatted()}">02/12/2026 14:00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Chart.js (lightweight, CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script th:inline="javascript">
+        (function () {
+            if (typeof Chart === 'undefined') {
+                return;
+            }
+
+            const monthlyLabels = /*[[${stats.monthlyLabels}]]*/ [];
+            const monthlyUsers = /*[[${stats.monthlyUserCounts}]]*/ [];
+            const monthlyHouseholds = /*[[${stats.monthlyHouseholdCounts}]]*/ [];
+            const speciesData = /*[[${stats.speciesDistribution}]]*/ [];
+
+            const growthCanvas = document.getElementById('adminGrowthChart');
+            if (growthCanvas) {
+                new Chart(growthCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: monthlyLabels,
+                        datasets: [
+                            {
+                                label: 'Người dùng mới',
+                                data: monthlyUsers,
+                                backgroundColor: '#FF7900',
+                                borderRadius: 6,
+                                maxBarThickness: 22
+                            },
+                            {
+                                label: 'Hộ gia đình mới',
+                                data: monthlyHouseholds,
+                                backgroundColor: '#0EA5E9',
+                                borderRadius: 6,
+                                maxBarThickness: 22
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', align: 'end' }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0 },
+                                grid: { color: '#F0EAE2' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const speciesColors = ['#FF7900', '#8B5CF6', '#0EA5E9', '#10B981', '#F43F5E', '#F59E0B'];
+            document.querySelectorAll('[data-species-dot]').forEach(function (dot) {
+                const idx = parseInt(dot.getAttribute('data-species-dot'), 10) || 0;
+                dot.style.backgroundColor = speciesColors[idx % speciesColors.length];
+            });
+
+            const speciesCanvas = document.getElementById('adminSpeciesChart');
+            if (speciesCanvas && speciesData.length > 0) {
+                new Chart(speciesCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: speciesData.map(s => s.label),
+                        datasets: [{
+                            data: speciesData.map(s => s.count),
+                            backgroundColor: speciesColors,
+                            borderWidth: 2,
+                            borderColor: '#FFFFFF'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '64%',
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+            }
+        })();
+    </script>
+</section>
+</body>
+</html>
