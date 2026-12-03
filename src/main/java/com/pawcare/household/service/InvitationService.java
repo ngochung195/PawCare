@@ -14,9 +14,11 @@ import com.pawcare.household.entity.InvitationStatus;
 import com.pawcare.household.entity.MemberStatus;
 import com.pawcare.household.repository.HouseholdInvitationRepository;
 import com.pawcare.household.repository.HouseholdMemberRepository;
+import com.pawcare.organization.service.OrganizationMemberService;
 import com.pawcare.security.HouseholdAccessGuard;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +39,7 @@ public class InvitationService {
     private final HouseholdMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final HouseholdAccessGuard accessGuard;
+    private final OrganizationMemberService organizationMemberService;
 
     public InvitationService(
             HouseholdInvitationRepository invitationRepository,
@@ -44,10 +47,22 @@ public class InvitationService {
             UserRepository userRepository,
             HouseholdAccessGuard accessGuard
     ) {
+        this(invitationRepository, memberRepository, userRepository, accessGuard, null);
+    }
+
+    @Autowired
+    public InvitationService(
+            HouseholdInvitationRepository invitationRepository,
+            HouseholdMemberRepository memberRepository,
+            UserRepository userRepository,
+            HouseholdAccessGuard accessGuard,
+            OrganizationMemberService organizationMemberService
+    ) {
         this.invitationRepository = invitationRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.accessGuard = accessGuard;
+        this.organizationMemberService = organizationMemberService;
     }
 
     @Transactional
@@ -164,6 +179,12 @@ public class InvitationService {
             newMember.setStatus(MemberStatus.ACTIVE);
             newMember.setJoinedAt(now);
             memberRepository.save(newMember);
+        }
+
+        if (household.getOrganization() != null && organizationMemberService != null) {
+            organizationMemberService.syncFromHouseholdMember(
+                    household.getOrganization(), user, HouseholdRole.MEMBER, MemberStatus.ACTIVE, now, null
+            );
         }
 
         invitation.setStatus(InvitationStatus.ACCEPTED);

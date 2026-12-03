@@ -21,6 +21,7 @@ import com.pawcare.organization.entity.Organization;
 import com.pawcare.organization.entity.OrganizationStatus;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.organization.service.OrganizationMemberService;
 import com.pawcare.organization.service.OrganizationService;
 import com.pawcare.security.HouseholdAccessGuard;
 import com.pawcare.user.entity.User;
@@ -48,6 +49,7 @@ public class HouseholdService {
     private final HouseholdAccessGuard accessGuard;
     private final OrganizationService organizationService;
     private final OrganizationRepository organizationRepository;
+    private final OrganizationMemberService organizationMemberService;
 
     public HouseholdService(
             HouseholdRepository householdRepository,
@@ -56,7 +58,7 @@ public class HouseholdService {
             UserRepository userRepository,
             HouseholdAccessGuard accessGuard
     ) {
-        this(householdRepository, memberRepository, invitationRepository, userRepository, accessGuard, null, null);
+        this(householdRepository, memberRepository, invitationRepository, userRepository, accessGuard, null, null, null);
     }
 
     @Autowired
@@ -67,7 +69,8 @@ public class HouseholdService {
             UserRepository userRepository,
             HouseholdAccessGuard accessGuard,
             OrganizationService organizationService,
-            OrganizationRepository organizationRepository
+            OrganizationRepository organizationRepository,
+            OrganizationMemberService organizationMemberService
     ) {
         this.householdRepository = householdRepository;
         this.memberRepository = memberRepository;
@@ -76,6 +79,7 @@ public class HouseholdService {
         this.accessGuard = accessGuard;
         this.organizationService = organizationService;
         this.organizationRepository = organizationRepository;
+        this.organizationMemberService = organizationMemberService;
     }
 
     @Transactional
@@ -221,6 +225,16 @@ public class HouseholdService {
             org.setOwner(target.getUser());
             organizationRepository.save(org);
         }
+        if (org != null && organizationMemberService != null) {
+            organizationMemberService.syncFromHouseholdMember(
+                    org, currentOwner.getUser(), HouseholdRole.MEMBER, currentOwner.getStatus(),
+                    currentOwner.getJoinedAt(), currentOwner.getLeftAt()
+            );
+            organizationMemberService.syncFromHouseholdMember(
+                    org, target.getUser(), HouseholdRole.OWNER, target.getStatus(),
+                    target.getJoinedAt(), target.getLeftAt()
+            );
+        }
     }
 
     @Transactional
@@ -240,6 +254,13 @@ public class HouseholdService {
         target.setStatus(MemberStatus.REMOVED);
         target.setLeftAt(Instant.now());
         memberRepository.save(target);
+
+        if (owner.getHousehold().getOrganization() != null && organizationMemberService != null) {
+            organizationMemberService.syncFromHouseholdMember(
+                    owner.getHousehold().getOrganization(), target.getUser(), target.getRole(),
+                    target.getStatus(), target.getJoinedAt(), target.getLeftAt()
+            );
+        }
     }
 
     @Transactional
@@ -254,6 +275,13 @@ public class HouseholdService {
         member.setStatus(MemberStatus.LEFT);
         member.setLeftAt(Instant.now());
         memberRepository.save(member);
+
+        if (member.getHousehold().getOrganization() != null && organizationMemberService != null) {
+            organizationMemberService.syncFromHouseholdMember(
+                    member.getHousehold().getOrganization(), member.getUser(), member.getRole(),
+                    member.getStatus(), member.getJoinedAt(), member.getLeftAt()
+            );
+        }
     }
 
     @Transactional

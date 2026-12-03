@@ -35,6 +35,7 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final HouseholdRepository householdRepository;
     private final HouseholdMemberRepository householdMemberRepository;
+    private final OrganizationMemberService organizationMemberService;
     private final UserRepository userRepository;
     private final OrganizationMapper organizationMapper;
 
@@ -42,12 +43,14 @@ public class OrganizationService {
             OrganizationRepository organizationRepository,
             HouseholdRepository householdRepository,
             HouseholdMemberRepository householdMemberRepository,
+            OrganizationMemberService organizationMemberService,
             UserRepository userRepository,
             OrganizationMapper organizationMapper
     ) {
         this.organizationRepository = organizationRepository;
         this.householdRepository = householdRepository;
         this.householdMemberRepository = householdMemberRepository;
+        this.organizationMemberService = organizationMemberService;
         this.userRepository = userRepository;
         this.organizationMapper = organizationMapper;
     }
@@ -85,6 +88,7 @@ public class OrganizationService {
         org.setTimezone(blankToNull(request.getTimezone()) != null ? request.getTimezone().trim() : "Asia/Ho_Chi_Minh");
         org.setOwner(owner);
         Organization savedOrg = organizationRepository.save(org);
+        organizationMemberService.ensureOwnerMembership(savedOrg, owner);
 
         Long householdId = null;
         if (request.getType() == OrganizationType.HOUSEHOLD) {
@@ -125,7 +129,9 @@ public class OrganizationService {
         org.setStatus(OrganizationStatus.ACTIVE);
         org.setTimezone("Asia/Ho_Chi_Minh");
         org.setOwner(owner);
-        return organizationRepository.save(org);
+        Organization savedOrg = organizationRepository.save(org);
+        organizationMemberService.ensureOwnerMembership(savedOrg, owner);
+        return savedOrg;
     }
 
     public OrganizationSummaryDto getById(Long organizationId) {
