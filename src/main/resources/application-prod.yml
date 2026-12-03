@@ -1,18 +1,25 @@
 spring:
-  thymeleaf:
-    cache: true
   jpa:
     show-sql: false
     hibernate:
-      ddl-auto: validate
+      ddl-auto: ${JPA_DDL_AUTO:validate}
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  thymeleaf:
+    cache: true
 
 server:
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:
-        secure: true
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:true}
 
 logging:
   level:
     root: INFO
     com.pawcare: INFO
+    org.hibernate.SQL: WARN

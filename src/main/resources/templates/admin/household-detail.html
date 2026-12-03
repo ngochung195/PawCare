@@ -123,7 +123,7 @@
                     <span class="admin-badge admin-badge-muted tabular-nums"
                           th:text="${#lists.size(household.members)} + ' thành viên'">0 thành viên</span>
                 </div>
-                <div class="admin-table-wrap">
+                <div class="table-responsive">
                     <table class="admin-table">
                         <thead>
                         <tr>
@@ -146,13 +146,13 @@
                                    th:text="${m.fullName}">Thành viên</a>
                                 <div class="small text-muted" th:text="${m.email}">member@example.com</div>
                             </td>
-                            <td>
+                            <td class="text-nowrap">
                                 <span th:if="${m.householdRole.name() == 'OWNER'}"
-                                      class="admin-badge admin-badge-primary">Chủ hộ (Owner)</span>
+                                      class="admin-badge admin-badge-primary text-nowrap">Chủ hộ</span>
                                 <span th:if="${m.householdRole.name() == 'MEMBER'}"
-                                      class="admin-badge admin-badge-muted">Thành viên (Member)</span>
+                                      class="admin-badge admin-badge-muted text-nowrap">Thành viên</span>
                             </td>
-                            <td class="text-end small text-muted tabular-nums"
+                            <td class="text-end small text-muted tabular-nums text-nowrap"
                                 th:text="${m.joinedAtFormatted()}">01/12/2026</td>
                         </tr>
                         </tbody>
@@ -200,11 +200,11 @@
                             <td th:text="${p.species.displayName}">Chó</td>
                             <td class="text-muted" th:text="${p.breed != null ? p.breed : '—'}">Pomeranian</td>
                             <td th:text="${p.gender != null ? p.gender.displayName : '—'}">Đực</td>
-                            <td>
-                                <span th:if="${p.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">
+                            <td class="text-nowrap">
+                                <span th:if="${p.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success text-nowrap">
                                     Đang chăm sóc
                                 </span>
-                                <span th:if="${p.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted"
+                                <span th:if="${p.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted text-nowrap"
                                       th:text="${p.status.displayName}">Đã lưu trữ</span>
                             </td>
                         </tr>
