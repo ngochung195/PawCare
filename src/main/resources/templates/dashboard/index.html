@@ -10,7 +10,7 @@
         </div>
     </div>
 
-    <!-- Dashboard Top Banner + Household Switcher -->
+    <!-- Dashboard Top Banner -->
     <div class="paw-card paw-banner-card mb-4">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
@@ -28,20 +28,6 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <!-- Household Switcher (if user belongs to 2+ households) -->
-                <form th:if="${#lists.size(myHouseholds) > 1}" th:action="@{/dashboard}" method="get"
-                      class="d-flex align-items-center gap-2">
-                    <label for="dashboard-hh-switch" class="visually-hidden">Chọn hộ gia đình</label>
-                    <select id="dashboard-hh-switch" name="householdId" class="paw-select"
-                            style="min-width: 210px; min-height: 40px; padding-top: 0.35rem; padding-bottom: 0.35rem;"
-                            onchange="this.form.submit()">
-                        <option th:each="hh : ${myHouseholds}"
-                                th:value="${hh.id}"
-                                th:text="${hh.name}"
-                                th:selected="${hh.id == dashboard.household.id}">Hộ gia đình</option>
-                    </select>
-                </form>
-
                 <a th:if="${!dashboard.household.isLocked()}" th:href="@{/care/tasks/new}" class="paw-btn paw-btn-primary paw-btn-sm">
                     + Tạo lịch chăm sóc
                 </a>
