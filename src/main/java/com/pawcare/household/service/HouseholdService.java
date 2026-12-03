@@ -17,9 +17,15 @@ import com.pawcare.household.entity.MemberStatus;
 import com.pawcare.household.repository.HouseholdInvitationRepository;
 import com.pawcare.household.repository.HouseholdMemberRepository;
 import com.pawcare.household.repository.HouseholdRepository;
+import com.pawcare.organization.entity.Organization;
+import com.pawcare.organization.entity.OrganizationStatus;
+import com.pawcare.organization.entity.OrganizationType;
+import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.organization.service.OrganizationService;
 import com.pawcare.security.HouseholdAccessGuard;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +46,8 @@ public class HouseholdService {
     private final HouseholdInvitationRepository invitationRepository;
     private final UserRepository userRepository;
     private final HouseholdAccessGuard accessGuard;
+    private final OrganizationService organizationService;
+    private final OrganizationRepository organizationRepository;
 
     public HouseholdService(
             HouseholdRepository householdRepository,
@@ -48,11 +56,26 @@ public class HouseholdService {
             UserRepository userRepository,
             HouseholdAccessGuard accessGuard
     ) {
+        this(householdRepository, memberRepository, invitationRepository, userRepository, accessGuard, null, null);
+    }
+
+    @Autowired
+    public HouseholdService(
+            HouseholdRepository householdRepository,
+            HouseholdMemberRepository memberRepository,
+            HouseholdInvitationRepository invitationRepository,
+            UserRepository userRepository,
+            HouseholdAccessGuard accessGuard,
+            OrganizationService organizationService,
+            OrganizationRepository organizationRepository
+    ) {
         this.householdRepository = householdRepository;
         this.memberRepository = memberRepository;
         this.invitationRepository = invitationRepository;
         this.userRepository = userRepository;
         this.accessGuard = accessGuard;
+        this.organizationService = organizationService;
+        this.organizationRepository = organizationRepository;
     }
 
     @Transactional
@@ -60,8 +83,16 @@ public class HouseholdService {
         User creator = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng."));
 
+        String normalizedName = OrganizationService.normalizeName(form.getName());
+        Organization organization = (organizationService != null)
+                ? organizationService.createHouseholdOrganization(creator, normalizedName)
+                : null;
+
         Household household = new Household();
-        household.setName(form.getName().trim());
+        if (organization != null) {
+            household.setOrganization(organization);
+        }
+        household.setName(normalizedName);
         household.setDescription(blankToNull(form.getDescription()));
         household.setStatus(HouseholdStatus.ACTIVE);
         household.setCreatedBy(creator);
@@ -148,7 +179,20 @@ public class HouseholdService {
     public void updateHousehold(Long userId, Long householdId, HouseholdForm form) {
         HouseholdMember owner = accessGuard.requireOwner(userId, householdId);
         Household household = owner.getHousehold();
-        household.setName(form.getName().trim());
+        String normalizedName = OrganizationService.normalizeName(form.getName());
+
+        Organization org = household.getOrganization();
+        if (org != null && organizationService != null) {
+            organizationService.validateNoDuplicateForOwner(
+                    org.getOwner().getId(), OrganizationType.HOUSEHOLD, normalizedName, org.getId()
+            );
+            org.setName(normalizedName);
+            if (organizationRepository != null) {
+                organizationRepository.save(org);
+            }
+        }
+
+        household.setName(normalizedName);
         household.setDescription(blankToNull(form.getDescription()));
         householdRepository.save(household);
     }
@@ -171,6 +215,12 @@ public class HouseholdService {
         target.setRole(HouseholdRole.OWNER);
         memberRepository.save(currentOwner);
         memberRepository.save(target);
+
+        Organization org = currentOwner.getHousehold().getOrganization();
+        if (org != null && organizationRepository != null) {
+            org.setOwner(target.getUser());
+            organizationRepository.save(org);
+        }
     }
 
     @Transactional
@@ -215,6 +265,7 @@ public class HouseholdService {
         household.setStatus(HouseholdStatus.LOCKED);
         household.setArchivedAt(now);
         householdRepository.save(household);
+        syncOrganizationStatus(household, OrganizationStatus.LOCKED, now);
 
         cancelPendingInvitations(householdId, now);
     }
@@ -230,6 +281,7 @@ public class HouseholdService {
         household.setStatus(HouseholdStatus.ACTIVE);
         household.setArchivedAt(null);
         householdRepository.save(household);
+        syncOrganizationStatus(household, OrganizationStatus.ACTIVE, null);
     }
 
     @Transactional
@@ -241,8 +293,18 @@ public class HouseholdService {
         household.setStatus(HouseholdStatus.DELETED);
         household.setArchivedAt(now);
         householdRepository.save(household);
+        syncOrganizationStatus(household, OrganizationStatus.ARCHIVED, now);
 
         cancelPendingInvitations(householdId, now);
+    }
+
+    private void syncOrganizationStatus(Household household, OrganizationStatus status, Instant archivedAt) {
+        Organization org = household.getOrganization();
+        if (org != null && organizationRepository != null) {
+            org.setStatus(status);
+            org.setArchivedAt(archivedAt);
+            organizationRepository.save(org);
+        }
     }
 
     private void cancelPendingInvitations(Long householdId, Instant now) {

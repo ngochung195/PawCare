@@ -17,6 +17,8 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
 
     long countByStatus(HouseholdStatus status);
 
+    Optional<Household> findByOrganizationId(Long organizationId);
+
     @Query("""
             SELECT h FROM Household h
             JOIN FETCH h.createdBy cb
