@@ -32,6 +32,7 @@ public class ActiveHouseholdResolver {
                     sessionHouseholdId, userId, MemberStatus.ACTIVE
             );
             if (valid.isPresent() && valid.get().getHousehold().getStatus() == HouseholdStatus.ACTIVE) {
+                syncOrganizationSession(valid.get(), session);
                 return Optional.of(sessionHouseholdId);
             }
             session.removeAttribute(SESSION_KEY);
@@ -43,8 +44,10 @@ public class ActiveHouseholdResolver {
         if (memberships.isEmpty()) {
             return Optional.empty();
         }
-        Long fallbackId = memberships.get(0).getHousehold().getId();
+        HouseholdMember fallbackMember = memberships.get(0);
+        Long fallbackId = fallbackMember.getHousehold().getId();
         session.setAttribute(SESSION_KEY, fallbackId);
+        syncOrganizationSession(fallbackMember, session);
         return Optional.of(fallbackId);
     }
 
@@ -54,6 +57,7 @@ public class ActiveHouseholdResolver {
         }
         if (householdId == null) {
             session.removeAttribute(SESSION_KEY);
+            session.removeAttribute(ActiveOrganizationResolver.SESSION_KEY);
             return;
         }
         Optional<HouseholdMember> valid = memberRepository.findActiveMembership(
@@ -61,6 +65,7 @@ public class ActiveHouseholdResolver {
         );
         if (valid.isPresent() && valid.get().getHousehold().getStatus() == HouseholdStatus.ACTIVE) {
             session.setAttribute(SESSION_KEY, householdId);
+            syncOrganizationSession(valid.get(), session);
         }
     }
 
@@ -71,6 +76,16 @@ public class ActiveHouseholdResolver {
         Object raw = session.getAttribute(SESSION_KEY);
         if (householdId.equals(raw)) {
             session.removeAttribute(SESSION_KEY);
+            session.removeAttribute(ActiveOrganizationResolver.SESSION_KEY);
+        }
+    }
+
+    private void syncOrganizationSession(HouseholdMember member, HttpSession session) {
+        if (member.getHousehold() != null && member.getHousehold().getOrganization() != null) {
+            Long orgId = member.getHousehold().getOrganization().getId();
+            if (orgId != null) {
+                session.setAttribute(ActiveOrganizationResolver.SESSION_KEY, orgId);
+            }
         }
     }
 }

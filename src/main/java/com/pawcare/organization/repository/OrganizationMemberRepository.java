@@ -54,6 +54,16 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
             @Param("status") MembershipStatus status
     );
 
+    @Query("""
+            SELECT om FROM OrganizationMember om
+            JOIN FETCH om.organization o
+            WHERE om.user.id = :userId
+              AND om.status = com.pawcare.organization.entity.MembershipStatus.ACTIVE
+              AND o.status = com.pawcare.organization.entity.OrganizationStatus.ACTIVE
+            ORDER BY om.joinedAt DESC, om.id DESC
+            """)
+    List<OrganizationMember> findActiveMembershipsInActiveOrganizations(@Param("userId") Long userId);
+
     long countByOrganizationIdAndMemberRoleAndStatus(
             Long organizationId,
             OrganizationMemberRole memberRole,
