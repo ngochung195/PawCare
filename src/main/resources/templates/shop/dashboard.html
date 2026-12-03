@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section class="py-4" aria-labelledby="shop-dashboard-heading">
+    <div class="paw-container">
+        <!-- Shop Header Card -->
+        <div class="paw-card mb-4">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="paw-badge paw-badge-primary" th:text="${shop.type.displayName}">
+                            Cửa hàng chăm sóc thú cưng
+                        </span>
+                        <span class="paw-badge paw-badge-success" th:if="${shop.status.name() == 'ACTIVE'}"
+                              th:text="${shop.status.displayName}">Đang hoạt động</span>
+                        <span class="paw-badge paw-badge-muted tabular-nums" th:text="${shop.code}">PS-000001</span>
+                    </div>
+                    <h1 id="shop-dashboard-heading" class="h3 fw-bold mb-1" style="color: var(--color-text-primary);"
+                        th:text="${shop.name}">PawCare Pet Shop</h1>
+                    <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                        Không gian làm việc Pet Shop đang hoạt động &middot; Vai trò của bạn:
+                        <strong style="color: var(--color-text-primary);" th:text="${workspace.memberRole.displayName}">Chủ sở hữu</strong>
+                    </p>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a th:href="@{/profile}" class="paw-btn paw-btn-secondary paw-btn-sm">Hồ sơ cá nhân</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Basic Shop Info -->
+            <div class="col-12 col-lg-5">
+                <div class="paw-card h-100">
+                    <h2 class="h6 fw-bold mb-3" style="color: var(--color-text-primary);">Thông tin cơ bản cửa hàng</h2>
+                    <dl class="row mb-0 small g-3">
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Tên cửa hàng</dt>
+                        <dd class="col-7 mb-0 fw-semibold" th:text="${shop.name}">PawCare Pet Shop</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Mã Workspace</dt>
+                        <dd class="col-7 mb-0 tabular-nums" th:text="${shop.code}">PS-000001</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Loại hình</dt>
+                        <dd class="col-7 mb-0" th:text="${shop.type.displayName}">Cửa hàng chăm sóc thú cưng</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Trạng thái</dt>
+                        <dd class="col-7 mb-0" th:text="${shop.status.displayName}">Đang hoạt động</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Số điện thoại</dt>
+                        <dd class="col-7 mb-0 tabular-nums" th:text="${shop.phone != null ? shop.phone : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Email liên hệ</dt>
+                        <dd class="col-7 mb-0" th:text="${shop.email != null ? shop.email : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Địa chỉ</dt>
+                        <dd class="col-7 mb-0" th:text="${shop.address != null ? shop.address : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Múi giờ</dt>
+                        <dd class="col-7 mb-0" th:text="${shop.timezone}">Asia/Ho_Chi_Minh</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- Upcoming Pet Shop Navigation Modules -->
+            <div class="col-12 col-lg-7">
+                <div class="paw-card h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h2 class="h6 fw-bold mb-0" style="color: var(--color-text-primary);">Phân hệ vận hành Pet Shop</h2>
+                        <span class="paw-badge paw-badge-muted">Khung điều hướng</span>
+                    </div>
+                    <p class="small mb-3" style="color: var(--color-text-secondary);">
+                        Các phân hệ nghiệp vụ chuyên biệt của Pet Shop sẽ lần lượt được kích hoạt ở các bước triển khai tiếp theo.
+                    </p>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
+                                <div class="fw-bold small mb-1">Khách hàng &amp; Thú cưng</div>
+                                <div class="small" style="color: var(--color-text-secondary);">
+                                    Quản lý hồ sơ Customer và thú cưng tiếp nhận dịch vụ.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
+                                <div class="fw-bold small mb-1">Nhân viên &amp; Ca làm việc</div>
+                                <div class="small" style="color: var(--color-text-secondary);">
+                                    Phân ca làm việc và theo dõi nhân viên đang trong ca.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
+                                <div class="fw-bold small mb-1">Danh mục dịch vụ &amp; Lịch hẹn</div>
+                                <div class="small" style="color: var(--color-text-secondary);">
+                                    Đặt lịch đa dịch vụ, tự tính thời lượng và chống trùng lịch.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
+                                <div class="fw-bold small mb-1">Thực hiện chăm sóc &amp; Nhật ký</div>
+                                <div class="small" style="color: var(--color-text-secondary);">
+                                    Checklist các bước chăm sóc kèm ảnh trước/sau dịch vụ.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -11,7 +11,8 @@
 
         <!-- Center Desktop Navigation -->
         <div class="paw-nav-desktop" sec:authorize="isAuthenticated()">
-            <a th:href="@{/dashboard}" class="paw-nav-link" data-nav-prefix="/dashboard">
+            <a th:href="@{${activeWorkspaceDashboardUrl != null ? activeWorkspaceDashboardUrl : '/dashboard'}}"
+               class="paw-nav-link" data-nav-prefix="/dashboard">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/>
                     <rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
@@ -152,7 +153,30 @@
                              th:text="${#authentication.principal.email}">email</div>
                     </div>
 
-                    <a th:href="@{/dashboard}" class="paw-mobile-nav-link" data-nav-prefix="/dashboard">Tổng quan</a>
+                    <!-- Workspace Switcher (Mobile Offcanvas) -->
+                    <div class="p-3 mb-3 rounded-4 bg-white border" th:if="${activeWorkspace != null}">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="small fw-bold" style="color: var(--color-text-secondary);">WORKSPACE HIỆN TẠI</span>
+                            <span class="paw-badge paw-badge-primary"
+                                  th:text="${activeWorkspace.isPetShop() ? 'Pet Shop' : 'Hộ gia đình'}">Hộ gia đình</span>
+                        </div>
+                        <div class="fw-bold mb-2" th:text="${activeWorkspace.organizationName}">Workspace</div>
+                        <div class="d-flex flex-column gap-1" th:if="${myWorkspaces != null and #lists.size(myWorkspaces) > 1}">
+                            <form th:each="ws : ${myWorkspaces}"
+                                  th:if="${ws.organizationId != activeWorkspace.organizationId}"
+                                  th:action="@{/workspaces/switch}" method="post" class="m-0">
+                                <input type="hidden" name="organizationId" th:value="${ws.organizationId}">
+                                <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm w-100 justify-content-between">
+                                    <span class="text-truncate" th:text="${ws.organizationName}">Chuyển Workspace</span>
+                                    <span class="small opacity-75"
+                                          th:text="${ws.organizationType.name() == 'PET_SHOP' ? 'Pet Shop' : 'Hộ gia đình'}">Loại</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <a th:href="@{${activeWorkspaceDashboardUrl != null ? activeWorkspaceDashboardUrl : '/dashboard'}}"
+                       class="paw-mobile-nav-link" data-nav-prefix="/dashboard">Tổng quan</a>
                     <a th:href="@{/pets}" class="paw-mobile-nav-link" data-nav-prefix="/pets">Thú cưng</a>
                     <a th:href="@{/care}" class="paw-mobile-nav-link" data-nav-prefix="/care">Lịch chăm sóc</a>
                     <a th:href="@{/expenses}" class="paw-mobile-nav-link" data-nav-prefix="/expenses">Chi phí</a>
@@ -179,5 +203,52 @@
         </div>
     </div>
 </header>
+
+<!-- Standalone Workspace Switcher Bar (placed BELOW and OUTSIDE <header>) -->
+<div th:fragment="workspaceBar" class="paw-workspace-bar"
+     sec:authorize="isAuthenticated()" th:if="${activeWorkspace != null}">
+    <div class="paw-workspace-bar-inner">
+        <div class="dropdown">
+            <button type="button" class="paw-workspace-trigger dropdown-toggle"
+                    data-bs-toggle="dropdown" aria-expanded="false" aria-label="Chuyển đổi Workspace">
+                <span class="paw-workspace-type-dot"
+                      th:classappend="${activeWorkspace.isPetShop()} ? ' is-shop' : ' is-household'"
+                      aria-hidden="true"></span>
+                <span class="paw-workspace-current-name" th:text="${activeWorkspace.organizationName}">Workspace</span>
+                <span class="paw-workspace-kind-pill"
+                      th:classappend="${activeWorkspace.isPetShop()} ? ' is-shop' : ' is-household'"
+                      th:text="${activeWorkspace.isPetShop() ? 'Pet Shop' : 'Hộ gia đình'}">Hộ gia đình</span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end paw-dropdown-menu paw-workspace-menu">
+                <div class="px-3 py-2 border-bottom">
+                    <div class="small fw-bold" style="color: var(--color-text-primary);">Không gian làm việc</div>
+                    <div style="font-size: 0.72rem; color: var(--color-text-secondary);">
+                        Chọn Workspace để chuyển ngữ cảnh
+                    </div>
+                </div>
+                <div class="py-1" th:if="${myWorkspaces != null and !#lists.isEmpty(myWorkspaces)}">
+                    <form th:each="ws : ${myWorkspaces}"
+                          th:action="@{/workspaces/switch}" method="post" class="m-0">
+                        <input type="hidden" name="organizationId" th:value="${ws.organizationId}">
+                        <button type="submit"
+                                class="dropdown-item paw-workspace-option"
+                                th:classappend="${ws.organizationId == activeWorkspace.organizationId} ? ' is-active'">
+                            <span class="paw-workspace-option-main">
+                                <span class="fw-semibold text-truncate" th:text="${ws.organizationName}">Workspace</span>
+                                <span class="paw-workspace-option-sub"
+                                      th:text="${ws.organizationType.name() == 'PET_SHOP' ? 'Pet Shop' : 'Hộ gia đình'}">Hộ gia đình</span>
+                            </span>
+                            <svg th:if="${ws.organizationId == activeWorkspace.organizationId}"
+                                 width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>

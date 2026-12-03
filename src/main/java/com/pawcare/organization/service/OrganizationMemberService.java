@@ -231,6 +231,13 @@ public class OrganizationMemberService {
                 .toList();
     }
 
+    public List<UserOrganizationMembershipDto> listActiveUserOrganizations(Long userId) {
+        return memberRepository.findActiveMembershipsInActiveOrganizations(userId)
+                .stream()
+                .map(mapper::toUserOrganizationDto)
+                .toList();
+    }
+
     /**
      * Explicit owner membership creation when an Organization (HOUSEHOLD or PET_SHOP) is created.
      */

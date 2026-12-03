@@ -1157,3 +1157,115 @@ input[type="password"]::-ms-clear {
     gap: var(--space-2);
   }
 }
+
+
+/* 12. Standalone Workspace Switcher Bar (below and outside Header) */
+.paw-workspace-bar {
+  width: 100%;
+  background-color: transparent;
+}
+
+.paw-workspace-bar-inner {
+  max-width: var(--container-max, 1560px);
+  margin: 0 auto;
+  padding: 0.75rem clamp(1rem, 2.5vw, 2rem) 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.paw-workspace-current-name {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.paw-workspace-kind-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.paw-workspace-kind-pill.is-household {
+  background-color: #FFF3E6;
+  color: var(--color-primary-text);
+}
+
+.paw-workspace-kind-pill.is-shop {
+  background-color: #E0F2FE;
+  color: #0369A1;
+}
+
+.paw-workspace-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 38px;
+  padding: 0 0.85rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: border-color var(--transition-base), background-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.paw-workspace-trigger:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-surface-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.paw-workspace-type-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.paw-workspace-type-dot.is-household {
+  background-color: var(--color-primary);
+}
+
+.paw-workspace-type-dot.is-shop {
+  background-color: #0EA5E9;
+}
+
+.paw-workspace-menu {
+  min-width: 260px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.paw-workspace-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  color: var(--color-text-primary);
+}
+
+.paw-workspace-option.is-active {
+  background-color: #FFF7ED;
+  color: var(--color-primary-text);
+}
+
+.paw-workspace-option-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.paw-workspace-option-sub {
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
