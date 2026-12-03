@@ -75,7 +75,8 @@
                     </p>
 
                     <div class="row g-3">
-                        <div class="col-12 col-sm-6">
+                        <div class="col-12 col-sm-6"
+                             th:if="${currentPermissions != null and (currentPermissions.contains('CUSTOMER_VIEW') or currentPermissions.contains('PET_VIEW'))}">
                             <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
                                 <div class="fw-bold small mb-1">Khách hàng &amp; Thú cưng</div>
                                 <div class="small" style="color: var(--color-text-secondary);">
@@ -83,7 +84,8 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-12 col-sm-6">
+                        <div class="col-12 col-sm-6"
+                             th:if="${currentPermissions != null and (currentPermissions.contains('EMPLOYEE_VIEW') or currentPermissions.contains('SHIFT_VIEW'))}">
                             <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
                                 <div class="fw-bold small mb-1">Nhân viên &amp; Ca làm việc</div>
                                 <div class="small" style="color: var(--color-text-secondary);">
@@ -91,7 +93,8 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-12 col-sm-6">
+                        <div class="col-12 col-sm-6"
+                             th:if="${currentPermissions != null and (currentPermissions.contains('CATALOG_VIEW') or currentPermissions.contains('APPOINTMENT_VIEW_ALL') or currentPermissions.contains('APPOINTMENT_VIEW_OWN'))}">
                             <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
                                 <div class="fw-bold small mb-1">Danh mục dịch vụ &amp; Lịch hẹn</div>
                                 <div class="small" style="color: var(--color-text-secondary);">
@@ -99,7 +102,8 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-12 col-sm-6">
+                        <div class="col-12 col-sm-6"
+                             th:if="${currentPermissions != null and (currentPermissions.contains('EXECUTION_PERFORM') or currentPermissions.contains('JOURNAL_VIEW'))}">
                             <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
                                 <div class="fw-bold small mb-1">Thực hiện chăm sóc &amp; Nhật ký</div>
                                 <div class="small" style="color: var(--color-text-secondary);">

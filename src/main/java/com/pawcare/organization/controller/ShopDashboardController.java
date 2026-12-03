@@ -1,7 +1,9 @@
 package com.pawcare.organization.controller;
 
 import com.pawcare.organization.dto.OrganizationSummaryDto;
+import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.service.OrganizationService;
+import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.security.ActiveOrganizationResolver;
 import com.pawcare.security.CustomUserDetails;
 import com.pawcare.security.OrganizationAccessGuard;
@@ -61,9 +63,12 @@ public class ShopDashboardController {
             return "redirect:/dashboard";
         }
 
-        // Re-verify active membership on backend guard
-        OrganizationContext verified = organizationAccessGuard.requireMembership(
-                currentUser.getUserId(), context.organizationId()
+        // Re-verify active membership & ORG_VIEW permission on backend guard
+        OrganizationContext verified = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(),
+                context.organizationId(),
+                OrganizationType.PET_SHOP,
+                PermissionMatrix.ORG_VIEW
         );
         OrganizationSummaryDto shop = organizationService.getById(verified.organizationId());
 

@@ -11,12 +11,14 @@ import com.pawcare.organization.entity.OrganizationStatus;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationMemberRepository;
 import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.rbac.service.PermissionCheckService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
 /**
- * Membership-level multi-tenant authorization guard for Organizations.
+ * Membership & Permission-level multi-tenant authorization guard for Organizations.
  * System ADMIN role does NOT bypass this guard.
  */
 @Component
@@ -25,15 +27,27 @@ public class OrganizationAccessGuard {
     private final OrganizationRepository organizationRepository;
     private final OrganizationMemberRepository memberRepository;
     private final HouseholdRepository householdRepository;
+    private final PermissionCheckService permissionCheckService;
+
+    @Autowired
+    public OrganizationAccessGuard(
+            OrganizationRepository organizationRepository,
+            OrganizationMemberRepository memberRepository,
+            HouseholdRepository householdRepository,
+            PermissionCheckService permissionCheckService
+    ) {
+        this.organizationRepository = organizationRepository;
+        this.memberRepository = memberRepository;
+        this.householdRepository = householdRepository;
+        this.permissionCheckService = permissionCheckService;
+    }
 
     public OrganizationAccessGuard(
             OrganizationRepository organizationRepository,
             OrganizationMemberRepository memberRepository,
             HouseholdRepository householdRepository
     ) {
-        this.organizationRepository = organizationRepository;
-        this.memberRepository = memberRepository;
-        this.householdRepository = householdRepository;
+        this(organizationRepository, memberRepository, householdRepository, null);
     }
 
     public Organization requireActiveOrganization(Long organizationId) {
@@ -108,6 +122,38 @@ public class OrganizationAccessGuard {
             );
         }
         return context;
+    }
+
+    public OrganizationContext requirePermission(
+            Long userId,
+            Long organizationId,
+            String permissionCode
+    ) {
+        return requirePermission(userId, organizationId, null, permissionCode);
+    }
+
+    public OrganizationContext requirePermission(
+            Long userId,
+            Long organizationId,
+            OrganizationType expectedOrgType,
+            String permissionCode
+    ) {
+        OrganizationContext context = requireMembership(userId, organizationId);
+        if (expectedOrgType != null && context.organizationType() != expectedOrgType) {
+            throw new AccessDeniedOrganizationException(
+                    "Thao tác này không áp dụng cho loại hình tổ chức " + context.organizationType().getDisplayName() + "."
+            );
+        }
+        if (permissionCheckService == null) {
+            throw new AccessDeniedOrganizationException("Hệ thống kiểm tra quyền chưa sẵn sàng.");
+        }
+        permissionCheckService.requirePermission(userId, organizationId, expectedOrgType, permissionCode);
+        return context;
+    }
+
+    public boolean hasPermission(Long userId, Long organizationId, String permissionCode) {
+        return permissionCheckService != null
+                && permissionCheckService.hasPermission(userId, organizationId, permissionCode);
     }
 
     OrganizationContext buildContext(OrganizationMember member) {

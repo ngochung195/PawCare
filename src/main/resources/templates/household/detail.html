@@ -54,7 +54,7 @@
                     <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Chọn làm việc</button>
                 </form>
 
-                <a th:if="${household.isOwner() and !household.isLocked()}"
+                <a th:if="${canManageOrg and !household.isLocked()}"
                    th:href="@{/households/{id}/edit(id=${household.id})}"
                    class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>
 
@@ -69,7 +69,7 @@
                     Rời hộ gia đình
                 </button>
 
-                <button th:if="${household.isOwner() and !household.isLocked()}" type="button"
+                <button th:if="${canManageOrg and !household.isLocked()}" type="button"
                         class="paw-btn paw-btn-secondary paw-btn-sm"
                         data-bs-toggle="modal"
                         data-bs-target="#pawConfirmModal"
@@ -81,12 +81,12 @@
                     Khóa hộ gia đình
                 </button>
 
-                <form th:if="${household.isOwner() and household.isLocked()}"
+                <form th:if="${canManageOrg and household.isLocked()}"
                       th:action="@{/households/{id}/unlock(id=${household.id})}" method="post" class="d-inline">
                     <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Mở khóa hộ gia đình</button>
                 </form>
 
-                <button th:if="${household.isOwner()}" type="button"
+                <button th:if="${canManageOrg}" type="button"
                         class="paw-btn paw-btn-danger-outline paw-btn-sm"
                         data-bs-toggle="modal"
                         data-bs-target="#pawConfirmModal"
@@ -170,8 +170,8 @@
             </div>
         </div>
 
-        <!-- Quản lý lời mời (Chỉ dành cho Chủ hộ khi Hộ đang hoạt động) -->
-        <div class="col-12 col-lg-5" th:if="${household.isOwner() and !household.isLocked()}">
+        <!-- Quản lý lời mời (Chỉ dành cho người có quyền MEMBER_MANAGE khi Hộ đang hoạt động) -->
+        <div class="col-12 col-lg-5" th:if="${canManageMembers and !household.isLocked()}">
             <div class="paw-card mb-4">
                 <h2 class="h5 mb-2">Mời thành viên mới</h2>
                 <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">

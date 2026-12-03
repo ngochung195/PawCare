@@ -2,6 +2,7 @@ package com.pawcare.organization.controller;
 
 import com.pawcare.organization.dto.UserOrganizationMembershipDto;
 import com.pawcare.organization.service.OrganizationMemberService;
+import com.pawcare.rbac.service.PermissionCheckService;
 import com.pawcare.security.ActiveOrganizationResolver;
 import com.pawcare.security.CustomUserDetails;
 import com.pawcare.security.OrganizationContext;
@@ -14,19 +15,23 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @ControllerAdvice
 public class WorkspaceHeaderAdvice {
 
     private final ActiveOrganizationResolver activeOrganizationResolver;
     private final OrganizationMemberService organizationMemberService;
+    private final PermissionCheckService permissionCheckService;
 
     public WorkspaceHeaderAdvice(
             ActiveOrganizationResolver activeOrganizationResolver,
-            OrganizationMemberService organizationMemberService
+            OrganizationMemberService organizationMemberService,
+            PermissionCheckService permissionCheckService
     ) {
         this.activeOrganizationResolver = activeOrganizationResolver;
         this.organizationMemberService = organizationMemberService;
+        this.permissionCheckService = permissionCheckService;
     }
 
     @ModelAttribute
@@ -53,8 +58,17 @@ public class WorkspaceHeaderAdvice {
                 ? "/shop/dashboard"
                 : "/dashboard";
 
+        Set<String> currentPermissions = (activeWorkspace != null)
+                ? permissionCheckService.getCurrentPermissions(details.getUserId(), activeWorkspace.organizationId())
+                : Set.of();
+        List<String> currentMemberRoles = (activeWorkspace != null)
+                ? permissionCheckService.getMemberRoles(details.getUserId(), activeWorkspace.organizationId())
+                : List.of();
+
         model.addAttribute("activeWorkspace", activeWorkspace);
         model.addAttribute("myWorkspaces", myWorkspaces);
         model.addAttribute("activeWorkspaceDashboardUrl", dashboardUrl);
+        model.addAttribute("currentPermissions", currentPermissions);
+        model.addAttribute("currentMemberRoles", currentMemberRoles);
     }
 }

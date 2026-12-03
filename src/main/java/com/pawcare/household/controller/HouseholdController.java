@@ -7,8 +7,10 @@ import com.pawcare.household.dto.HouseholdForm;
 import com.pawcare.household.dto.HouseholdSummaryDto;
 import com.pawcare.household.dto.InviteMemberForm;
 import com.pawcare.household.service.HouseholdService;
+import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.security.ActiveHouseholdResolver;
 import com.pawcare.security.CustomUserDetails;
+import com.pawcare.security.HouseholdAccessGuard;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,13 +32,16 @@ public class HouseholdController {
 
     private final HouseholdService householdService;
     private final ActiveHouseholdResolver activeHouseholdResolver;
+    private final HouseholdAccessGuard householdAccessGuard;
 
     public HouseholdController(
             HouseholdService householdService,
-            ActiveHouseholdResolver activeHouseholdResolver
+            ActiveHouseholdResolver activeHouseholdResolver,
+            HouseholdAccessGuard householdAccessGuard
     ) {
         this.householdService = householdService;
         this.activeHouseholdResolver = activeHouseholdResolver;
+        this.householdAccessGuard = householdAccessGuard;
     }
 
     @GetMapping
@@ -93,9 +98,18 @@ public class HouseholdController {
         HouseholdDetailDto detail = householdService.getHouseholdDetail(currentUser.getUserId(), id);
         Long activeId = activeHouseholdResolver.resolveActiveHouseholdId(currentUser.getUserId(), session).orElse(null);
 
+        boolean canManageOrg = householdAccessGuard.hasPermissionAllowLocked(
+                currentUser.getUserId(), id, PermissionMatrix.ORG_MANAGE
+        );
+        boolean canManageMembers = householdAccessGuard.hasPermissionAllowLocked(
+                currentUser.getUserId(), id, PermissionMatrix.MEMBER_MANAGE
+        );
+
         model.addAttribute("pageTitle", detail.name() + " – PawCare");
         model.addAttribute("household", detail);
         model.addAttribute("activeHouseholdId", activeId);
+        model.addAttribute("canManageOrg", canManageOrg);
+        model.addAttribute("canManageMembers", canManageMembers);
         if (!model.containsAttribute("inviteForm")) {
             model.addAttribute("inviteForm", new InviteMemberForm());
         }
@@ -110,7 +124,7 @@ public class HouseholdController {
             RedirectAttributes redirectAttributes
     ) {
         HouseholdDetailDto detail = householdService.getHouseholdDetail(currentUser.getUserId(), id);
-        if (!detail.isOwner()) {
+        if (!householdAccessGuard.hasPermissionAllowLocked(currentUser.getUserId(), id, PermissionMatrix.ORG_MANAGE)) {
             throw new AccessDeniedHouseholdException("Chỉ Chủ hộ mới có quyền chỉnh sửa thông tin hộ gia đình.");
         }
         if (detail.isLocked()) {

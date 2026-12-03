@@ -22,9 +22,15 @@ import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.mapper.OrganizationMemberMapper;
 import com.pawcare.organization.repository.OrganizationMemberRepository;
 import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.rbac.entity.OrganizationMemberRoleAssignment;
+import com.pawcare.rbac.entity.RoleScope;
+import com.pawcare.rbac.repository.OrganizationMemberRoleRepository;
+import com.pawcare.rbac.repository.RoleRepository;
+import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.entity.UserStatus;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +49,31 @@ public class OrganizationMemberService {
     private final HouseholdMemberRepository householdMemberRepository;
     private final HouseholdInvitationRepository householdInvitationRepository;
     private final OrganizationMemberMapper mapper;
+    private final RoleRepository roleRepository;
+    private final OrganizationMemberRoleRepository memberRoleRepository;
+
+    @Autowired
+    public OrganizationMemberService(
+            OrganizationMemberRepository memberRepository,
+            OrganizationRepository organizationRepository,
+            UserRepository userRepository,
+            HouseholdRepository householdRepository,
+            HouseholdMemberRepository householdMemberRepository,
+            HouseholdInvitationRepository householdInvitationRepository,
+            OrganizationMemberMapper mapper,
+            RoleRepository roleRepository,
+            OrganizationMemberRoleRepository memberRoleRepository
+    ) {
+        this.memberRepository = memberRepository;
+        this.organizationRepository = organizationRepository;
+        this.userRepository = userRepository;
+        this.householdRepository = householdRepository;
+        this.householdMemberRepository = householdMemberRepository;
+        this.householdInvitationRepository = householdInvitationRepository;
+        this.mapper = mapper;
+        this.roleRepository = roleRepository;
+        this.memberRoleRepository = memberRoleRepository;
+    }
 
     public OrganizationMemberService(
             OrganizationMemberRepository memberRepository,
@@ -53,13 +84,8 @@ public class OrganizationMemberService {
             HouseholdInvitationRepository householdInvitationRepository,
             OrganizationMemberMapper mapper
     ) {
-        this.memberRepository = memberRepository;
-        this.organizationRepository = organizationRepository;
-        this.userRepository = userRepository;
-        this.householdRepository = householdRepository;
-        this.householdMemberRepository = householdMemberRepository;
-        this.householdInvitationRepository = householdInvitationRepository;
-        this.mapper = mapper;
+        this(memberRepository, organizationRepository, userRepository, householdRepository,
+                householdMemberRepository, householdInvitationRepository, mapper, null, null);
     }
 
     @Transactional
@@ -103,12 +129,37 @@ public class OrganizationMemberService {
             saved = memberRepository.save(created);
         }
 
+        // Ensure default dynamic RBAC role assignment if template role exists in DB
+        ensureDefaultDynamicRoleAssignment(saved, org, effectiveRole, now);
+
         // Transitional dual-sync for HOUSEHOLD organizations + clear conflicting pending invitations
         if (org.getType() == OrganizationType.HOUSEHOLD) {
             syncToHouseholdMemberAndClearPendingInvitations(org.getId(), user, effectiveRole, MembershipStatus.ACTIVE, now, null);
         }
 
         return mapper.toMemberDto(saved);
+    }
+
+    private void ensureDefaultDynamicRoleAssignment(
+            OrganizationMember member,
+            Organization org,
+            OrganizationMemberRole effectiveRole,
+            Instant assignedAt
+    ) {
+        if (roleRepository == null || memberRoleRepository == null || member.getId() == null) {
+            return;
+        }
+        String defaultRoleCode = PermissionMatrix.defaultRoleCodeFor(org.getType(), effectiveRole);
+        roleRepository.findByCodeIgnoreCaseAndOrganizationIsNullAndScope(defaultRoleCode, RoleScope.ORGANIZATION)
+                .ifPresent(role -> {
+                    if (!memberRoleRepository.existsByMemberIdAndRoleId(member.getId(), role.getId())) {
+                        OrganizationMemberRoleAssignment assignment = new OrganizationMemberRoleAssignment();
+                        assignment.setMember(member);
+                        assignment.setRole(role);
+                        assignment.setAssignedAt(assignedAt);
+                        memberRoleRepository.save(assignment);
+                    }
+                });
     }
 
     public Optional<OrganizationMemberDto> findMember(Long organizationId, Long userId) {

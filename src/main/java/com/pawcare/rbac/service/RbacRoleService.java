@@ -108,6 +108,10 @@ public class RbacRoleService {
         if (member.getStatus() != MembershipStatus.ACTIVE) {
             throw new BusinessRuleException("Chỉ có thể gán vai trò cho thành viên đang hoạt động.");
         }
+        if (assignedByUserId != null && member.getUser() != null
+                && assignedByUserId.equals(member.getUser().getId())) {
+            throw new BusinessRuleException("Không được phép tự cấp vai trò cho chính mình.");
+        }
 
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò #" + roleId + "."));
