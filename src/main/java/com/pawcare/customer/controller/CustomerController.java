@@ -2,6 +2,7 @@ package com.pawcare.customer.controller;
 
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.storage.LocalFileStorageService;
+import com.pawcare.customer.dto.CustomerDeactivationRequestDto;
 import com.pawcare.customer.dto.CustomerDetailDto;
 import com.pawcare.customer.dto.CustomerForm;
 import com.pawcare.customer.dto.CustomerPetForm;
@@ -78,6 +79,13 @@ public class CustomerController {
         boolean canManageCustomer = organizationAccessGuard.hasPermission(
                 currentUser.getUserId(), shop.organizationId(), PermissionMatrix.CUSTOMER_MANAGE
         );
+        boolean canApproveCustomerDelete = organizationAccessGuard.hasPermission(
+                currentUser.getUserId(), shop.organizationId(), PermissionMatrix.EMPLOYEE_MANAGE
+        );
+        List<CustomerDeactivationRequestDto> pendingDeactivationRequests = canApproveCustomerDelete
+                ? customerService.listPendingDeactivationRequests(currentUser.getUserId(), shop.organizationId())
+                : List.of();
+        java.util.Set<Long> pendingDeleteCustomerIds = customerService.findPendingDeactivationCustomerIds(shop.organizationId());
 
         model.addAttribute("pageTitle", "Khách hàng – " + shop.organizationName() + " – PawCare");
         model.addAttribute("workspace", shop);
@@ -86,6 +94,9 @@ public class CustomerController {
         model.addAttribute("selectedStatus", status);
         model.addAttribute("statuses", CustomerStatus.values());
         model.addAttribute("canManageCustomer", canManageCustomer);
+        model.addAttribute("canApproveCustomerDelete", canApproveCustomerDelete);
+        model.addAttribute("pendingDeactivationRequests", pendingDeactivationRequests);
+        model.addAttribute("pendingDeleteCustomerIds", pendingDeleteCustomerIds);
         return "customer/list";
     }
 
@@ -170,9 +181,14 @@ public class CustomerController {
         boolean canManageCustomer = organizationAccessGuard.hasPermission(
                 currentUser.getUserId(), shop.organizationId(), PermissionMatrix.CUSTOMER_MANAGE
         );
+        boolean canApproveCustomerDelete = organizationAccessGuard.hasPermission(
+                currentUser.getUserId(), shop.organizationId(), PermissionMatrix.EMPLOYEE_MANAGE
+        );
         boolean canManagePet = organizationAccessGuard.hasPermission(
                 currentUser.getUserId(), shop.organizationId(), PermissionMatrix.PET_MANAGE
         );
+        CustomerDeactivationRequestDto pendingDeactivationRequest =
+                customerService.findPendingDeactivationRequest(shop.organizationId(), customer.id());
 
         if (!model.containsAttribute("petForm")) {
             model.addAttribute("petForm", new CustomerPetForm());
@@ -181,6 +197,8 @@ public class CustomerController {
         model.addAttribute("workspace", shop);
         model.addAttribute("customer", customer);
         model.addAttribute("canManageCustomer", canManageCustomer);
+        model.addAttribute("canApproveCustomerDelete", canApproveCustomerDelete);
+        model.addAttribute("pendingDeactivationRequest", pendingDeactivationRequest);
         model.addAttribute("canManagePet", canManagePet);
         model.addAttribute("petSpeciesList", PetSpecies.values());
         model.addAttribute("petGenderList", PetGender.values());
@@ -264,7 +282,7 @@ public class CustomerController {
             return "redirect:/dashboard";
         }
         OrganizationContext shop = organizationAccessGuard.requirePermission(
-                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
         );
 
         try {
@@ -288,7 +306,7 @@ public class CustomerController {
             return "redirect:/dashboard";
         }
         OrganizationContext shop = organizationAccessGuard.requirePermission(
-                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
         );
 
         try {
@@ -298,6 +316,114 @@ public class CustomerController {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/shop/customers/" + id;
+    }
+
+    @PostMapping("/{id}/delete")
+    public String deleteCustomer(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+
+        try {
+            customerService.deleteCustomer(currentUser.getUserId(), shop.organizationId(), id);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã xóa hồ sơ khách hàng.");
+            return "redirect:/shop/customers";
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/shop/customers/" + id;
+        }
+    }
+
+    @PostMapping("/{id}/request-deactivate")
+    public String requestDeactivateCustomer(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @RequestParam(name = "reason", required = false) String reason,
+            @RequestParam(name = "returnTo", required = false) String returnTo,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+
+        try {
+            customerService.requestCustomerDeactivation(currentUser.getUserId(), shop.organizationId(), id, reason);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã gửi đơn yêu cầu xóa khách hàng tới Quản lý / Chủ cửa hàng.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "list".equalsIgnoreCase(returnTo) ? "redirect:/shop/customers" : "redirect:/shop/customers/" + id;
+    }
+
+    @PostMapping("/deactivation-requests/{requestId}/approve")
+    public String approveDeactivationRequest(
+            @PathVariable Long requestId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @RequestParam(name = "returnCustomerId", required = false) Long returnCustomerId,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+
+        try {
+            boolean deleted = customerService.approveDeactivationRequest(currentUser.getUserId(), shop.organizationId(), requestId);
+            if (deleted) {
+                redirectAttributes.addFlashAttribute("successMessage", "Đã duyệt đơn và xóa hồ sơ khách hàng.");
+                return "redirect:/shop/customers";
+            }
+            redirectAttributes.addFlashAttribute(
+                    "successMessage",
+                    "Đã duyệt đơn. Do khách hàng có thú cưng liên kết, hồ sơ đã chuyển sang Ngừng hoạt động để bảo toàn dữ liệu."
+            );
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return returnCustomerId != null ? "redirect:/shop/customers/" + returnCustomerId : "redirect:/shop/customers";
+    }
+
+    @PostMapping("/deactivation-requests/{requestId}/reject")
+    public String rejectDeactivationRequest(
+            @PathVariable Long requestId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @RequestParam(name = "returnCustomerId", required = false) Long returnCustomerId,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+
+        try {
+            customerService.rejectDeactivationRequest(currentUser.getUserId(), shop.organizationId(), requestId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã từ chối yêu cầu vô hiệu hóa khách hàng.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return returnCustomerId != null ? "redirect:/shop/customers/" + returnCustomerId : "redirect:/shop/customers";
     }
 
     @PostMapping("/{id}/pets")

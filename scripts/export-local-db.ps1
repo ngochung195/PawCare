@@ -76,18 +76,21 @@ $orderedTables = @(
     @{ Order = "12"; Name = "org_join_requests" },
     @{ Order = "13"; Name = "org_ownership_transfers" },
     @{ Order = "14"; Name = "customers" },
-    @{ Order = "15"; Name = "pets" },
-    @{ Order = "16"; Name = "pet_ownerships" },
-    @{ Order = "17"; Name = "organization_pet_links" },
-    @{ Order = "18"; Name = "employee_profiles" },
-    @{ Order = "19"; Name = "health_records" },
-    @{ Order = "20"; Name = "vaccinations" },
-    @{ Order = "21"; Name = "care_tasks" },
-    @{ Order = "22"; Name = "care_logs" },
-    @{ Order = "23"; Name = "reminders" },
-    @{ Order = "24"; Name = "notifications" },
-    @{ Order = "25"; Name = "expenses" },
-    @{ Order = "26"; Name = "admin_audit_logs" }
+    @{ Order = "15"; Name = "customer_deactivation_requests" },
+    @{ Order = "16"; Name = "pets" },
+    @{ Order = "17"; Name = "pet_ownerships" },
+    @{ Order = "18"; Name = "organization_pet_links" },
+    @{ Order = "19"; Name = "employee_profiles" },
+    @{ Order = "20"; Name = "work_shifts" },
+    @{ Order = "21"; Name = "shift_assignments" },
+    @{ Order = "22"; Name = "health_records" },
+    @{ Order = "23"; Name = "vaccinations" },
+    @{ Order = "24"; Name = "care_tasks" },
+    @{ Order = "25"; Name = "care_logs" },
+    @{ Order = "26"; Name = "reminders" },
+    @{ Order = "27"; Name = "notifications" },
+    @{ Order = "28"; Name = "expenses" },
+    @{ Order = "29"; Name = "admin_audit_logs" }
 )
 
 $env:MYSQL_PWD = $dbPass

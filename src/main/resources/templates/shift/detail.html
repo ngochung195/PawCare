@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="shift-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/shop/shifts(date=${assignment.workDate})}" class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại lịch phân công ca
+        </a>
+    </div>
+
+    <!-- Header Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span th:if="${assignment.status.name() == 'SCHEDULED'}" class="paw-badge paw-badge-primary" th:text="${assignment.status.displayName}">Đã phân công</span>
+                    <span th:if="${assignment.status.name() == 'WORKING'}" class="paw-badge paw-badge-success" th:text="${assignment.status.displayName}">Đang làm ca</span>
+                    <span th:if="${assignment.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-muted" th:text="${assignment.status.displayName}">Đã hoàn thành</span>
+                    <span th:if="${assignment.status.name() == 'OFF'}" class="paw-badge paw-badge-muted" th:text="${assignment.status.displayName}">Đã hủy</span>
+                    <span th:if="${assignment.status.name() == 'ABSENT'}" class="paw-badge paw-badge-danger" th:text="${assignment.status.displayName}">Vắng mặt</span>
+                    <span th:if="${assignment.overnight}" class="paw-badge paw-badge-warning">Ca qua đêm</span>
+                </div>
+                <h1 id="shift-detail-heading" class="h2 mb-1">
+                    <span th:text="${assignment.shiftName}">Ca sáng</span>
+                    &ndash;
+                    <span th:text="${assignment.employeeName}">Tên nhân viên</span>
+                </h1>
+                <p class="mb-0 small tabular-nums" style="color: var(--color-text-secondary);">
+                    <strong style="color: var(--color-text-primary);" th:text="${#temporals.format(assignment.startAt, 'HH:mm dd/MM/yyyy')}">08:00 04/12/2026</strong>
+                    &rarr;
+                    <strong style="color: var(--color-text-primary);" th:text="${#temporals.format(assignment.endAt, 'HH:mm dd/MM/yyyy')}">12:00 04/12/2026</strong>
+                </p>
+            </div>
+
+            <!-- Status Action Buttons -->
+            <div class="d-flex flex-wrap gap-2" th:if="${canManageShift}">
+                <form th:if="${assignment.canStart()}"
+                      th:action="@{/shop/shifts/assignments/{id}/start(id=${assignment.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Bắt đầu ca</button>
+                </form>
+
+                <form th:if="${assignment.canComplete()}"
+                      th:action="@{/shop/shifts/assignments/{id}/complete(id=${assignment.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Kết thúc ca</button>
+                </form>
+
+                <button th:if="${assignment.canMarkAbsent()}"
+                        type="button"
+                        class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Đánh dấu vắng mặt"
+                        th:attr="data-confirm-message='Đánh dấu nhân viên ' + ${assignment.employeeName} + ' vắng mặt trong ca ' + ${assignment.shiftName} + '? Nhân viên sẽ không được nhận lịch hẹn mới trong khung giờ này.',
+                                 data-confirm-action=@{/shop/shifts/assignments/{id}/absent(id=${assignment.id})}"
+                        data-confirm-submit="Xác nhận vắng mặt">
+                    Đánh dấu vắng mặt
+                </button>
+
+                <button th:if="${assignment.canCancelOrReassign()}"
+                        type="button"
+                        class="paw-btn paw-btn-secondary paw-btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Hủy ca phân công"
+                        th:attr="data-confirm-message='Hủy ca ' + ${assignment.shiftName} + ' của nhân viên ' + ${assignment.employeeName} + '? Lịch ca sẽ chuyển sang trạng thái Đã hủy / Nghỉ ca.',
+                                 data-confirm-action=@{/shop/shifts/assignments/{id}/cancel(id=${assignment.id})}"
+                        data-confirm-submit="Hủy ca">
+                    Hủy ca
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: Shift Assignment Details -->
+        <div class="col-12 col-lg-6">
+            <div class="paw-card h-100">
+                <h2 class="h5 mb-3">Thông tin chi tiết ca</h2>
+                <dl class="row g-3 mb-0 small">
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Nhân viên</dt>
+                    <dd class="col-7 mb-0">
+                        <a th:href="@{/shop/employees/{id}(id=${assignment.employeeId})}" class="fw-semibold text-decoration-none" style="color: var(--color-primary-text);">
+                            <span th:text="${assignment.employeeCode}">NV-001</span> &ndash; <span th:text="${assignment.employeeName}">Tên</span>
+                        </a>
+                        <div class="text-muted" th:if="${assignment.employeeJobTitle != null}" th:text="${assignment.employeeJobTitle}">Chức danh</div>
+                    </dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Mẫu ca</dt>
+                    <dd class="col-7 mb-0 fw-semibold" th:text="${assignment.shiftName}">Ca sáng</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Ngày làm việc</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${#temporals.format(assignment.workDate, 'dd/MM/yyyy')}">04/12/2026</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Bắt đầu</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${#temporals.format(assignment.startAt, 'HH:mm dd/MM/yyyy')}">08:00 04/12/2026</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Kết thúc</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${#temporals.format(assignment.endAt, 'HH:mm dd/MM/yyyy')}">12:00 04/12/2026</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Người phân công</dt>
+                    <dd class="col-7 mb-0" th:text="${assignment.createdByName}">Quản lý</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Ghi chú</dt>
+                    <dd class="col-7 mb-0" th:text="${assignment.notes != null ? assignment.notes : 'Không có ghi chú.'}">Ghi chú</dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Right: Reassign / Change Shift (only when SCHEDULED) -->
+        <div class="col-12 col-lg-6">
+            <div class="paw-card h-100">
+                <h2 class="h5 mb-2">Đổi ca / Điều chỉnh phân công</h2>
+                <p class="small mb-3" style="color: var(--color-text-secondary);">
+                    Chỉ áp dụng khi ca đang ở trạng thái <strong>Đã phân công</strong>. Hệ thống sẽ kiểm tra chồng lấn trước khi lưu.
+                </p>
+
+                <div th:if="${!canManageShift or !assignment.canCancelOrReassign()}"
+                     class="p-3 rounded-3 small"
+                     style="background: #FAF8F5; border: 1px dashed var(--color-border-strong); color: var(--color-text-secondary);">
+                    Ca làm việc hiện đang ở trạng thái <strong th:text="${assignment.status.displayName}">Trạng thái</strong> nên không thể đổi ca trực tiếp.
+                </div>
+
+                <form th:if="${canManageShift and assignment.canCancelOrReassign()}"
+                      th:action="@{/shop/shifts/assignments/{id}/change(id=${assignment.id})}"
+                      th:object="${editForm}"
+                      method="post">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="changeEmployee" class="paw-form-label">Nhân viên đảm nhận</label>
+                            <select id="changeEmployee" th:field="*{employeeId}" class="paw-select" required>
+                                <option th:each="emp : ${activeEmployees}"
+                                        th:value="${emp.id}"
+                                        th:text="${emp.employeeCode + ' – ' + emp.fullName}">NV-001</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="changeShift" class="paw-form-label">Mẫu ca</label>
+                            <select id="changeShift" th:field="*{shiftId}" class="paw-select" required>
+                                <option th:each="sh : ${activeShiftTemplates}"
+                                        th:value="${sh.id}"
+                                        th:text="${sh.name + ' (' + #temporals.format(sh.startTime, 'HH:mm') + ' – ' + #temporals.format(sh.endTime, 'HH:mm') + ')'}">Ca sáng</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="changeDate" class="paw-form-label">Ngày làm việc</label>
+                            <input id="changeDate" type="date" th:field="*{workDate}" class="paw-input" required>
+                        </div>
+                        <div class="col-12">
+                            <label for="changeNotes" class="paw-form-label">Ghi chú</label>
+                            <textarea id="changeNotes" rows="2" th:field="*{notes}" class="paw-input" maxlength="500"></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm mt-3">Lưu thay đổi ca</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

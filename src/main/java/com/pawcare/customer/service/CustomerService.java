@@ -2,13 +2,17 @@ package com.pawcare.customer.service;
 
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
+import com.pawcare.customer.dto.CustomerDeactivationRequestDto;
 import com.pawcare.customer.dto.CustomerDetailDto;
 import com.pawcare.customer.dto.CustomerForm;
 import com.pawcare.customer.dto.CustomerPetDto;
 import com.pawcare.customer.dto.CustomerPetForm;
 import com.pawcare.customer.dto.CustomerSummaryDto;
 import com.pawcare.customer.entity.Customer;
+import com.pawcare.customer.entity.CustomerDeactivationRequest;
+import com.pawcare.customer.entity.CustomerDeactivationRequestStatus;
 import com.pawcare.customer.entity.CustomerStatus;
+import com.pawcare.customer.repository.CustomerDeactivationRequestRepository;
 import com.pawcare.customer.repository.CustomerRepository;
 import com.pawcare.organization.entity.Organization;
 import com.pawcare.organization.entity.OrganizationType;
@@ -32,14 +36,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final CustomerDeactivationRequestRepository deactivationRequestRepository;
     private final OrganizationRepository organizationRepository;
     private final PetRepository petRepository;
     private final PetOwnershipService petOwnershipService;
@@ -49,6 +56,7 @@ public class CustomerService {
 
     public CustomerService(
             CustomerRepository customerRepository,
+            CustomerDeactivationRequestRepository deactivationRequestRepository,
             OrganizationRepository organizationRepository,
             PetRepository petRepository,
             PetOwnershipService petOwnershipService,
@@ -57,6 +65,7 @@ public class CustomerService {
             OrganizationAccessGuard organizationAccessGuard
     ) {
         this.customerRepository = customerRepository;
+        this.deactivationRequestRepository = deactivationRequestRepository;
         this.organizationRepository = organizationRepository;
         this.petRepository = petRepository;
         this.petOwnershipService = petOwnershipService;
@@ -174,8 +183,9 @@ public class CustomerService {
 
     @Transactional
     public CustomerSummaryDto deactivateCustomer(Long userId, Long organizationId, Long customerId) {
+        // Direct customer deactivation/deletion is restricted to Manager / Owner (EMPLOYEE_MANAGE)
         organizationAccessGuard.requirePermission(
-                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
         );
 
         Customer customer = requireCustomerInOrganization(organizationId, customerId);
@@ -191,7 +201,7 @@ public class CustomerService {
     @Transactional
     public CustomerSummaryDto reactivateCustomer(Long userId, Long organizationId, Long customerId) {
         organizationAccessGuard.requirePermission(
-                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
         );
 
         Customer customer = requireCustomerInOrganization(organizationId, customerId);
@@ -202,6 +212,152 @@ public class CustomerService {
         Customer saved = customerRepository.saveAndFlush(customer);
         long petCount = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId()).size();
         return toSummaryDto(saved, petCount);
+    }
+
+    /**
+     * Direct customer deletion for Owner / Manager (EMPLOYEE_MANAGE).
+     * Deletes the Customer record if no Pets are linked; otherwise protects referential integrity.
+     */
+    @Transactional
+    public void deleteCustomer(Long actorUserId, Long organizationId, Long customerId) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        if (!petRepository.findByOrganizationIdAndCustomerId(organizationId, customer.getId()).isEmpty()) {
+            throw new BusinessRuleException(
+                    "Khách hàng này đang có hồ sơ thú cưng liên kết nên không thể xóa vĩnh viễn. Vui lòng dùng chức năng Vô hiệu hóa."
+            );
+        }
+
+        deactivationRequestRepository.deleteByOrganizationIdAndCustomerId(organizationId, customer.getId());
+        deactivationRequestRepository.flush();
+        customerRepository.delete(customer);
+        customerRepository.flush();
+    }
+
+    public Set<Long> findPendingDeactivationCustomerIds(Long organizationId) {
+        return new HashSet<>(deactivationRequestRepository.findPendingCustomerIdsByOrganizationId(organizationId));
+    }
+
+    /**
+     * Allows staff (CUSTOMER_MANAGE) to submit a customer deletion request for Manager/Owner approval.
+     */
+    @Transactional
+    public CustomerDeactivationRequestDto requestCustomerDeactivation(
+            Long actorUserId,
+            Long organizationId,
+            Long customerId,
+            String reason
+    ) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        if (deactivationRequestRepository.existsByOrganizationIdAndCustomerIdAndStatus(
+                organizationId, customer.getId(), CustomerDeactivationRequestStatus.PENDING)) {
+            throw new BusinessRuleException("Đã có đơn yêu cầu xóa đang chờ quản lý duyệt cho khách hàng này.");
+        }
+
+        User requester = userRepository.findById(actorUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người gửi yêu cầu."));
+
+        CustomerDeactivationRequest request = new CustomerDeactivationRequest();
+        request.setOrganization(customer.getOrganization());
+        request.setCustomer(customer);
+        request.setRequestedBy(requester);
+        request.setReason(reason);
+        request.setStatus(CustomerDeactivationRequestStatus.PENDING);
+
+        return CustomerDeactivationRequestDto.from(deactivationRequestRepository.saveAndFlush(request));
+    }
+
+    public List<CustomerDeactivationRequestDto> listPendingDeactivationRequests(Long actorUserId, Long organizationId) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+        return deactivationRequestRepository
+                .findByOrganizationIdAndStatus(organizationId, CustomerDeactivationRequestStatus.PENDING)
+                .stream()
+                .map(CustomerDeactivationRequestDto::from)
+                .toList();
+    }
+
+    public CustomerDeactivationRequestDto findPendingDeactivationRequest(Long organizationId, Long customerId) {
+        return deactivationRequestRepository
+                .findPendingByOrganizationIdAndCustomerId(organizationId, customerId)
+                .map(CustomerDeactivationRequestDto::from)
+                .orElse(null);
+    }
+
+    /**
+     * Approves a staff-submitted customer deletion request:
+     * - If the customer has no linked pets, permanently deletes the customer record.
+     * - If the customer has linked pets, marks the customer INACTIVE to preserve pet/ownership history.
+     * Returns true if permanently deleted, false if deactivated due to linked pets.
+     */
+    @Transactional
+    public boolean approveDeactivationRequest(
+            Long reviewerUserId,
+            Long organizationId,
+            Long requestId
+    ) {
+        organizationAccessGuard.requirePermission(
+                reviewerUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+        CustomerDeactivationRequest req = deactivationRequestRepository.findByIdAndOrganizationId(requestId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn yêu cầu xóa khách hàng."));
+        if (req.getStatus() != CustomerDeactivationRequestStatus.PENDING) {
+            throw new BusinessRuleException("Đơn yêu cầu này đã được xử lý trước đó.");
+        }
+
+        User reviewer = userRepository.findById(reviewerUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người duyệt."));
+
+        Customer customer = req.getCustomer();
+        boolean hasLinkedPets = !petRepository.findByOrganizationIdAndCustomerId(organizationId, customer.getId()).isEmpty();
+        if (!hasLinkedPets) {
+            deactivationRequestRepository.deleteByOrganizationIdAndCustomerId(organizationId, customer.getId());
+            deactivationRequestRepository.flush();
+            customerRepository.delete(customer);
+            customerRepository.flush();
+            return true;
+        }
+
+        customer.setStatus(CustomerStatus.INACTIVE);
+        customerRepository.saveAndFlush(customer);
+
+        req.setStatus(CustomerDeactivationRequestStatus.APPROVED);
+        req.setReviewedBy(reviewer);
+        req.setReviewedAt(Instant.now());
+        deactivationRequestRepository.saveAndFlush(req);
+        return false;
+    }
+
+    @Transactional
+    public CustomerDeactivationRequestDto rejectDeactivationRequest(
+            Long reviewerUserId,
+            Long organizationId,
+            Long requestId
+    ) {
+        organizationAccessGuard.requirePermission(
+                reviewerUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.EMPLOYEE_MANAGE
+        );
+        CustomerDeactivationRequest req = deactivationRequestRepository.findByIdAndOrganizationId(requestId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu duyệt xóa khách hàng."));
+        if (req.getStatus() != CustomerDeactivationRequestStatus.PENDING) {
+            throw new BusinessRuleException("Yêu cầu này đã được xử lý trước đó.");
+        }
+
+        User reviewer = userRepository.findById(reviewerUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người duyệt."));
+
+        req.setStatus(CustomerDeactivationRequestStatus.REJECTED);
+        req.setReviewedBy(reviewer);
+        req.setReviewedAt(Instant.now());
+        return CustomerDeactivationRequestDto.from(deactivationRequestRepository.saveAndFlush(req));
     }
 
     /**

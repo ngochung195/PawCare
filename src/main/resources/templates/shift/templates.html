@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="shift-templates-heading">
+    <div class="mb-3">
+        <a th:href="@{/shop/shifts}" class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại lịch phân công ca
+        </a>
+    </div>
+
+    <div class="paw-page-header mb-4">
+        <div>
+            <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+            <h1 id="shift-templates-heading" class="paw-page-title mb-1">Quản lý mẫu ca làm việc</h1>
+            <p class="paw-page-subtitle mb-0">
+                Thiết lập các khung giờ ca chuẩn của cửa hàng (hỗ trợ cả ca qua đêm khi giờ kết thúc nhỏ hơn giờ bắt đầu).
+            </p>
+        </div>
+        <div th:if="${canManageShift}">
+            <button type="button" class="paw-btn paw-btn-primary" data-bs-toggle="modal" data-bs-target="#createShiftModal">
+                + Tạo mẫu ca
+            </button>
+        </div>
+    </div>
+
+    <div class="paw-card p-0 overflow-hidden">
+        <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+            <h2 class="h5 mb-0 d-inline-flex align-items-center">
+                Danh sách mẫu ca
+                <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(templates)}">0</span>
+            </h2>
+        </div>
+
+        <div th:if="${#lists.isEmpty(templates)}" class="p-5 text-center">
+            <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Cửa hàng chưa có mẫu ca nào</p>
+            <p class="mb-3 small" style="color: var(--color-text-secondary);">
+                Tạo mẫu ca sáng, ca chiều hoặc ca trực đêm để bắt đầu phân công lịch cho nhân viên.
+            </p>
+            <button th:if="${canManageShift}" type="button" class="paw-btn paw-btn-primary paw-btn-sm"
+                    data-bs-toggle="modal" data-bs-target="#createShiftModal">
+                + Tạo mẫu ca đầu tiên
+            </button>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(templates)}" class="table-responsive">
+            <table class="paw-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Tên mẫu ca</th>
+                    <th>Khung giờ</th>
+                    <th>Loại ca</th>
+                    <th>Trạng thái</th>
+                    <th th:if="${canManageShift}" class="text-end">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="sh : ${templates}">
+                    <td class="fw-semibold" th:text="${sh.name}">Ca sáng</td>
+                    <td class="tabular-nums fw-semibold" style="color: var(--color-primary-text);">
+                        <span th:text="${#temporals.format(sh.startTime, 'HH:mm')}">08:00</span>
+                        &ndash;
+                        <span th:text="${#temporals.format(sh.endTime, 'HH:mm')}">12:00</span>
+                    </td>
+                    <td>
+                        <span th:if="${sh.overnight}" class="paw-badge paw-badge-warning">Ca qua đêm (+1 ngày)</span>
+                        <span th:if="${!sh.overnight}" class="paw-badge paw-badge-muted">Trong ngày</span>
+                    </td>
+                    <td>
+                        <span th:if="${sh.isActive()}" class="paw-badge paw-badge-success" th:text="${sh.status.displayName}">Đang sử dụng</span>
+                        <span th:if="${!sh.isActive()}" class="paw-badge paw-badge-muted" th:text="${sh.status.displayName}">Ngừng sử dụng</span>
+                    </td>
+                    <td th:if="${canManageShift}" class="text-end text-nowrap">
+                        <div class="d-inline-flex align-items-center gap-1">
+                            <button type="button"
+                                    class="paw-btn paw-btn-secondary paw-btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#editShiftModal"
+                                    th:attr="data-shift-action=@{/shop/shifts/templates/{id}/edit(id=${sh.id})},
+                                             data-shift-name=${sh.name},
+                                             data-shift-start=${#temporals.format(sh.startTime, 'HH:mm')},
+                                             data-shift-end=${#temporals.format(sh.endTime, 'HH:mm')}">
+                                Sửa
+                            </button>
+                            <form th:action="@{/shop/shifts/templates/{id}/toggle(id=${sh.id})}" method="post" class="d-inline">
+                                <button type="submit"
+                                        class="paw-btn paw-btn-sm"
+                                        th:classappend="${sh.isActive()} ? ' paw-btn-danger-outline' : ' paw-btn-primary'"
+                                        th:text="${sh.isActive() ? 'Tạm ngừng' : 'Kích hoạt lại'}">Tạm ngừng</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal: Tạo mẫu ca -->
+    <div th:if="${canManageShift}"
+         class="modal fade" id="createShiftModal" tabindex="-1" aria-labelledby="createShiftModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form th:action="@{/shop/shifts/templates}" th:object="${shiftForm}" method="post">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <h2 class="modal-title h5 mb-0" id="createShiftModalLabel">Tạo mẫu ca làm việc</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="createShiftName" class="paw-form-label">Tên mẫu ca <span class="text-danger">*</span></label>
+                                <input id="createShiftName" type="text" th:field="*{name}" class="paw-input" placeholder="VD: Ca sáng, Ca chiều, Ca trực đêm" maxlength="100" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="createStartTime" class="paw-form-label">Giờ bắt đầu <span class="text-danger">*</span></label>
+                                <input id="createStartTime" type="time" th:field="*{startTime}" class="paw-input" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="createEndTime" class="paw-form-label">Giờ kết thúc <span class="text-danger">*</span></label>
+                                <input id="createEndTime" type="time" th:field="*{endTime}" class="paw-input" required>
+                            </div>
+                            <div class="col-12 small" style="color: var(--color-text-secondary);">
+                                Lưu ý: Nếu giờ kết thúc nhỏ hơn giờ bắt đầu (VD: 21:00 – 06:00), hệ thống sẽ tự động tính là ca qua đêm sang ngày hôm sau.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Tạo mẫu ca</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Sửa mẫu ca -->
+    <div th:if="${canManageShift}"
+         class="modal fade" id="editShiftModal" tabindex="-1" aria-labelledby="editShiftModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form id="editShiftForm" th:action="@{/shop/shifts/templates}" method="post">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <h2 class="modal-title h5 mb-0" id="editShiftModalLabel">Chỉnh sửa mẫu ca</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="editShiftName" class="paw-form-label">Tên mẫu ca <span class="text-danger">*</span></label>
+                                <input id="editShiftName" type="text" name="name" class="paw-input" maxlength="100" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="editStartTime" class="paw-form-label">Giờ bắt đầu <span class="text-danger">*</span></label>
+                                <input id="editStartTime" type="time" name="startTime" class="paw-input" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="editEndTime" class="paw-form-label">Giờ kết thúc <span class="text-danger">*</span></label>
+                                <input id="editEndTime" type="time" name="endTime" class="paw-input" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:if="${canManageShift}">
+        document.addEventListener('DOMContentLoaded', function () {
+            const editModal = document.getElementById('editShiftModal');
+            if (!editModal) return;
+            editModal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) return;
+                document.getElementById('editShiftForm').setAttribute('action', btn.getAttribute('data-shift-action') || '');
+                document.getElementById('editShiftName').value = btn.getAttribute('data-shift-name') || '';
+                document.getElementById('editStartTime').value = btn.getAttribute('data-shift-start') || '';
+                document.getElementById('editEndTime').value = btn.getAttribute('data-shift-end') || '';
+            });
+        });
+    </script>
+</section>
+</body>
+</html>

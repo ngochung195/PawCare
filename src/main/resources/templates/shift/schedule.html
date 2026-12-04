@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="shift-schedule-heading">
+    <!-- Page Header -->
+    <div class="paw-page-header mb-4">
+        <div>
+            <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+            <h1 id="shift-schedule-heading" class="paw-page-title mb-1">Lịch phân công ca làm việc</h1>
+            <p class="paw-page-subtitle mb-0">
+                Theo dõi lịch nhân viên theo ngày, theo tuần, phân công ca và kiểm soát chồng lấn thời gian.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/shop/shifts/templates}" class="paw-btn paw-btn-secondary">Quản lý mẫu ca</a>
+            <button th:if="${canManageShift}"
+                    type="button"
+                    class="paw-btn paw-btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#assignShiftModal">
+                + Phân công ca
+            </button>
+        </div>
+    </div>
+
+    <!-- Navigation & Filter Bar -->
+    <div class="paw-filter-bar mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <!-- View Mode Toggle -->
+            <div class="paw-pill-tabs" role="tablist" aria-label="Chế độ xem lịch">
+                <a th:href="@{/shop/shifts(view='week',date=${selectedDate},employeeId=${selectedEmployeeId})}"
+                   class="paw-pill-tab"
+                   th:classappend="${viewMode == 'week'} ? ' active'">Lịch theo tuần</a>
+                <a th:href="@{/shop/shifts(view='day',date=${selectedDate},employeeId=${selectedEmployeeId})}"
+                   class="paw-pill-tab"
+                   th:classappend="${viewMode == 'day'} ? ' active'">Lịch theo ngày</a>
+            </div>
+
+            <!-- Date Navigation -->
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a th:href="@{/shop/shifts(view=${viewMode},date=${prevDate},employeeId=${selectedEmployeeId})}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Trước</a>
+                <a th:href="@{/shop/shifts(view=${viewMode},date=${today},employeeId=${selectedEmployeeId})}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Hôm nay</a>
+                <a th:href="@{/shop/shifts(view=${viewMode},date=${nextDate},employeeId=${selectedEmployeeId})}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Sau &rarr;</a>
+            </div>
+
+            <!-- Employee Filter -->
+            <form th:action="@{/shop/shifts}" method="get" class="d-flex flex-wrap align-items-center gap-2 m-0">
+                <input type="hidden" name="view" th:value="${viewMode}">
+                <input type="hidden" name="date" th:value="${selectedDate}">
+                <select name="employeeId" class="paw-select" style="min-width: 210px;" onchange="this.form.submit()" aria-label="Lọc theo nhân viên">
+                    <option value="" th:selected="${selectedEmployeeId == null}">Tất cả nhân viên</option>
+                    <option th:each="emp : ${allEmployees}"
+                            th:value="${emp.id}"
+                            th:text="${emp.employeeCode + ' – ' + emp.fullName + (emp.userId != null and emp.userId.equals(currentUserId) ? ' (Tôi)' : '')}"
+                            th:selected="${selectedEmployeeId == emp.id}">NV-001 – Tên</option>
+                </select>
+            </form>
+        </div>
+
+        <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+            <div class="fw-semibold" style="color: var(--color-text-primary);">
+                <span th:if="${viewMode == 'week'}">
+                    Tuần từ <span class="tabular-nums" th:text="${#temporals.format(weekStart, 'dd/MM/yyyy')}">01/12/2026</span>
+                    đến <span class="tabular-nums" th:text="${#temporals.format(weekEnd, 'dd/MM/yyyy')}">07/12/2026</span>
+                </span>
+                <span th:if="${viewMode == 'day'}">
+                    Ngày <span class="tabular-nums" th:text="${#temporals.format(selectedDate, 'dd/MM/yyyy')}">04/12/2026</span>
+                </span>
+            </div>
+            <div style="color: var(--color-text-secondary);">
+                Tổng số ca phân công: <strong class="tabular-nums" style="color: var(--color-text-primary);" th:text="${totalAssignments}">0</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule Cards by Day (Responsive Grid: 1 col on mobile, multi-day stack/grid on desktop) -->
+    <div class="row g-3">
+        <div th:each="day : ${displayDays}"
+             th:class="${viewMode == 'day' ? 'col-12' : 'col-12 col-md-6 col-xl-4'}">
+            <div class="paw-card p-0 overflow-hidden h-100"
+                 th:style="${day.equals(today)} ? 'border-color: var(--color-primary);' : ''">
+                <div class="px-4 py-3 border-bottom d-flex align-items-center justify-content-between"
+                     th:style="${day.equals(today)} ? 'background: #FFF7ED;' : 'background: #FAF8F5;'">
+                    <div>
+                        <div class="fw-bold" style="color: var(--color-text-primary);"
+                             th:text="${#temporals.format(day, 'EEEE', T(java.util.Locale).forLanguageTag('vi'))}">Thứ Sáu</div>
+                        <div class="small tabular-nums" style="color: var(--color-text-secondary);"
+                             th:text="${#temporals.format(day, 'dd/MM/yyyy')}">04/12/2026</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span th:if="${day.equals(today)}" class="paw-badge paw-badge-primary">Hôm nay</span>
+                        <span class="paw-badge paw-badge-muted tabular-nums"
+                              th:text="${workingEmployeeCountByDate.get(day)} + ' nhân viên'">0 nhân viên</span>
+                    </div>
+                </div>
+
+                <div class="p-3">
+                    <div th:if="${#lists.isEmpty(assignmentsByDate.get(day))}" class="py-4 text-center small" style="color: var(--color-text-secondary);">
+                        Chưa có ca phân công trong ngày này.
+                    </div>
+
+                    <div th:if="${!#lists.isEmpty(assignmentsByDate.get(day))}" class="d-flex flex-column gap-2">
+                        <a th:each="item : ${assignmentsByDate.get(day)}"
+                           th:href="@{/shop/shifts/assignments/{id}(id=${item.id})}"
+                           class="d-block p-3 rounded-3 text-decoration-none"
+                           style="background: #FFFFFF; border: 1px solid var(--color-border); transition: border-color 150ms ease;">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                <div class="fw-semibold" style="color: var(--color-text-primary);" th:text="${item.shiftName}">Ca sáng</div>
+                                <span th:if="${item.status.name() == 'SCHEDULED'}" class="paw-badge paw-badge-primary" th:text="${item.status.displayName}">Đã phân công</span>
+                                <span th:if="${item.status.name() == 'WORKING'}" class="paw-badge paw-badge-success" th:text="${item.status.displayName}">Đang làm ca</span>
+                                <span th:if="${item.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-muted" th:text="${item.status.displayName}">Đã hoàn thành</span>
+                                <span th:if="${item.status.name() == 'OFF'}" class="paw-badge paw-badge-muted" th:text="${item.status.displayName}">Đã hủy</span>
+                                <span th:if="${item.status.name() == 'ABSENT'}" class="paw-badge paw-badge-danger" th:text="${item.status.displayName}">Vắng mặt</span>
+                            </div>
+
+                            <div class="small tabular-nums mb-1" style="color: var(--color-primary-text); font-weight: 600;">
+                                <span th:text="${#temporals.format(item.startAt, 'HH:mm')}">08:00</span>
+                                &ndash;
+                                <span th:text="${#temporals.format(item.endAt, 'HH:mm')}">12:00</span>
+                                <span th:if="${item.overnight}" class="small fw-normal ms-1">(qua đêm)</span>
+                            </div>
+
+                            <div class="small d-flex align-items-center justify-content-between gap-2" style="color: var(--color-text-secondary);">
+                                <span>
+                                    <strong style="color: var(--color-text-primary);" th:text="${item.employeeCode}">NV-001</strong>
+                                    &middot;
+                                    <span th:text="${item.employeeName}">Tên nhân viên</span>
+                                </span>
+                                <span class="fw-semibold" style="color: var(--color-primary-text);">Chi tiết &rarr;</span>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Phân công ca làm việc -->
+    <div th:if="${canManageShift}"
+         class="modal fade" id="assignShiftModal" tabindex="-1" aria-labelledby="assignShiftModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form th:action="@{/shop/shifts/assignments}" th:object="${assignForm}" method="post">
+                    <input type="hidden" name="view" th:value="${viewMode}">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <div>
+                            <h2 class="modal-title h5 mb-0" id="assignShiftModalLabel">Phân công ca làm việc</h2>
+                            <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                                Hệ thống tự động kiểm tra chồng lấn giờ và trạng thái nhân viên.
+                            </p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="assignEmployee" class="paw-form-label">Nhân viên <span class="text-danger">*</span></label>
+                                <select id="assignEmployee" th:field="*{employeeId}" class="paw-select" required>
+                                    <option value="">-- Chọn nhân viên đang làm việc --</option>
+                                    <option th:each="emp : ${activeEmployees}"
+                                            th:value="${emp.id}"
+                                            th:text="${emp.employeeCode + ' – ' + emp.fullName + (emp.jobTitle != null ? ' (' + emp.jobTitle + ')' : '')}">NV-001</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label for="assignShiftTemplate" class="paw-form-label">Mẫu ca làm việc <span class="text-danger">*</span></label>
+                                <select id="assignShiftTemplate" th:field="*{shiftId}" class="paw-select" required>
+                                    <option value="">-- Chọn mẫu ca --</option>
+                                    <option th:each="sh : ${activeShiftTemplates}"
+                                            th:value="${sh.id}"
+                                            th:text="${sh.name + ' (' + #temporals.format(sh.startTime, 'HH:mm') + ' – ' + #temporals.format(sh.endTime, 'HH:mm') + (sh.overnight ? ', qua đêm' : '') + ')'}">Ca sáng</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label for="assignWorkDate" class="paw-form-label">Ngày làm việc <span class="text-danger">*</span></label>
+                                <input id="assignWorkDate" type="date" th:field="*{workDate}" class="paw-input" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="assignNotes" class="paw-form-label">Ghi chú ca làm việc</label>
+                                <textarea id="assignNotes" rows="2" th:field="*{notes}" class="paw-input" maxlength="500"
+                                          placeholder="VD: Phụ trách tiếp đón khách sáng, bàn giao ca..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">+ Phân công ca</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

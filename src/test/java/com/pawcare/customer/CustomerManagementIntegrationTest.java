@@ -260,18 +260,32 @@ class CustomerManagementIntegrationTest {
                         .with(user(new CustomUserDetails(shopBOwner))))
                 .andExpect(status().isNotFound());
 
-        // 2. SHOP_STAFF (without CUSTOMER_VIEW / CUSTOMER_MANAGE) receives 403 on list & create
+        // 2. SHOP_STAFF CAN view, add & edit Customers, CANNOT directly deactivate (403),
+        //    and CAN submit a deactivation approval request for Owner/Manager to approve
         mockMvc.perform(get("/shop/customers")
                         .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
                         .with(user(new CustomUserDetails(shopAStaff))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Khách Riêng Shop A")));
 
         mockMvc.perform(post("/shop/customers")
                         .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
                         .with(csrf())
                         .with(user(new CustomUserDetails(shopAStaff)))
-                        .param("fullName", "Hack")
+                        .param("fullName", "Khách Do Nhân Viên Tạo")
                         .param("phone", "0988777666"))
+                .andExpect(status().is3xxRedirection());
+
+        // Direct delete & deactivate by SHOP_STAFF -> 403 Forbidden
+        mockMvc.perform(post("/shop/customers/" + custA.id() + "/delete")
+                        .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
+                        .with(csrf())
+                        .with(user(new CustomUserDetails(shopAStaff))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/shop/customers/" + custA.id() + "/deactivate")
+                        .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
+                        .with(csrf())
+                        .with(user(new CustomUserDetails(shopAStaff))))
                 .andExpect(status().isForbidden());
 
         // 3. Shop A owner views Customer list & detail cleanly
@@ -286,6 +300,16 @@ class CustomerManagementIntegrationTest {
                         .with(user(new CustomUserDetails(shopAOwner))))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("0912345678")));
+
+        // 4. Staff submits delete approval request -> Owner approves -> Customer (0 pets) is ACTUALLY deleted!
+        var reqDto = customerService.requestCustomerDeactivation(
+                shopAStaff.getId(), shopA.id(), custA.id(), "Hồ sơ tạo nhầm"
+        );
+        assertThat(customerService.listPendingDeactivationRequests(shopAOwner.getId(), shopA.id())).hasSize(1);
+        boolean deleted = customerService.approveDeactivationRequest(shopAOwner.getId(), shopA.id(), reqDto.id());
+        assertThat(deleted).isTrue();
+        assertThatThrownBy(() -> customerService.getCustomerDetail(shopAOwner.getId(), shopA.id(), custA.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -348,13 +372,6 @@ class CustomerManagementIntegrationTest {
                 shopAOwner.getId(), shopA.id(), customer.id(), added.id()
         );
         assertThat(restored.status()).isEqualTo(com.pawcare.pet.entity.PetStatus.ACTIVE);
-
-        // Controller: SHOP_STAFF without PET_MANAGE gets 403 on edit & archive
-        mockMvc.perform(post("/shop/customers/" + customer.id() + "/pets/" + added.id() + "/archive")
-                        .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
-                        .with(csrf())
-                        .with(user(new CustomUserDetails(shopAStaff))))
-                .andExpect(status().isForbidden());
 
         // Controller: Shop A owner can edit & archive via POST
         mockMvc.perform(post("/shop/customers/" + customer.id() + "/pets/" + added.id() + "/edit")

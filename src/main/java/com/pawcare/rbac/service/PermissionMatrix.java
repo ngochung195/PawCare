@@ -134,7 +134,8 @@ public final class PermissionMatrix {
 
     public static final Set<String> SHOP_STAFF_PERMISSIONS = Set.of(
             ORG_VIEW,
-            PET_VIEW,
+            CUSTOMER_VIEW, CUSTOMER_MANAGE,
+            PET_VIEW, PET_MANAGE,
             SHIFT_VIEW,
             CATALOG_VIEW,
             APPOINTMENT_VIEW_OWN,

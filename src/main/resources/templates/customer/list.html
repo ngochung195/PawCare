@@ -25,6 +25,43 @@
         </div>
     </div>
 
+    <!-- Pending Deactivation Requests Banner (Manager / Owner only) -->
+    <div th:if="${canApproveCustomerDelete and !#lists.isEmpty(pendingDeactivationRequests)}"
+         class="paw-card mb-4" style="background: #FFFBF4; border-color: #FFD6B0;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 mb-0 d-inline-flex align-items-center gap-2">
+                Đơn yêu cầu duyệt xóa khách hàng
+                <span class="paw-badge paw-badge-danger tabular-nums" th:text="${#lists.size(pendingDeactivationRequests)}">1</span>
+            </h2>
+            <span class="small" style="color: var(--color-text-secondary);">Do nhân viên gửi lên chờ quản lý / chủ cửa hàng phê duyệt.</span>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            <div th:each="req : ${pendingDeactivationRequests}"
+                 class="p-3 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-3"
+                 style="background: #FFFFFF; border: 1px solid var(--color-border);">
+                <div>
+                    <div class="fw-semibold">
+                        <a th:href="@{/shop/customers/{id}(id=${req.customerId})}" class="text-decoration-none" style="color: var(--color-primary-text);" th:text="${req.customerName}">Khách hàng</a>
+                        <span class="small text-muted tabular-nums ms-1" th:text="'(' + ${req.customerPhone} + ')'">(0901234567)</span>
+                    </div>
+                    <div class="small" style="color: var(--color-text-secondary);">
+                        Người đề xuất: <strong th:text="${req.requestedByName}">Nhân viên</strong>
+                        <span th:if="${req.reason != null}"> &middot; Lý do: <em th:text="${req.reason}">Lý do</em></span>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <form th:action="@{/shop/customers/deactivation-requests/{rid}/approve(rid=${req.id})}" method="post" class="d-inline">
+                        <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Duyệt xóa</button>
+                    </form>
+                    <form th:action="@{/shop/customers/deactivation-requests/{rid}/reject(rid=${req.id})}" method="post" class="d-inline">
+                        <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Từ chối</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Search & Filter Bar -->
     <div class="paw-card mb-4">
         <form th:action="@{/shop/customers}" method="get" class="row g-3 align-items-end">
@@ -77,7 +114,7 @@
                     <th>Số điện thoại</th>
                     <th>Thú cưng</th>
                     <th>Trạng thái</th>
-                    <th class="text-end">Thao tác</th>
+                    <th class="text-center">Thao tác</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -100,10 +137,39 @@
                         <span th:if="${c.isActive()}" class="paw-badge paw-badge-success" th:text="${c.status.displayName}">Đang hoạt động</span>
                         <span th:if="${!c.isActive()}" class="paw-badge paw-badge-muted" th:text="${c.status.displayName}">Ngừng hoạt động</span>
                     </td>
-                    <td class="text-end">
-                        <div class="d-inline-flex gap-1">
+                    <td class="text-center text-nowrap">
+                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
                             <a th:href="@{/shop/customers/{id}(id=${c.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
                             <a th:if="${canManageCustomer}" th:href="@{/shop/customers/{id}/edit(id=${c.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Sửa</a>
+
+                            <!-- Owner / Manager: direct Delete -->
+                            <button th:if="${canApproveCustomerDelete}"
+                                    type="button"
+                                    class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#pawConfirmModal"
+                                    data-confirm-title="Xóa hồ sơ khách hàng"
+                                    th:attr="data-confirm-message='Bạn có chắc chắn muốn xóa hồ sơ khách hàng ' + ${c.fullName} + ' (' + ${c.phone} + ')? Nếu khách hàng có thú cưng liên kết, hệ thống sẽ không cho xóa vĩnh viễn.',
+                                             data-confirm-action=@{/shop/customers/{id}/delete(id=${c.id})}"
+                                    data-confirm-submit="Xóa khách hàng">
+                                Xóa
+                            </button>
+
+                            <!-- Staff: submit Delete approval request -->
+                            <button th:if="${canManageCustomer and !canApproveCustomerDelete and !pendingDeleteCustomerIds.contains(c.id)}"
+                                    type="button"
+                                    class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#requestDeleteCustomerListModal"
+                                    th:attr="data-customer-name=${c.fullName},
+                                             data-request-action=@{/shop/customers/{id}/request-deactivate(id=${c.id})}">
+                                Yêu cầu xóa
+                            </button>
+
+                            <span th:if="${canManageCustomer and !canApproveCustomerDelete and pendingDeleteCustomerIds.contains(c.id)}"
+                                  class="paw-badge paw-badge-warning">
+                                Chờ duyệt xóa
+                            </span>
                         </div>
                     </td>
                 </tr>
@@ -111,6 +177,50 @@
             </table>
         </div>
     </div>
+
+    <!-- Modal: Nhân viên gửi đơn yêu cầu xóa khách hàng từ danh sách -->
+    <div th:if="${canManageCustomer and !canApproveCustomerDelete}"
+         class="modal fade" id="requestDeleteCustomerListModal" tabindex="-1" aria-labelledby="requestDeleteCustomerListModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form id="requestDeleteCustomerListForm" th:action="@{/shop/customers}" method="post">
+                    <input type="hidden" name="returnTo" value="list">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <div>
+                            <h2 class="modal-title h5 mb-0" id="requestDeleteCustomerListModalLabel">Gửi đơn yêu cầu xóa khách hàng</h2>
+                            <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                                Khách hàng: <strong id="requestDeleteCustomerName">Khách hàng</strong> &middot; Chờ quản lý / chủ cửa hàng duyệt.
+                            </p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <label for="listDeleteReason" class="paw-form-label">Lý do đề xuất xóa <span class="text-danger">*</span></label>
+                        <textarea id="listDeleteReason" name="reason" rows="3" class="paw-input" maxlength="500"
+                                  placeholder="VD: Tạo nhầm hồ sơ, trùng thông tin khách hàng..." required></textarea>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Gửi đơn duyệt xóa</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:if="${canManageCustomer and !canApproveCustomerDelete}">
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('requestDeleteCustomerListModal');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) return;
+                document.getElementById('requestDeleteCustomerListForm').setAttribute('action', btn.getAttribute('data-request-action') || '');
+                document.getElementById('requestDeleteCustomerName').textContent = btn.getAttribute('data-customer-name') || '';
+                document.getElementById('listDeleteReason').value = '';
+            });
+        });
+    </script>
 </section>
 </body>
 </html>

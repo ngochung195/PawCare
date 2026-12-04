@@ -15,6 +15,10 @@ import com.pawcare.organization.entity.OrganizationMemberRole;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationMemberRepository;
 import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.rbac.entity.OrganizationMemberRoleAssignment;
+import com.pawcare.rbac.entity.RoleScope;
+import com.pawcare.rbac.repository.OrganizationMemberRoleRepository;
+import com.pawcare.rbac.repository.RoleRepository;
 import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.security.OrganizationAccessGuard;
 import com.pawcare.user.entity.User;
@@ -38,19 +42,25 @@ public class EmployeeService {
     private final OrganizationMemberRepository organizationMemberRepository;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final RoleRepository roleRepository;
+    private final OrganizationMemberRoleRepository memberRoleRepository;
 
     public EmployeeService(
             EmployeeProfileRepository employeeRepository,
             OrganizationRepository organizationRepository,
             OrganizationMemberRepository organizationMemberRepository,
             UserRepository userRepository,
-            OrganizationAccessGuard organizationAccessGuard
+            OrganizationAccessGuard organizationAccessGuard,
+            RoleRepository roleRepository,
+            OrganizationMemberRoleRepository memberRoleRepository
     ) {
         this.employeeRepository = employeeRepository;
         this.organizationRepository = organizationRepository;
         this.organizationMemberRepository = organizationMemberRepository;
         this.userRepository = userRepository;
         this.organizationAccessGuard = organizationAccessGuard;
+        this.roleRepository = roleRepository;
+        this.memberRoleRepository = memberRoleRepository;
     }
 
     public List<EmployeeSummaryDto> searchEmployees(
@@ -139,6 +149,7 @@ public class EmployeeService {
         employee.setHiredAt(form.getHiredAt());
 
         EmployeeProfile saved = employeeRepository.saveAndFlush(employee);
+        syncLinkedMemberRoleWithJobTitle(organizationId, saved);
         return EmployeeDetailDto.from(saved);
     }
 
@@ -187,6 +198,7 @@ public class EmployeeService {
         }
 
         EmployeeProfile saved = employeeRepository.saveAndFlush(employee);
+        syncLinkedMemberRoleWithJobTitle(organizationId, saved);
         return EmployeeDetailDto.from(saved);
     }
 
@@ -339,6 +351,55 @@ public class EmployeeService {
                     .orElse(null);
         }
         return null;
+    }
+
+    /**
+     * Keeps OrganizationMember.memberRole and Dynamic RBAC role in sync whenever an employee's
+     * jobTitle changes (never touches Shop OWNER).
+     */
+    private void syncLinkedMemberRoleWithJobTitle(Long organizationId, EmployeeProfile employee) {
+        OrganizationMember member = resolveLinkedMember(organizationId, employee);
+        if (member == null
+                || member.getStatus() != MembershipStatus.ACTIVE
+                || member.getMemberRole() == OrganizationMemberRole.OWNER) {
+            return;
+        }
+
+        String title = employee.getJobTitle() == null ? "" : employee.getJobTitle().trim().toLowerCase(Locale.ROOT);
+        OrganizationMemberRole targetMemberRole;
+        String targetRbacCode;
+        if (title.contains("quản lý")) {
+            targetMemberRole = OrganizationMemberRole.MANAGER;
+            targetRbacCode = PermissionMatrix.ROLE_SHOP_MANAGER;
+        } else if (title.contains("lễ tân")) {
+            targetMemberRole = OrganizationMemberRole.STAFF;
+            targetRbacCode = PermissionMatrix.ROLE_SHOP_RECEPTIONIST;
+        } else {
+            targetMemberRole = OrganizationMemberRole.STAFF;
+            targetRbacCode = PermissionMatrix.ROLE_SHOP_STAFF;
+        }
+
+        if (member.getMemberRole() != targetMemberRole) {
+            member.setMemberRole(targetMemberRole);
+            organizationMemberRepository.saveAndFlush(member);
+        }
+        if (employee.getOrganizationMember() == null) {
+            employee.setOrganizationMember(member);
+            employeeRepository.saveAndFlush(employee);
+        }
+
+        roleRepository.findByCodeIgnoreCaseAndOrganizationIsNullAndScope(targetRbacCode, RoleScope.ORGANIZATION)
+                .ifPresent(role -> {
+                    List<OrganizationMemberRoleAssignment> existing = memberRoleRepository.findByMemberIdWithRole(member.getId());
+                    if (!existing.isEmpty()) {
+                        memberRoleRepository.deleteAll(existing);
+                        memberRoleRepository.flush();
+                    }
+                    OrganizationMemberRoleAssignment assignment = new OrganizationMemberRoleAssignment();
+                    assignment.setMember(member);
+                    assignment.setRole(role);
+                    memberRoleRepository.saveAndFlush(assignment);
+                });
     }
 
     private EmployeeProfile requireEmployeeInOrganization(Long organizationId, Long employeeId) {
