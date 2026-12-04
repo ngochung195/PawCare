@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="appointment-form-heading">
+    <div class="mx-auto" style="max-width: 860px;">
+        <div class="mb-3">
+            <a th:href="${isEdit ? '/shop/appointments/' + appointmentId : '/shop/appointments'}"
+               class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+                &larr; Quay lại
+            </a>
+        </div>
+
+        <div class="paw-card">
+            <div class="mb-4">
+                <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+                <h1 id="appointment-form-heading" class="h3 mb-1"
+                    th:text="${isEdit ? 'Chỉnh sửa lịch hẹn #' + appointmentId : 'Đặt lịch hẹn đa dịch vụ'}">Đặt lịch hẹn mới</h1>
+                <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                    Chọn khách hàng, thú cưng và một hoặc nhiều dịch vụ. Hệ thống sẽ tự động tính tổng thời lượng, thời gian kết thúc và lưu snapshot giá ước tính ở máy chủ.
+                </p>
+            </div>
+
+            <form th:action="${isEdit ? '/shop/appointments/' + appointmentId + '/edit' : '/shop/appointments'}"
+                  th:object="${appointmentForm}"
+                  method="post"
+                  novalidate>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="apptCustomerId" class="paw-form-label">Khách hàng <span class="text-danger">*</span></label>
+                        <select id="apptCustomerId" th:field="*{customerId}" class="paw-select" required>
+                            <option value="">-- Chọn khách hàng --</option>
+                            <option th:each="c : ${customers}"
+                                    th:value="${c.id}"
+                                    th:text="${c.fullName + ' (' + c.phone + ')'}">Khách hàng</option>
+                        </select>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('customerId')}" th:errors="*{customerId}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="apptPetId" class="paw-form-label">Thú cưng <span class="text-danger">*</span></label>
+                        <select id="apptPetId" th:field="*{petId}" class="paw-select" required>
+                            <option value="">-- Chọn thú cưng --</option>
+                            <option th:each="p : ${petOptions}"
+                                    th:value="${p.id}"
+                                    th:attr="data-customer-id=${p.customerId}"
+                                    th:text="${p.label}">Thú cưng</option>
+                        </select>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('petId')}" th:errors="*{petId}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="apptStartAt" class="paw-form-label">Thời gian bắt đầu <span class="text-danger">*</span></label>
+                        <input id="apptStartAt" type="datetime-local"
+                               name="startAt"
+                               th:value="${appointmentForm.startAt != null ? #temporals.format(appointmentForm.startAt, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                               class="paw-input" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('startAt')}" th:errors="*{startAt}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6 d-flex align-items-end">
+                        <div class="w-100 p-3 rounded-3 small d-flex flex-wrap justify-content-between gap-2"
+                             style="background: #FFFBF4; border: 1px solid #FFD6B0;">
+                            <div>
+                                <div class="text-muted">Tổng thời lượng dự kiến</div>
+                                <strong id="previewDuration" class="tabular-nums" style="color: var(--color-text-primary);">0 phút</strong>
+                            </div>
+                            <div class="text-end">
+                                <div class="text-muted">Giá ước tính</div>
+                                <strong id="previewPrice" class="tabular-nums" style="color: var(--color-primary-text);">0 đ</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="paw-form-label">Chọn dịch vụ (chọn ít nhất 1 dịch vụ) <span class="text-danger">*</span></label>
+                        <div class="paw-field-error mb-2" th:if="${#fields.hasErrors('catalogIds')}" th:errors="*{catalogIds}"></div>
+                        <div class="row g-2">
+                            <div class="col-12 col-md-6" th:each="svc : ${activeServices}">
+                                <label class="d-flex align-items-start gap-2 p-3 rounded-3 w-100"
+                                       style="background: #FAF8F5; border: 1px solid var(--color-border); cursor: pointer;">
+                                    <input type="checkbox"
+                                           class="form-check-input mt-1 svc-checkbox"
+                                           name="catalogIds"
+                                           th:value="${svc.id}"
+                                           th:checked="${appointmentForm.catalogIds != null and appointmentForm.catalogIds.contains(svc.id)}"
+                                           th:attr="data-minutes=${svc.defaultDurationMinutes}, data-price=${svc.basePrice}">
+                                    <span class="flex-grow-1 small">
+                                        <span class="d-flex align-items-center justify-content-between gap-2">
+                                            <strong style="color: var(--color-text-primary);" th:text="${svc.name}">Tắm</strong>
+                                            <span class="tabular-nums fw-semibold" style="color: var(--color-primary-text);"
+                                                  th:text="${#numbers.formatDecimal(svc.basePrice, 0, 'COMMA', 0, 'POINT') + ' đ'}">150,000 đ</span>
+                                        </span>
+                                        <span class="d-block text-muted tabular-nums">
+                                            <span th:text="${svc.defaultDurationMinutes + ' phút'}">45 phút</span>
+                                            &middot;
+                                            <span th:text="${svc.isSystemCatalog() ? 'Danh mục hệ thống' : 'Dịch vụ cửa hàng'}">Hệ thống</span>
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="apptNotes" class="paw-form-label">Ghi chú lịch hẹn</label>
+                        <textarea id="apptNotes" rows="2" th:field="*{notes}" class="paw-input" maxlength="1000"
+                                  placeholder="Yêu cầu đặc biệt của khách hàng, tình trạng thú cưng..."></textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
+                    <a th:href="${isEdit ? '/shop/appointments/' + appointmentId : '/shop/appointments'}"
+                       class="paw-btn paw-btn-secondary">Hủy</a>
+                    <button type="submit" class="paw-btn paw-btn-primary"
+                            th:text="${isEdit ? 'Lưu thay đổi lịch hẹn' : 'Tạo lịch hẹn'}">Tạo lịch hẹn</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const customerSelect = document.getElementById('apptCustomerId');
+            const petSelect = document.getElementById('apptPetId');
+            const allPetOptions = Array.from(petSelect.querySelectorAll('option[data-customer-id]'));
+
+            function filterPets() {
+                const cid = customerSelect.value;
+                const currentPet = petSelect.value;
+                let stillVisible = false;
+                allPetOptions.forEach(opt => {
+                    const match = !cid || opt.getAttribute('data-customer-id') === cid;
+                    opt.hidden = !match;
+                    opt.disabled = !match;
+                    if (match && opt.value === currentPet) {
+                        stillVisible = true;
+                    }
+                });
+                if (!stillVisible) {
+                    petSelect.value = '';
+                }
+            }
+
+            customerSelect.addEventListener('change', filterPets);
+            filterPets();
+
+            const checkboxes = Array.from(document.querySelectorAll('.svc-checkbox'));
+            const previewDuration = document.getElementById('previewDuration');
+            const previewPrice = document.getElementById('previewPrice');
+
+            function updatePreview() {
+                let mins = 0;
+                let price = 0;
+                checkboxes.forEach(cb => {
+                    if (cb.checked) {
+                        mins += parseInt(cb.getAttribute('data-minutes') || '0', 10);
+                        price += parseFloat(cb.getAttribute('data-price') || '0');
+                    }
+                });
+                previewDuration.textContent = mins + ' phút';
+                previewPrice.textContent = Math.round(price).toLocaleString('en-US') + ' đ';
+            }
+
+            checkboxes.forEach(cb => cb.addEventListener('change', updatePreview));
+            updatePreview();
+        });
+    </script>
+</section>
+</body>
+</html>

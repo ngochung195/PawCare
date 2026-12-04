@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="appointment-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/shop/appointments}" class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại danh sách lịch hẹn
+        </a>
+    </div>
+
+    <!-- Header Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary tabular-nums" th:text="'#' + ${appointment.id}">#1</span>
+                    <span th:if="${appointment.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${appointment.status.displayName}">Chờ xác nhận</span>
+                    <span th:if="${appointment.status.name() == 'CONFIRMED'}" class="paw-badge paw-badge-primary" th:text="${appointment.status.displayName}">Đã xác nhận</span>
+                    <span th:if="${appointment.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-success" th:text="${appointment.status.displayName}">Đang thực hiện</span>
+                    <span th:if="${appointment.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${appointment.status.displayName}">Hoàn thành</span>
+                    <span th:if="${appointment.status.name() == 'CANCELLED' or appointment.status.name() == 'NO_SHOW'}" class="paw-badge paw-badge-muted" th:text="${appointment.status.displayName}">Đã hủy</span>
+                </div>
+                <h1 id="appointment-detail-heading" class="h2 mb-1">
+                    <span th:text="${appointment.customerName}">Khách hàng</span>
+                    &ndash;
+                    <span th:text="${appointment.petName}">Thú cưng</span>
+                </h1>
+                <p class="mb-0 small tabular-nums" style="color: var(--color-text-secondary);">
+                    <strong style="color: var(--color-text-primary);" th:text="${#temporals.format(appointment.startAt, 'HH:mm dd/MM/yyyy')}">09:00 04/12/2026</strong>
+                    &rarr;
+                    <strong style="color: var(--color-text-primary);" th:text="${#temporals.format(appointment.endAt, 'HH:mm dd/MM/yyyy')}">10:30 04/12/2026</strong>
+                    &middot;
+                    <span th:text="${appointment.totalDurationMinutes + ' phút'}">90 phút</span>
+                    &middot;
+                    Giá ước tính: <strong style="color: var(--color-primary-text);"
+                                          th:text="${#numbers.formatDecimal(appointment.estimatedTotalPrice, 0, 'COMMA', 0, 'POINT') + ' đ'}">350,000 đ</strong>
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${canManageAppointment}">
+                <a th:if="${appointment.isEditable()}"
+                   th:href="@{/shop/appointments/{id}/edit(id=${appointment.id})}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>
+
+                <form th:if="${appointment.status.name() == 'PENDING'}"
+                      th:action="@{/shop/appointments/{id}/status(id=${appointment.id})}" method="post" class="d-inline">
+                    <input type="hidden" name="status" value="CONFIRMED">
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Xác nhận lịch</button>
+                </form>
+
+                <form th:if="${appointment.status.name() == 'CONFIRMED'}"
+                      th:action="@{/shop/appointments/{id}/status(id=${appointment.id})}" method="post" class="d-inline">
+                    <input type="hidden" name="status" value="IN_PROGRESS">
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Bắt đầu thực hiện</button>
+                </form>
+
+                <form th:if="${appointment.status.name() == 'IN_PROGRESS'}"
+                      th:action="@{/shop/appointments/{id}/status(id=${appointment.id})}" method="post" class="d-inline">
+                    <input type="hidden" name="status" value="COMPLETED">
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Hoàn thành</button>
+                </form>
+
+                <form th:if="${appointment.status.name() == 'CONFIRMED'}"
+                      th:action="@{/shop/appointments/{id}/status(id=${appointment.id})}" method="post" class="d-inline">
+                    <input type="hidden" name="status" value="NO_SHOW">
+                    <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Khách không đến</button>
+                </form>
+
+                <button th:if="${appointment.isCancellable()}"
+                        type="button"
+                        class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Hủy lịch hẹn"
+                        th:attr="data-confirm-message='Bạn có chắc chắn muốn hủy lịch hẹn #' + ${appointment.id} + ' của khách hàng ' + ${appointment.customerName} + '?',
+                                 data-confirm-action=@{/shop/appointments/{id}/cancel(id=${appointment.id})}"
+                        data-confirm-submit="Xác nhận hủy lịch">
+                    Hủy lịch
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: General Info -->
+        <div class="col-12 col-lg-5">
+            <div class="paw-card h-100">
+                <h2 class="h5 mb-3">Thông tin lịch hẹn</h2>
+                <dl class="row g-3 mb-0 small">
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Khách hàng</dt>
+                    <dd class="col-7 mb-0">
+                        <a th:href="@{/shop/customers/{id}(id=${appointment.customerId})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--color-primary-text);"
+                           th:text="${appointment.customerName}">Khách hàng</a>
+                        <div class="text-muted tabular-nums" th:text="${appointment.customerPhone}">0901234567</div>
+                    </dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Thú cưng</dt>
+                    <dd class="col-7 mb-0">
+                        <span class="fw-semibold" th:text="${appointment.petName}">Mochi</span>
+                        <div class="text-muted">
+                            <span th:text="${appointment.petSpeciesName}">Chó</span>
+                            <span th:if="${appointment.petBreed != null}" th:text="' · ' + ${appointment.petBreed}"> · Poodle</span>
+                        </div>
+                    </dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Bắt đầu</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${#temporals.format(appointment.startAt, 'HH:mm dd/MM/yyyy')}">09:00</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Kết thúc dự kiến</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${#temporals.format(appointment.endAt, 'HH:mm dd/MM/yyyy')}">10:30</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Tổng thời lượng</dt>
+                    <dd class="col-7 mb-0 tabular-nums fw-semibold" th:text="${appointment.totalDurationMinutes + ' phút'}">90 phút</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Giá ước tính</dt>
+                    <dd class="col-7 mb-0 tabular-nums fw-bold" style="color: var(--color-primary-text);"
+                        th:text="${#numbers.formatDecimal(appointment.estimatedTotalPrice, 0, 'COMMA', 0, 'POINT') + ' VNĐ'}">350,000 VNĐ</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Người tạo</dt>
+                    <dd class="col-7 mb-0" th:text="${appointment.createdByName}">Nhân viên</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Ghi chú</dt>
+                    <dd class="col-7 mb-0" th:text="${appointment.notes != null ? appointment.notes : 'Không có ghi chú.'}">Ghi chú</dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Right: Service Snapshots -->
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden h-100">
+                <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <h2 class="h5 mb-0 d-inline-flex align-items-center gap-2">
+                            Danh sách dịch vụ đã đặt (Snapshot)
+                            <span class="paw-badge tabular-nums" th:text="${#lists.size(appointment.tasks)}">0</span>
+                        </h2>
+                        <div class="small" style="color: var(--color-text-secondary);">
+                            Tên dịch vụ, thời lượng và giá ước tính được khóa cố định tại thời điểm đặt lịch.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tên dịch vụ (Snapshot)</th>
+                            <th>Thời lượng</th>
+                            <th>Giá ước tính</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="task : ${appointment.tasks}">
+                            <td class="tabular-nums fw-semibold" th:text="${task.sortOrder}">1</td>
+                            <td class="fw-semibold" th:text="${task.taskNameSnapshot}">Tắm</td>
+                            <td class="tabular-nums text-nowrap" th:text="${task.durationMinutesSnapshot + ' phút'}">45 phút</td>
+                            <td class="tabular-nums fw-semibold text-nowrap"
+                                th:text="${#numbers.formatDecimal(task.priceSnapshot, 0, 'COMMA', 0, 'POINT') + ' đ'}">150,000 đ</td>
+                            <td class="text-nowrap">
+                                <span th:if="${task.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${task.status.displayName}">Đã hoàn thành</span>
+                                <span th:if="${task.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-primary" th:text="${task.status.displayName}">Đang thực hiện</span>
+                                <span th:if="${task.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${task.status.displayName}">Chờ thực hiện</span>
+                                <span th:if="${task.status.name() == 'CANCELLED' or task.status.name() == 'SKIPPED'}" class="paw-badge paw-badge-muted" th:text="${task.status.displayName}">Đã hủy</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,367 @@
+package com.pawcare.appointment.service;
+
+import com.pawcare.appointment.dto.AppointmentDetailDto;
+import com.pawcare.appointment.dto.AppointmentForm;
+import com.pawcare.appointment.dto.AppointmentSummaryDto;
+import com.pawcare.appointment.entity.Appointment;
+import com.pawcare.appointment.entity.AppointmentStatus;
+import com.pawcare.appointment.entity.AppointmentTask;
+import com.pawcare.appointment.entity.AppointmentTaskStatus;
+import com.pawcare.appointment.repository.AppointmentRepository;
+import com.pawcare.catalog.entity.CareTaskCatalog;
+import com.pawcare.catalog.entity.CatalogItemStatus;
+import com.pawcare.catalog.repository.CareTaskCatalogRepository;
+import com.pawcare.common.exception.BusinessRuleException;
+import com.pawcare.common.exception.ResourceNotFoundException;
+import com.pawcare.customer.entity.Customer;
+import com.pawcare.customer.entity.CustomerStatus;
+import com.pawcare.customer.repository.CustomerRepository;
+import com.pawcare.organization.entity.Organization;
+import com.pawcare.organization.entity.OrganizationType;
+import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.pet.entity.OrganizationPetLinkStatus;
+import com.pawcare.pet.entity.Pet;
+import com.pawcare.pet.entity.PetStatus;
+import com.pawcare.pet.repository.OrganizationPetLinkRepository;
+import com.pawcare.pet.repository.PetRepository;
+import com.pawcare.rbac.service.PermissionMatrix;
+import com.pawcare.security.OrganizationAccessGuard;
+import com.pawcare.user.entity.User;
+import com.pawcare.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@Transactional(readOnly = true)
+public class AppointmentService {
+
+    private final AppointmentRepository appointmentRepository;
+    private final CustomerRepository customerRepository;
+    private final PetRepository petRepository;
+    private final OrganizationPetLinkRepository petLinkRepository;
+    private final CareTaskCatalogRepository catalogRepository;
+    private final OrganizationRepository organizationRepository;
+    private final UserRepository userRepository;
+    private final OrganizationAccessGuard organizationAccessGuard;
+
+    public AppointmentService(
+            AppointmentRepository appointmentRepository,
+            CustomerRepository customerRepository,
+            PetRepository petRepository,
+            OrganizationPetLinkRepository petLinkRepository,
+            CareTaskCatalogRepository catalogRepository,
+            OrganizationRepository organizationRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard
+    ) {
+        this.appointmentRepository = appointmentRepository;
+        this.customerRepository = customerRepository;
+        this.petRepository = petRepository;
+        this.petLinkRepository = petLinkRepository;
+        this.catalogRepository = catalogRepository;
+        this.organizationRepository = organizationRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+    }
+
+    public List<AppointmentSummaryDto> searchAppointments(
+            Long actorUserId,
+            Long organizationId,
+            LocalDate workDate,
+            AppointmentStatus status,
+            String rawKeyword
+    ) {
+        requireAppointmentViewPermission(actorUserId, organizationId);
+
+        LocalDateTime fromTime = workDate != null ? workDate.atStartOfDay() : null;
+        LocalDateTime toTime = workDate != null ? workDate.plusDays(1).atStartOfDay() : null;
+        String keyword = (rawKeyword == null || rawKeyword.isBlank()) ? null : rawKeyword.trim();
+
+        return appointmentRepository.searchByOrganization(organizationId, fromTime, toTime, status, keyword)
+                .stream()
+                .map(AppointmentSummaryDto::from)
+                .toList();
+    }
+
+    public AppointmentDetailDto getAppointmentDetail(Long actorUserId, Long organizationId, Long appointmentId) {
+        requireAppointmentViewPermission(actorUserId, organizationId);
+        Appointment appointment = requireAppointmentInOrganization(organizationId, appointmentId);
+        return AppointmentDetailDto.from(appointment);
+    }
+
+    /**
+     * Multi-service Appointment creation:
+     * Backend ALWAYS loads duration & base_price from CareTaskCatalog, computes totalDurationMinutes,
+     * endAt = startAt + totalDurationMinutes, estimatedTotalPrice, and persists immutable snapshots.
+     */
+    @Transactional
+    public AppointmentDetailDto createAppointment(Long actorUserId, Long organizationId, AppointmentForm form) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+
+        Organization shop = organizationRepository.findById(organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng #" + organizationId + "."));
+        User actor = userRepository.findById(actorUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người tạo."));
+
+        Customer customer = validateActiveShopCustomer(organizationId, form.getCustomerId());
+        Pet pet = validateServicedPet(organizationId, customer, form.getPetId());
+        if (form.getStartAt() == null) {
+            throw new BusinessRuleException("Vui lòng chọn thời gian bắt đầu lịch hẹn.");
+        }
+
+        SnapshotCalculation calc = buildTaskSnapshotsFromCatalog(organizationId, form.getCatalogIds());
+        LocalDateTime endAt = form.getStartAt().plusMinutes(calc.totalDurationMinutes());
+        if (!endAt.isAfter(form.getStartAt())) {
+            throw new BusinessRuleException("Thời gian kết thúc lịch hẹn phải sau thời gian bắt đầu.");
+        }
+
+        Appointment appointment = new Appointment();
+        appointment.setOrganization(shop);
+        appointment.setCustomer(customer);
+        appointment.setPet(pet);
+        appointment.setStartAt(form.getStartAt());
+        appointment.setEndAt(endAt);
+        appointment.setTotalDurationMinutes(calc.totalDurationMinutes());
+        appointment.setEstimatedTotalPrice(calc.estimatedTotalPrice());
+        appointment.setStatus(AppointmentStatus.PENDING);
+        appointment.setNotes(form.getNotes());
+        appointment.setCreatedBy(actor);
+        appointment.setUpdatedBy(actor);
+        appointment.replaceTasks(calc.tasks());
+
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        return AppointmentDetailDto.from(saved);
+    }
+
+    @Transactional
+    public AppointmentDetailDto updateAppointment(
+            Long actorUserId,
+            Long organizationId,
+            Long appointmentId,
+            AppointmentForm form
+    ) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+
+        Appointment appointment = requireAppointmentInOrganization(organizationId, appointmentId);
+        if (!appointment.getStatus().isEditable()) {
+            throw new BusinessRuleException(
+                    "Không thể chỉnh sửa lịch hẹn khi đang ở trạng thái " + appointment.getStatus().getDisplayName() + "."
+            );
+        }
+
+        User actor = userRepository.findById(actorUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người cập nhật."));
+        Customer customer = validateActiveShopCustomer(organizationId, form.getCustomerId());
+        Pet pet = validateServicedPet(organizationId, customer, form.getPetId());
+        if (form.getStartAt() == null) {
+            throw new BusinessRuleException("Vui lòng chọn thời gian bắt đầu lịch hẹn.");
+        }
+
+        SnapshotCalculation calc = buildTaskSnapshotsFromCatalog(organizationId, form.getCatalogIds());
+        LocalDateTime endAt = form.getStartAt().plusMinutes(calc.totalDurationMinutes());
+        if (!endAt.isAfter(form.getStartAt())) {
+            throw new BusinessRuleException("Thời gian kết thúc lịch hẹn phải sau thời gian bắt đầu.");
+        }
+
+        appointment.setCustomer(customer);
+        appointment.setPet(pet);
+        appointment.setStartAt(form.getStartAt());
+        appointment.setEndAt(endAt);
+        appointment.setTotalDurationMinutes(calc.totalDurationMinutes());
+        appointment.setEstimatedTotalPrice(calc.estimatedTotalPrice());
+        appointment.setNotes(form.getNotes());
+        appointment.setUpdatedBy(actor);
+        appointment.replaceTasks(calc.tasks());
+
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        return AppointmentDetailDto.from(saved);
+    }
+
+    @Transactional
+    public AppointmentDetailDto changeStatus(
+            Long actorUserId,
+            Long organizationId,
+            Long appointmentId,
+            AppointmentStatus targetStatus
+    ) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+        if (targetStatus == null) {
+            throw new BusinessRuleException("Trạng thái lịch hẹn không hợp lệ.");
+        }
+        if (targetStatus == AppointmentStatus.CANCELLED) {
+            return cancelAppointment(actorUserId, organizationId, appointmentId, null);
+        }
+
+        Appointment appointment = requireAppointmentInOrganization(organizationId, appointmentId);
+        AppointmentStatus current = appointment.getStatus();
+        if (current == AppointmentStatus.CANCELLED || current == AppointmentStatus.COMPLETED || current == AppointmentStatus.NO_SHOW) {
+            throw new BusinessRuleException("Lịch hẹn đã kết thúc hoặc đã hủy, không thể đổi trạng thái.");
+        }
+        if (current == targetStatus) {
+            throw new BusinessRuleException("Lịch hẹn hiện đã ở trạng thái " + targetStatus.getDisplayName() + ".");
+        }
+
+        User actor = userRepository.findById(actorUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người cập nhật."));
+        appointment.setStatus(targetStatus);
+        appointment.setUpdatedBy(actor);
+
+        if (targetStatus == AppointmentStatus.COMPLETED) {
+            for (AppointmentTask t : appointment.getTasks()) {
+                if (t.getStatus() == AppointmentTaskStatus.PENDING || t.getStatus() == AppointmentTaskStatus.IN_PROGRESS) {
+                    t.setStatus(AppointmentTaskStatus.COMPLETED);
+                }
+            }
+        }
+
+        return AppointmentDetailDto.from(appointmentRepository.saveAndFlush(appointment));
+    }
+
+    @Transactional
+    public AppointmentDetailDto cancelAppointment(
+            Long actorUserId,
+            Long organizationId,
+            Long appointmentId,
+            String cancelReason
+    ) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+        Appointment appointment = requireAppointmentInOrganization(organizationId, appointmentId);
+        if (!appointment.getStatus().isCancellable()) {
+            throw new BusinessRuleException(
+                    "Không thể hủy lịch hẹn khi đang ở trạng thái " + appointment.getStatus().getDisplayName() + "."
+            );
+        }
+
+        User actor = userRepository.findById(actorUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người cập nhật."));
+        appointment.setStatus(AppointmentStatus.CANCELLED);
+        appointment.setUpdatedBy(actor);
+        if (cancelReason != null && !cancelReason.isBlank()) {
+            String prefix = appointment.getNotes() != null ? appointment.getNotes() + " | Lý do hủy: " : "Lý do hủy: ";
+            appointment.setNotes(prefix + cancelReason.trim());
+        }
+        for (AppointmentTask t : appointment.getTasks()) {
+            t.setStatus(AppointmentTaskStatus.CANCELLED);
+        }
+
+        return AppointmentDetailDto.from(appointmentRepository.saveAndFlush(appointment));
+    }
+
+    private SnapshotCalculation buildTaskSnapshotsFromCatalog(Long organizationId, List<Long> catalogIds) {
+        if (catalogIds == null || catalogIds.isEmpty()) {
+            throw new BusinessRuleException("Lịch hẹn phải có ít nhất một dịch vụ.");
+        }
+
+        int totalMinutes = 0;
+        BigDecimal totalPrice = BigDecimal.ZERO;
+        List<AppointmentTask> tasks = new ArrayList<>();
+        int sortOrder = 1;
+
+        for (Long catalogId : catalogIds) {
+            if (catalogId == null || catalogId <= 0) {
+                throw new BusinessRuleException("Danh sách dịch vụ chứa mã không hợp lệ.");
+            }
+            CareTaskCatalog item = catalogRepository.findVisibleByIdForOrganization(catalogId, organizationId)
+                    .orElseThrow(() -> new BusinessRuleException(
+                            "Dịch vụ #" + catalogId + " không tồn tại hoặc không thuộc phạm vi cửa hàng."
+                    ));
+            if (item.getStatus() != CatalogItemStatus.ACTIVE) {
+                throw new BusinessRuleException("Dịch vụ \"" + item.getName() + "\" hiện đã ngừng cung cấp.");
+            }
+            if (item.getDefaultDurationMinutes() == null || item.getDefaultDurationMinutes() <= 0) {
+                throw new BusinessRuleException("Thời lượng của dịch vụ \"" + item.getName() + "\" không hợp lệ.");
+            }
+
+            AppointmentTask task = new AppointmentTask();
+            task.setCatalog(item);
+            task.setTaskNameSnapshot(item.getName());
+            task.setDurationMinutesSnapshot(item.getDefaultDurationMinutes());
+            task.setPriceSnapshot(item.getBasePrice());
+            task.setSortOrder(sortOrder++);
+            task.setStatus(AppointmentTaskStatus.PENDING);
+
+            tasks.add(task);
+            totalMinutes += item.getDefaultDurationMinutes();
+            totalPrice = totalPrice.add(item.getBasePrice());
+        }
+
+        if (totalMinutes <= 0) {
+            throw new BusinessRuleException("Tổng thời lượng lịch hẹn phải lớn hơn 0 phút.");
+        }
+        return new SnapshotCalculation(tasks, totalMinutes, totalPrice);
+    }
+
+    private Customer validateActiveShopCustomer(Long organizationId, Long customerId) {
+        if (customerId == null || customerId <= 0) {
+            throw new BusinessRuleException("Vui lòng chọn khách hàng hợp lệ.");
+        }
+        Customer customer = customerRepository.findByIdAndOrganizationId(customerId, organizationId)
+                .orElseThrow(() -> new BusinessRuleException("Khách hàng không tồn tại trong cửa hàng hiện tại."));
+        if (customer.getStatus() != CustomerStatus.ACTIVE) {
+            throw new BusinessRuleException("Khách hàng \"" + customer.getFullName() + "\" hiện đã ngừng hoạt động.");
+        }
+        return customer;
+    }
+
+    private Pet validateServicedPet(Long organizationId, Customer customer, Long petId) {
+        if (petId == null || petId <= 0) {
+            throw new BusinessRuleException("Vui lòng chọn thú cưng hợp lệ.");
+        }
+        Pet pet = petRepository.findById(petId)
+                .orElseThrow(() -> new BusinessRuleException("Không tìm thấy hồ sơ thú cưng."));
+        if (pet.getStatus() != PetStatus.ACTIVE) {
+            throw new BusinessRuleException("Thú cưng \"" + pet.getName() + "\" hiện đang ở trạng thái lưu trữ.");
+        }
+
+        boolean belongsToCustomerInShop = pet.getOrganization() != null
+                && pet.getOrganization().getId().equals(organizationId)
+                && pet.getCustomer() != null
+                && pet.getCustomer().getId().equals(customer.getId());
+        boolean linkedToShop = petLinkRepository.existsByOrganizationIdAndPetIdAndStatus(
+                organizationId, pet.getId(), OrganizationPetLinkStatus.ACTIVE
+        );
+
+        if (!belongsToCustomerInShop && !linkedToShop) {
+            throw new BusinessRuleException("Thú cưng \"" + pet.getName() + "\" không thuộc phạm vi phục vụ của cửa hàng.");
+        }
+        return pet;
+    }
+
+    private void requireAppointmentViewPermission(Long userId, Long organizationId) {
+        boolean canViewAll = organizationAccessGuard.hasPermission(userId, organizationId, PermissionMatrix.APPOINTMENT_VIEW_ALL);
+        if (canViewAll) {
+            organizationAccessGuard.requirePermission(userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_VIEW_ALL);
+            return;
+        }
+        organizationAccessGuard.requirePermission(userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_VIEW_OWN);
+    }
+
+    private Appointment requireAppointmentInOrganization(Long organizationId, Long appointmentId) {
+        if (appointmentId == null || appointmentId <= 0) {
+            throw new ResourceNotFoundException("Không tìm thấy lịch hẹn.");
+        }
+        return appointmentRepository.findWithDetailsByIdAndOrganizationId(appointmentId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch hẹn trong cửa hàng hiện tại."));
+    }
+
+    private record SnapshotCalculation(
+            List<AppointmentTask> tasks,
+            int totalDurationMinutes,
+            BigDecimal estimatedTotalPrice
+    ) {
+    }
+}

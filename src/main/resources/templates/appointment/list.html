@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="appointments-heading">
+    <!-- Page Header -->
+    <div class="paw-page-header mb-4">
+        <div>
+            <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+            <h1 id="appointments-heading" class="paw-page-title mb-1">Quản lý lịch hẹn dịch vụ</h1>
+            <p class="paw-page-subtitle mb-0">
+                Đặt lịch đa dịch vụ cho thú cưng, tự động tính tổng thời lượng, thời gian kết thúc và lưu snapshot giá ước tính.
+            </p>
+        </div>
+        <div th:if="${canManageAppointment}">
+            <a th:href="@{/shop/appointments/new}" class="paw-btn paw-btn-primary">
+                + Đặt lịch hẹn mới
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <form th:action="@{/shop/appointments}" method="get" class="paw-filter-bar mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="apptKeyword" class="paw-form-label">Tìm kiếm</label>
+                <input id="apptKeyword" type="text" name="keyword" th:value="${keyword}"
+                       class="paw-input" placeholder="Tên khách hàng, SĐT hoặc tên thú cưng...">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="apptDate" class="paw-form-label">Ngày hẹn</label>
+                <input id="apptDate" type="date" name="date" th:value="${selectedDate}" class="paw-input">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="apptStatus" class="paw-form-label">Trạng thái</label>
+                <select id="apptStatus" name="status" class="paw-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option th:each="st : ${statuses}"
+                            th:value="${st.name()}"
+                            th:text="${st.displayName}"
+                            th:selected="${selectedStatus == st}">Chờ xác nhận</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/shop/appointments}" class="paw-btn paw-btn-secondary">Xóa</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Appointment Table -->
+    <div class="paw-card p-0 overflow-hidden">
+        <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+            <h2 class="h5 mb-0 d-inline-flex align-items-center">
+                Danh sách lịch hẹn
+                <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(appointments)}">0</span>
+            </h2>
+        </div>
+
+        <div th:if="${#lists.isEmpty(appointments)}" class="p-5 text-center">
+            <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có lịch hẹn nào phù hợp</p>
+            <p class="mb-3 small" style="color: var(--color-text-secondary);">
+                Tạo lịch hẹn đa dịch vụ mới hoặc thay đổi bộ lọc ngày/trạng thái.
+            </p>
+            <a th:if="${canManageAppointment}" th:href="@{/shop/appointments/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                + Đặt lịch hẹn mới
+            </a>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(appointments)}" class="table-responsive">
+            <table class="paw-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Khách hàng &amp; Thú cưng</th>
+                    <th>Dịch vụ</th>
+                    <th>Tổng thời lượng</th>
+                    <th>Giá ước tính</th>
+                    <th>Trạng thái</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="appt : ${appointments}">
+                    <td class="text-nowrap tabular-nums">
+                        <div class="fw-bold" style="color: var(--color-primary-text);"
+                             th:text="${#temporals.format(appt.startAt, 'HH:mm')} + ' – ' + ${#temporals.format(appt.endAt, 'HH:mm')}">09:00 – 10:30</div>
+                        <div class="small text-muted" th:text="${#temporals.format(appt.startAt, 'dd/MM/yyyy')}">04/12/2026</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold" th:text="${appt.customerName}">Khách hàng</div>
+                        <div class="small text-muted">
+                            <span class="tabular-nums" th:text="${appt.customerPhone}">0901234567</span>
+                            &middot;
+                            <strong style="color: var(--color-text-primary);" th:text="${appt.petName}">Mochi</strong>
+                            (<span th:text="${appt.petSpeciesName}">Chó</span>)
+                        </div>
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="paw-badge paw-badge-muted tabular-nums" th:text="${appt.taskCount + ' dịch vụ'}">2 dịch vụ</span>
+                    </td>
+                    <td class="tabular-nums text-nowrap" th:text="${appt.totalDurationMinutes + ' phút'}">90 phút</td>
+                    <td class="tabular-nums fw-semibold text-nowrap"
+                        th:text="${#numbers.formatDecimal(appt.estimatedTotalPrice, 0, 'COMMA', 0, 'POINT') + ' đ'}">350,000 đ</td>
+                    <td class="text-nowrap">
+                        <span th:if="${appt.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${appt.status.displayName}">Chờ xác nhận</span>
+                        <span th:if="${appt.status.name() == 'CONFIRMED'}" class="paw-badge paw-badge-primary" th:text="${appt.status.displayName}">Đã xác nhận</span>
+                        <span th:if="${appt.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-success" th:text="${appt.status.displayName}">Đang thực hiện</span>
+                        <span th:if="${appt.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${appt.status.displayName}">Hoàn thành</span>
+                        <span th:if="${appt.status.name() == 'CANCELLED' or appt.status.name() == 'NO_SHOW'}" class="paw-badge paw-badge-muted" th:text="${appt.status.displayName}">Đã hủy</span>
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                            <a th:href="@{/shop/appointments/{id}(id=${appt.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                            <a th:if="${canManageAppointment and appt.status.isEditable()}"
+                               th:href="@{/shop/appointments/{id}/edit(id=${appt.id})}"
+                               class="paw-btn paw-btn-secondary paw-btn-sm">Sửa</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>
