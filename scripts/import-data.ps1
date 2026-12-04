@@ -129,7 +129,7 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
     $sql.Add("SET time_zone = '+07:00';")
     $sql.Add("SET @total_conflicts = 0;")
     $sql.Add("DROP TEMPORARY TABLE IF EXISTS tmp_import_report;")
-    $sql.Add("CREATE TEMPORARY TABLE tmp_import_report (tbl_name VARCHAR(64), source_rows INT, existing_matching INT, conflicts INT, to_insert INT, final_rows INT, next_auto_inc BIGINT);")
+    $sql.Add("CREATE TEMPORARY TABLE tmp_import_report (tbl_name VARCHAR(64) PRIMARY KEY, source_rows INT, existing_matching INT, conflicts INT, to_insert INT, final_rows INT, next_auto_inc BIGINT);")
 
     foreach ($entry in $tablesWithData) {
         $tbl = $entry.table
@@ -191,10 +191,11 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
 
     [System.IO.File]::WriteAllLines($tempSqlFile, $sql, $utf8NoBom)
 
-    # Execute SQL file
+    # Execute SQL file directly via mysql SOURCE (bypasses PowerShell 5.1 ASCII pipe encoding!)
+    $sqlSourcePath = $tempSqlFile -replace '\\', '/'
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    $result = Get-Content $tempSqlFile -Raw -Encoding UTF8 | & $mysqlExe @baseArgs --table 2>&1
+    $result = & $mysqlExe @baseArgs --table -e "SOURCE $sqlSourcePath" 2>&1
     $exitCode = $LASTEXITCODE
     $ErrorActionPreference = $prevPref
     $result | ForEach-Object { Write-Host $_ }

@@ -1,8 +1,8 @@
 # PawCare Database Backup & Import Scripts
 
-Bộ script này tách biệt hoàn toàn **Schema Migration (Flyway `V1`–`V7`)** và **Data Import (dữ liệu thật Local → Render)**, bảo vệ tuyệt đối ID gốc, khóa ngoại và bộ đếm `AUTO_INCREMENT`.
+Bộ script này tách biệt hoàn toàn **Schema Migration (Flyway `V1`–`V16`)**, **Incremental Seed Data (`scripts/seed/` + `run-demo-enrichment.ps1`)** và **Data Import (dữ liệu thật Local → Render)**, bảo vệ tuyệt đối ID gốc, khóa ngoại và bộ đếm `AUTO_INCREMENT`.
 
-> **Quan trọng:** Không lưu mật khẩu hay dữ liệu thật trong thư mục `scripts/`. Dữ liệu sao lưu nằm trong `local-db/pawcare-db/` (đã bị loại trừ khỏi Git qua `.gitignore`).
+> **Quan trọng:** Không lưu mật khẩu hay dữ liệu thật trong thư mục `scripts/`. Dữ liệu sao lưu nằm trong `local-db/pawcare-db/` (đã bị loại trừ khỏi Git qua `.gitignore`). Quy định cập nhật Seed Data liên tục từ Prompt 12 trở đi xem tại [AGENTS.md](../AGENTS.md) và [scripts/seed/README.md](seed/README.md).
 
 ---
 

@@ -1,5 +1,6 @@
 package com.pawcare.organization.repository;
 
+import com.pawcare.organization.entity.InviteCodeStatus;
 import com.pawcare.organization.entity.OrgInviteCode;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,8 @@ import java.util.Optional;
 public interface OrgInviteCodeRepository extends JpaRepository<OrgInviteCode, Long> {
 
     boolean existsByCodeIgnoreCase(String code);
+
+    long countByOrganizationIdAndStatus(Long organizationId, InviteCodeStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM OrgInviteCode c WHERE c.id = :id")

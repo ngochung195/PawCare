@@ -160,9 +160,10 @@ class OrgOwnershipProtectionIntegrationTest {
     @Test
     void blocksOwnerRoleInInviteCodesCustomOrgManageRoleAndDirectRbacAssignment() {
         Permission pOrgManage = ensurePermission(PermissionMatrix.ORG_MANAGE, PermissionModuleGroup.ORGANIZATION);
+        Permission pMemberManage = ensurePermission(PermissionMatrix.MEMBER_MANAGE, PermissionModuleGroup.MEMBER);
         Permission pPetView = ensurePermission(PermissionMatrix.PET_VIEW, PermissionModuleGroup.PET);
 
-        Role shopOwnerRole = ensureTemplateRole(PermissionMatrix.ROLE_SHOP_OWNER, "Chủ cửa hàng", OrganizationType.PET_SHOP, Set.of(pOrgManage, pPetView));
+        Role shopOwnerRole = ensureTemplateRole(PermissionMatrix.ROLE_SHOP_OWNER, "Chủ cửa hàng", OrganizationType.PET_SHOP, Set.of(pOrgManage, pMemberManage, pPetView));
         Role shopStaffRole = ensureTemplateRole(PermissionMatrix.ROLE_SHOP_STAFF, "Nhân viên", OrganizationType.PET_SHOP, Set.of(pPetView));
 
         OrganizationSummaryDto shop = createShop(ownerUser.getId(), "Shop Bảo Vệ Owner");

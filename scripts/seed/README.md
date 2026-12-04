@@ -1,0 +1,46 @@
+# PawCare Seed Data & Quy định cập nhật liên tục (Từ Prompt 12 trở đi)
+
+## 1. Kiến trúc dữ liệu & Cơ chế lưu trữ chính thức
+- **Database:** MySQL 8.0 (Local & Render/Aiven Production; ưu tiên viết SQL chuẩn ANSI để dễ tương thích nếu chuyển sang PostgreSQL).
+- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V16`).
+- **Incremental Seed Data (theo dõi trên Git):** Thư mục `scripts/seed/`, đặt tên theo thứ tự `demo-enrichment-v<prompt>.sql`.
+- **Runner chính thức:** `scripts/run-demo-enrichment.ps1` — tự động chạy tất cả file `scripts/seed/demo-enrichment-*.sql` theo thứ tự tên file.
+- **Backup / Import toàn bộ Local DB (không commit lên Git):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (lưu tại `local-db/pawcare-db/`, đã loại trừ trong `.gitignore`).
+
+## 2. Sổ theo dõi phiên bản Seed Data (Seed Ledger)
+
+| Phiên bản | File | Phạm vi dữ liệu bổ sung | Phụ thuộc trước đó |
+|---|---|---|---|
+| **v11** (Prompt 11.1) | `scripts/seed/demo-enrichment-v11.sql` | Sửa thiếu `organization_member_roles`; 1 Pet Shop `PS-PETSPA` (*Pet Salon & Spa*); 3 thành viên Pet Shop (tái sử dụng user cũ); 10 Customer (2 liên kết User, 8 độc lập, 9 `ACTIVE` + 1 `INACTIVE`); 6 Shop Pet; 3 Invite Codes (`ACTIVE`/`EXPIRED`/`REVOKED`); 2 Join Requests (`PENDING`/`REJECTED`). | Flyway `V1`–`V16` + dữ liệu User/Household gốc |
+| **v12+** (Từ Prompt 12) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v11` trở đi. | File Seed các Prompt trước |
+
+## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
+Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:
+1. **Không tạo lại hoặc xóa dữ liệu cũ** (`v11` và dữ liệu người dùng hiện có).
+2. **Idempotent 100%:** Mọi `INSERT` phải kiểm tra `WHERE NOT EXISTS` theo khóa nghiệp vụ ổn định (`email`, `code`, `(organization_id, phone)`...), **không hard-code ID tự tăng**.
+3. **Kế thừa liên tục:** Liên kết bản ghi mới với các thực thể đã có (`PS-PETSPA`, `ngochung195@gmail.com`, `minhhuu2008@gmail.com`, `quochuy2006@gmail.com`, 10 Customer và 6 Shop Pet).
+4. **Cập nhật đồng bộ:**
+   - Thêm file `scripts/seed/demo-enrichment-v<N>.sql`.
+   - Thêm dòng mới vào bảng **Seed Ledger** ở mục 2 file này.
+   - Nếu có bảng mới, cập nhật danh sách `$orderedTables` trong `scripts/export-local-db.ps1`.
+5. **Kiểm thử Idempotency:** Chạy `scripts/run-demo-enrichment.ps1` ít nhất 2 lần liên tiếp và xác nhận không trùng dữ liệu, không lỗi khóa ngoại.
+6. **Báo cáo bắt buộc:** Đưa bảng `SEED DATA UPDATE REPORT` vào báo cáo kết thúc mỗi Prompt.
+
+## 4. Cách chạy Seed trên Local
+1. Đảm bảo `.env` có `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (không commit `.env`).
+2. Khởi động ứng dụng (`mvn spring-boot:run`) để Flyway áp dụng đủ migration mới nhất.
+3. Chạy runner chính thức (an toàn khi chạy lại nhiều lần):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\run-demo-enrichment.ps1
+   ```
+4. (Tùy chọn) Chạy 1 file Seed cụ thể:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\run-demo-enrichment.ps1 -SeedFile demo-enrichment-v12.sql
+   ```
+
+## 5. Quy tắc đồng bộ lên Render / Production
+**Tuyệt đối không tự ý ghi dữ liệu lên Render trong lúc phát triển Local.** Khi cần đồng bộ:
+1. Kiểm tra dữ liệu hiện có trên Render và so sánh với Seed mới.
+2. Backup Database Production trước khi thay đổi.
+3. Trình bày kế hoạch đồng bộ và chờ xác nhận từ chủ dự án.
+4. Sau khi được xác nhận, thiết lập biến môi trường tạm trong phiên terminal (`TARGET_DB_HOST`, `TARGET_DB_PORT`, `TARGET_DB_NAME`, `TARGET_DB_USERNAME`, `TARGET_DB_PASSWORD`, `TARGET_DB_SSL_MODE=REQUIRED`) và chạy với `-UseTargetEnv`.

@@ -309,7 +309,8 @@ public class OrganizationMemberService {
         member.setStatus(MembershipStatus.ACTIVE);
         member.setJoinedAt(member.getJoinedAt() != null ? member.getJoinedAt() : now);
         member.setLeftAt(null);
-        memberRepository.save(member);
+        OrganizationMember saved = memberRepository.save(member);
+        ensureDefaultDynamicRoleAssignment(saved, org, OrganizationMemberRole.OWNER, saved.getJoinedAt());
     }
 
     /**
@@ -334,11 +335,15 @@ public class OrganizationMemberService {
                     om.setUser(user);
                     return om;
                 });
-        member.setMemberRole(hhRole == HouseholdRole.OWNER ? OrganizationMemberRole.OWNER : OrganizationMemberRole.MEMBER);
+        OrganizationMemberRole mappedRole = (hhRole == HouseholdRole.OWNER)
+                ? OrganizationMemberRole.OWNER
+                : OrganizationMemberRole.MEMBER;
+        member.setMemberRole(mappedRole);
         member.setStatus(mapHouseholdStatus(hhStatus));
         member.setJoinedAt(joinedAt != null ? joinedAt : Instant.now());
         member.setLeftAt(leftAt);
-        memberRepository.save(member);
+        OrganizationMember saved = memberRepository.save(member);
+        ensureDefaultDynamicRoleAssignment(saved, org, mappedRole, saved.getJoinedAt());
     }
 
     private void syncToHouseholdMemberAndClearPendingInvitations(

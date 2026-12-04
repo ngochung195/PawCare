@@ -60,20 +60,31 @@ $dataDir = Join-Path $OutputRoot "data"
 New-Item -ItemType Directory -Force -Path $schemaDir | Out-Null
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
-# Strict foreign-key topological order (parent -> child)
+# Strict foreign-key topological order (parent -> child, updated through Prompt 11 / V16)
 $orderedTables = @(
     @{ Order = "01"; Name = "users" },
-    @{ Order = "02"; Name = "households" },
-    @{ Order = "03"; Name = "household_members" },
-    @{ Order = "04"; Name = "household_invitations" },
-    @{ Order = "05"; Name = "pets" },
-    @{ Order = "06"; Name = "health_records" },
-    @{ Order = "07"; Name = "vaccinations" },
-    @{ Order = "08"; Name = "care_tasks" },
-    @{ Order = "09"; Name = "care_logs" },
-    @{ Order = "10"; Name = "reminders" },
-    @{ Order = "11"; Name = "notifications" },
-    @{ Order = "12"; Name = "expenses" }
+    @{ Order = "02"; Name = "organizations" },
+    @{ Order = "03"; Name = "households" },
+    @{ Order = "04"; Name = "household_members" },
+    @{ Order = "05"; Name = "household_invitations" },
+    @{ Order = "06"; Name = "organization_members" },
+    @{ Order = "07"; Name = "roles" },
+    @{ Order = "08"; Name = "permissions" },
+    @{ Order = "09"; Name = "role_permissions" },
+    @{ Order = "10"; Name = "organization_member_roles" },
+    @{ Order = "11"; Name = "org_invite_codes" },
+    @{ Order = "12"; Name = "org_join_requests" },
+    @{ Order = "13"; Name = "org_ownership_transfers" },
+    @{ Order = "14"; Name = "customers" },
+    @{ Order = "15"; Name = "pets" },
+    @{ Order = "16"; Name = "health_records" },
+    @{ Order = "17"; Name = "vaccinations" },
+    @{ Order = "18"; Name = "care_tasks" },
+    @{ Order = "19"; Name = "care_logs" },
+    @{ Order = "20"; Name = "reminders" },
+    @{ Order = "21"; Name = "notifications" },
+    @{ Order = "22"; Name = "expenses" },
+    @{ Order = "23"; Name = "admin_audit_logs" }
 )
 
 $env:MYSQL_PWD = $dbPass
@@ -146,23 +157,30 @@ try {
         $targetAutoInc = if ($maxId -ne $null) { [Math]::Max($localAutoInc, $maxId + 1) } else { [Math]::Max($localAutoInc, 1) }
 
         if ($rowCount -gt 0) {
-            $dumpArgs = @(
-                "-h", $dbHost, "-P", $dbPort, "-u", $dbUser,
-                "--no-create-info", "--skip-triggers", "--skip-add-locks", "--skip-disable-keys",
-                "--complete-insert", "--skip-extended-insert", "--skip-comments", "--compact",
-                "--default-character-set=utf8mb4",
-                $dbName, $tbl
-            )
-            $dumpLines = & $mysqldumpExe @dumpArgs
-            if ($LASTEXITCODE -ne 0) { throw "Loi khi export du lieu bang $tbl." }
+            $tmpDump = [System.IO.Path]::GetTempFileName()
+            try {
+                $dumpArgs = @(
+                    "-h", $dbHost, "-P", $dbPort, "-u", $dbUser,
+                    "--no-create-info", "--skip-triggers", "--skip-add-locks", "--skip-disable-keys",
+                    "--complete-insert", "--skip-extended-insert", "--skip-comments", "--compact",
+                    "--default-character-set=utf8mb4",
+                    "--result-file=$tmpDump",
+                    $dbName, $tbl
+                )
+                & $mysqldumpExe @dumpArgs
+                if ($LASTEXITCODE -ne 0) { throw "Loi khi export du lieu bang $tbl." }
 
-            $content = New-Object System.Collections.Generic.List[string]
-            $content.Add("-- PawCare Local Backup: table `$tbl` ($rowCount rows, ID $minId..$maxId, next AUTO_INCREMENT=$targetAutoInc)")
-            $content.Add("SET NAMES utf8mb4;")
-            foreach ($dl in $dumpLines) {
-                if ($dl -match '^\s*INSERT INTO ') {
-                    $content.Add($dl)
+                $dumpLines = [System.IO.File]::ReadAllLines($tmpDump, $utf8NoBom)
+                $content = New-Object System.Collections.Generic.List[string]
+                $content.Add("-- PawCare Local Backup: table $tbl ($rowCount rows, ID $minId..$maxId, next AUTO_INCREMENT=$targetAutoInc)")
+                $content.Add("SET NAMES utf8mb4;")
+                foreach ($dl in $dumpLines) {
+                    if ($dl -match '^\s*INSERT INTO ') {
+                        $content.Add($dl)
+                    }
                 }
+            } finally {
+                Remove-Item $tmpDump -Force -ErrorAction SilentlyContinue
             }
             [System.IO.File]::WriteAllLines($filePath, $content, $utf8NoBom)
         } else {

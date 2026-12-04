@@ -120,6 +120,18 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
             @Param("customerIds") Collection<Long> customerIds
     );
 
+    long countByOrganizationIdAndCustomerIsNotNull(Long organizationId);
+
+    @Query("""
+            SELECT p.species AS species, COUNT(p) AS petCount
+            FROM Pet p
+            WHERE p.organization.id = :organizationId
+              AND p.customer IS NOT NULL
+            GROUP BY p.species
+            ORDER BY COUNT(p) DESC
+            """)
+    List<SpeciesCountProjection> countShopPetsGroupedBySpecies(@Param("organizationId") Long organizationId);
+
     interface SpeciesCountProjection {
         PetSpecies getSpecies();
         long getPetCount();

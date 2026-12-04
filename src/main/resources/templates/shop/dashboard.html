@@ -2,139 +2,276 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
-<section class="py-4" aria-labelledby="shop-dashboard-heading">
-    <div class="paw-container">
-        <!-- Shop Header Card -->
-        <div class="paw-card mb-4">
-            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-                <div>
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="paw-badge paw-badge-primary" th:text="${shop.type.displayName}">
-                            Cửa hàng chăm sóc thú cưng
-                        </span>
-                        <span class="paw-badge paw-badge-success" th:if="${shop.status.name() == 'ACTIVE'}"
-                              th:text="${shop.status.displayName}">Đang hoạt động</span>
-                        <span class="paw-badge paw-badge-muted tabular-nums" th:text="${shop.code}">PS-000001</span>
-                    </div>
-                    <h1 id="shop-dashboard-heading" class="h3 fw-bold mb-1" style="color: var(--color-text-primary);"
-                        th:text="${shop.name}">PawCare Pet Shop</h1>
-                    <p class="mb-0 small" style="color: var(--color-text-secondary);">
-                        Không gian làm việc Pet Shop đang hoạt động &middot; Vai trò của bạn:
-                        <strong style="color: var(--color-text-primary);" th:text="${workspace.memberRole.displayName}">Chủ sở hữu</strong>
-                    </p>
+<section aria-labelledby="shop-dashboard-heading">
+    <!-- Top Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary" th:text="${shop.type.displayName}">
+                        Cửa hàng chăm sóc thú cưng
+                    </span>
+                    <span class="paw-badge paw-badge-success" th:if="${shop.status.name() == 'ACTIVE'}"
+                          th:text="${shop.status.displayName}">Đang hoạt động</span>
+                    <span class="paw-badge paw-badge-muted tabular-nums" th:text="${shop.code}">PS-PETSPA</span>
                 </div>
-
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
-                       th:href="@{/workspace/invite-codes}"
-                       class="paw-btn paw-btn-primary paw-btn-sm">Quản lý mã mời</a>
-                    <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
-                       th:href="@{/workspace/join-requests}"
-                       class="paw-btn paw-btn-secondary paw-btn-sm position-relative">
-                        Duyệt yêu cầu tham gia
-                        <span th:if="${pendingJoinRequestCount != null and pendingJoinRequestCount > 0}"
-                              class="position-absolute top-0 start-100 translate-middle badge rounded-pill tabular-nums"
-                              style="background-color: var(--color-danger); font-size: 10px; min-width: 18px;"
-                              th:text="${pendingJoinRequestCount > 99 ? '99+' : pendingJoinRequestCount}">1</span>
-                    </a>
-                    <a th:if="${currentPermissions != null and currentPermissions.contains('ORG_MANAGE')}"
-                       th:href="@{/workspace/ownership}"
-                       class="paw-btn paw-btn-secondary paw-btn-sm">Chuyển quyền sở hữu</a>
-                    <a th:href="@{/profile}" class="paw-btn paw-btn-secondary paw-btn-sm">Hồ sơ cá nhân</a>
-                </div>
-            </div>
-        </div>
-
-        <div class="row g-4">
-            <!-- Basic Shop Info -->
-            <div class="col-12 col-lg-5">
-                <div class="paw-card h-100">
-                    <h2 class="h6 fw-bold mb-3" style="color: var(--color-text-primary);">Thông tin cơ bản cửa hàng</h2>
-                    <dl class="row mb-0 small g-3">
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Tên cửa hàng</dt>
-                        <dd class="col-7 mb-0 fw-semibold" th:text="${shop.name}">PawCare Pet Shop</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Mã Workspace</dt>
-                        <dd class="col-7 mb-0 tabular-nums" th:text="${shop.code}">PS-000001</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Loại hình</dt>
-                        <dd class="col-7 mb-0" th:text="${shop.type.displayName}">Cửa hàng chăm sóc thú cưng</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Trạng thái</dt>
-                        <dd class="col-7 mb-0" th:text="${shop.status.displayName}">Đang hoạt động</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Số điện thoại</dt>
-                        <dd class="col-7 mb-0 tabular-nums" th:text="${shop.phone != null ? shop.phone : 'Chưa cập nhật'}">Chưa cập nhật</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Email liên hệ</dt>
-                        <dd class="col-7 mb-0" th:text="${shop.email != null ? shop.email : 'Chưa cập nhật'}">Chưa cập nhật</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Địa chỉ</dt>
-                        <dd class="col-7 mb-0" th:text="${shop.address != null ? shop.address : 'Chưa cập nhật'}">Chưa cập nhật</dd>
-
-                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Múi giờ</dt>
-                        <dd class="col-7 mb-0" th:text="${shop.timezone}">Asia/Ho_Chi_Minh</dd>
-                    </dl>
-                </div>
+                <h1 id="shop-dashboard-heading" class="h3 mb-1" th:text="${shop.name}">Pet Salon &amp; Spa</h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Bảng điều khiển vận hành Pet Shop &middot; Vai trò của bạn:
+                    <strong style="color: var(--color-text-primary);" th:text="${workspace.memberRole.displayName}">Chủ sở hữu</strong>
+                </p>
             </div>
 
-            <!-- Upcoming Pet Shop Navigation Modules -->
-            <div class="col-12 col-lg-7">
-                <div class="paw-card h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h2 class="h6 fw-bold mb-0" style="color: var(--color-text-primary);">Phân hệ vận hành Pet Shop</h2>
-                        <span class="paw-badge paw-badge-muted">Khung điều hướng</span>
-                    </div>
-                    <p class="small mb-3" style="color: var(--color-text-secondary);">
-                        Các phân hệ nghiệp vụ chuyên biệt của Pet Shop sẽ lần lượt được kích hoạt ở các bước triển khai tiếp theo.
-                    </p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a th:if="${canManageCustomers}"
+                   th:href="@{/shop/customers/new}"
+                   class="paw-btn paw-btn-primary paw-btn-sm">+ Thêm khách hàng</a>
 
-                    <div class="row g-3">
-                        <div class="col-12 col-sm-6"
-                             th:if="${currentPermissions != null and (currentPermissions.contains('CUSTOMER_VIEW') or currentPermissions.contains('PET_VIEW'))}">
-                            <a th:href="@{/shop/customers}" class="d-block p-3 rounded-3 border h-100 text-decoration-none"
-                               style="background: var(--color-background); color: inherit;">
-                                <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <span class="fw-bold small" style="color: var(--color-text-primary);">Khách hàng &amp; Thú cưng</span>
-                                    <span class="small fw-semibold" style="color: var(--color-primary-text);">Mở &rarr;</span>
-                                </div>
-                                <div class="small" style="color: var(--color-text-secondary);">
-                                    Quản lý hồ sơ Customer và thú cưng tiếp nhận dịch vụ.
-                                </div>
-                            </a>
-                        </div>
-                        <div class="col-12 col-sm-6"
-                             th:if="${currentPermissions != null and (currentPermissions.contains('EMPLOYEE_VIEW') or currentPermissions.contains('SHIFT_VIEW'))}">
-                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
-                                <div class="fw-bold small mb-1">Nhân viên &amp; Ca làm việc</div>
-                                <div class="small" style="color: var(--color-text-secondary);">
-                                    Phân ca làm việc và theo dõi nhân viên đang trong ca.
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-sm-6"
-                             th:if="${currentPermissions != null and (currentPermissions.contains('CATALOG_VIEW') or currentPermissions.contains('APPOINTMENT_VIEW_ALL') or currentPermissions.contains('APPOINTMENT_VIEW_OWN'))}">
-                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
-                                <div class="fw-bold small mb-1">Danh mục dịch vụ &amp; Lịch hẹn</div>
-                                <div class="small" style="color: var(--color-text-secondary);">
-                                    Đặt lịch đa dịch vụ, tự tính thời lượng và chống trùng lịch.
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-sm-6"
-                             th:if="${currentPermissions != null and (currentPermissions.contains('EXECUTION_PERFORM') or currentPermissions.contains('JOURNAL_VIEW'))}">
-                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
-                                <div class="fw-bold small mb-1">Thực hiện chăm sóc &amp; Nhật ký</div>
-                                <div class="small" style="color: var(--color-text-secondary);">
-                                    Checklist các bước chăm sóc kèm ảnh trước/sau dịch vụ.
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <a th:if="${canManageMembers}"
+                   th:href="@{/workspace/join-requests}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm position-relative">
+                    Duyệt yêu cầu tham gia
+                    <span th:if="${pendingJoinCount != null and pendingJoinCount > 0}"
+                          class="position-absolute top-0 start-100 translate-middle badge rounded-pill tabular-nums"
+                          style="background-color: var(--color-danger); font-size: 10px; min-width: 18px;"
+                          th:text="${pendingJoinCount > 99 ? '99+' : pendingJoinCount}">1</span>
+                </a>
+
+                <a th:if="${currentPermissions != null and currentPermissions.contains('ORG_MANAGE')}"
+                   th:href="@{/workspace/ownership}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Chuyển quyền sở hữu</a>
             </div>
         </div>
     </div>
+
+    <!-- 4 Real-Data Summary KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <a th:href="${canViewCustomers} ? @{/shop/customers} : @{/shop/dashboard}"
+               class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Khách hàng đang hoạt động
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1" style="color: var(--color-text-primary);"
+                     th:text="${activeCustomerCount}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-primary-text); font-weight: 600;">
+                    <span th:text="${'Tổng ' + totalCustomerCount + ' hồ sơ'}">Tổng 0 hồ sơ</span>
+                    <span th:if="${canViewCustomers}"> &rarr;</span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <a th:href="${canViewCustomers} ? @{/shop/customers} : @{/shop/dashboard}"
+               class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Thú cưng khách hàng
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1" style="color: var(--color-primary-text);"
+                     th:text="${totalShopPetCount}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    <span th:text="${#lists.size(speciesBreakdown) + ' nhóm loài đang chăm sóc'}">0 nhóm loài</span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="paw-card h-100">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Thành viên cửa hàng
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1" style="color: var(--color-success-text);"
+                     th:text="${activeMemberCount}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    Nhân sự đang hoạt động
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <a th:href="${canManageMembers} ? @{/workspace/join-requests} : @{/shop/dashboard}"
+               class="paw-card paw-card-interactive h-100 d-block text-decoration-none">
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary); font-weight: 600;">
+                    Yêu cầu chờ duyệt
+                </div>
+                <div class="h2 fw-bold tabular-nums mt-1 mb-1"
+                     th:style="${pendingJoinCount > 0} ? 'color: var(--color-danger-text);' : 'color: var(--color-text-primary);'"
+                     th:text="${pendingJoinCount}">0</div>
+                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                    <span th:text="${activeInviteCodeCount + ' mã mời đang hoạt động'}">0 mã mời</span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Main 2-Column Dashboard Grid -->
+    <div class="row g-4">
+        <!-- Left Column: Recent Customers Table -->
+        <div class="col-12 col-xl-7">
+            <div class="paw-card p-0 overflow-hidden h-100">
+                <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h2 class="h5 mb-0">Khách hàng mới gần đây</h2>
+                    <a th:if="${canViewCustomers}" th:href="@{/shop/customers}" class="paw-btn paw-btn-secondary paw-btn-sm">
+                        Xem tất cả
+                    </a>
+                </div>
+
+                <div th:if="${!canViewCustomers}" class="p-5 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Vai trò hiện tại của bạn không có quyền xem danh sách khách hàng.
+                </div>
+
+                <div th:if="${canViewCustomers and #lists.isEmpty(recentCustomers)}" class="p-5 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có khách hàng nào</p>
+                    <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Bắt đầu thêm hồ sơ khách hàng và thú cưng để quản lý dịch vụ tại cửa hàng.
+                    </p>
+                    <a th:if="${canManageCustomers}" th:href="@{/shop/customers/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                        + Thêm khách hàng đầu tiên
+                    </a>
+                </div>
+
+                <div th:if="${canViewCustomers and !#lists.isEmpty(recentCustomers)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Khách hàng</th>
+                            <th>Số điện thoại</th>
+                            <th>Thú cưng</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="c : ${recentCustomers}">
+                            <td>
+                                <a th:href="@{/shop/customers/{id}(id=${c.id})}"
+                                   class="fw-semibold text-decoration-none"
+                                   style="color: var(--color-text-primary);"
+                                   th:text="${c.fullName}">Khách hàng</a>
+                                <div th:if="${c.email != null}" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${c.email}">email</div>
+                            </td>
+                            <td class="tabular-nums small fw-semibold" th:text="${c.phone}">0909100003</td>
+                            <td class="tabular-nums">
+                                <span class="paw-badge paw-badge-muted" th:text="${c.petCount + ' thú cưng'}">0 thú cưng</span>
+                            </td>
+                            <td>
+                                <span th:if="${c.isActive()}" class="paw-badge paw-badge-success" th:text="${c.status.displayName}">Đang hoạt động</span>
+                                <span th:if="${!c.isActive()}" class="paw-badge paw-badge-muted" th:text="${c.status.displayName}">Ngừng hoạt động</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Species Distribution Chart + Basic Shop Info -->
+        <div class="col-12 col-xl-5 d-flex flex-column gap-4">
+            <!-- Pet Species Distribution Donut Chart (same style as Admin Dashboard) -->
+            <div class="paw-card">
+                <div class="mb-3">
+                    <h2 class="h5 mb-1">Phân bố thú cưng theo loài</h2>
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                        Thống kê tỉ lệ các loài thú cưng khách hàng tại cửa hàng.
+                    </div>
+                </div>
+
+                <div th:if="${#lists.isEmpty(speciesBreakdown)}" class="py-3 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chưa có dữ liệu thú cưng khách hàng.
+                </div>
+
+                <div th:if="${!#lists.isEmpty(speciesBreakdown)}">
+                    <div style="position: relative; height: 195px;" class="mb-3">
+                        <canvas id="shopSpeciesChart" aria-label="Biểu đồ phân bố thú cưng theo loài"></canvas>
+                    </div>
+
+                    <div class="d-flex flex-column gap-2 pt-2 border-top">
+                        <div class="d-flex align-items-center justify-content-between"
+                             style="font-size: 0.85rem;"
+                             th:each="sp, stat : ${speciesBreakdown}">
+                            <span class="d-inline-flex align-items-center gap-2 fw-semibold" style="color: var(--color-text-primary);">
+                                <span class="d-inline-block rounded-circle flex-shrink-0"
+                                      th:attr="data-shop-species-dot=${stat.index}"
+                                      style="width: 10px; height: 10px; background-color: #FF7900;"
+                                      aria-hidden="true"></span>
+                                <span th:text="${sp.label}">Chó</span>
+                            </span>
+                            <span class="tabular-nums" style="color: var(--color-text-secondary);">
+                                <strong style="color: var(--color-text-primary);" th:text="${sp.count}">0</strong>
+                                (<span th:text="${sp.percentage}">0</span>%)
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compact Shop Info Card -->
+            <div class="paw-card">
+                <h2 class="h6 fw-bold mb-3" style="color: var(--color-text-primary);">Thông tin cơ bản cửa hàng</h2>
+                <dl class="row mb-0 small g-2">
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Tên cửa hàng</dt>
+                    <dd class="col-7 mb-0 fw-semibold" th:text="${shop.name}">Pet Salon &amp; Spa</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Mã Workspace</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${shop.code}">PS-PETSPA</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Số điện thoại</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${shop.phone != null ? shop.phone : 'Chưa cập nhật'}">02838889999</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Email liên hệ</dt>
+                    <dd class="col-7 mb-0" th:text="${shop.email != null ? shop.email : 'Chưa cập nhật'}">salon@pawcare.vn</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Địa chỉ</dt>
+                    <dd class="col-7 mb-0" th:text="${shop.address != null ? shop.address : 'Chưa cập nhật'}">88 Nguyễn Huệ</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Múi giờ</dt>
+                    <dd class="col-7 mb-0" th:text="${shop.timezone}">Asia/Ho_Chi_Minh</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script th:inline="javascript">
+        (function () {
+            if (typeof Chart === 'undefined') {
+                return;
+            }
+            const speciesData = /*[[${speciesBreakdown}]]*/ [];
+            const speciesColors = ['#FF7900', '#8B5CF6', '#0EA5E9', '#10B981', '#F43F5E', '#F59E0B'];
+
+            document.querySelectorAll('[data-shop-species-dot]').forEach(function (dot) {
+                const idx = parseInt(dot.getAttribute('data-shop-species-dot'), 10) || 0;
+                dot.style.backgroundColor = speciesColors[idx % speciesColors.length];
+            });
+
+            const canvas = document.getElementById('shopSpeciesChart');
+            if (canvas && speciesData.length > 0) {
+                new Chart(canvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: speciesData.map(s => s.label),
+                        datasets: [{
+                            data: speciesData.map(s => s.count),
+                            backgroundColor: speciesColors,
+                            borderWidth: 2,
+                            borderColor: '#FFFFFF'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '64%',
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+            }
+        })();
+    </script>
 </section>
 </body>
 </html>

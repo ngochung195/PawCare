@@ -198,18 +198,27 @@ public class PermissionCheckService {
 
         if (!assignments.isEmpty()) {
             Organization org = member.getOrganization();
-            Set<String> dbPermissions = memberRoleRepository.findEffectivePermissionCodesByMemberId(member.getId());
-            // Filter strictly against SYSTEM permissions and ensure at least one assigned role is valid for this org
-            boolean hasValidRole = assignments.stream()
+            List<Role> validRoles = assignments.stream()
                     .map(OrganizationMemberRoleAssignment::getRole)
-                    .anyMatch(r -> isRoleApplicableToOrg(r, org));
-            if (!hasValidRole) {
+                    .filter(r -> isRoleApplicableToOrg(r, org))
+                    .toList();
+            if (validRoles.isEmpty()) {
                 return Set.of();
             }
+            Set<String> dbPermissions = memberRoleRepository.findEffectivePermissionCodesByMemberId(member.getId());
             Set<String> safePerms = new LinkedHashSet<>();
             for (String code : dbPermissions) {
                 if (code != null && !PermissionMatrix.isSystemOnlyPermission(code)) {
                     safePerms.add(code.trim().toUpperCase());
+                }
+            }
+            // If a system-protected template role has no explicit permissions in DB (e.g. H2 test without V12 seed),
+            // use its canonical PermissionMatrix permissions.
+            if (safePerms.isEmpty()) {
+                for (Role r : validRoles) {
+                    if (r.isSystemProtected()) {
+                        safePerms.addAll(PermissionMatrix.defaultPermissionsForRoleCode(r.getCode()));
+                    }
                 }
             }
             return Collections.unmodifiableSet(safePerms);
