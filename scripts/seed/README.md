@@ -2,7 +2,7 @@
 
 ## 1. Kiến trúc dữ liệu & Cơ chế lưu trữ chính thức
 - **Database:** MySQL 8.0 (Local & Render/Aiven Production; ưu tiên viết SQL chuẩn ANSI để dễ tương thích nếu chuyển sang PostgreSQL).
-- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V20`).
+- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V22`).
 - **Incremental Seed Data (chỉ lưu Local, đã loại trừ trong `.gitignore` – không commit lên Git):** Thư mục `scripts/seed/`, đặt tên theo thứ tự `demo-enrichment-v<prompt>.sql`. Trên Git chỉ theo dõi tài liệu `README.md` và các script runner (`.ps1`).
 - **Runner chính thức:** `scripts/run-demo-enrichment.ps1` — tự động chạy tất cả file `scripts/seed/demo-enrichment-*.sql` theo thứ tự tên file.
 - **Backup / Import toàn bộ Local DB (không commit lên Git):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (lưu tại `local-db/pawcare-db/`, đã loại trừ trong `.gitignore`).
@@ -16,7 +16,8 @@
 | **v13** (Prompt 13) | `scripts/seed/demo-enrichment-v13.sql` | Đảm bảo toàn bộ Pet hiện có đều có `organization_pet_links` (`MANAGED_BY_HOUSEHOLD`/`FULL`, `SERVICED_BY_SHOP`/`SERVICE_BASIC`, `OWNED_BY_RETAIL`/`FULL`); bổ sung 1 liên kết xuyên tổ chức `ACTIVE` (Pet thuộc Household sử dụng dịch vụ tại `PS-PETSPA` kèm dị ứng & lưu ý chia sẻ có kiểm soát) và 1 liên kết lịch sử `INACTIVE` đã ngừng (`ended_at`). | Flyway `V18` + `v12` |
 | **v14** (Prompt 14) | `scripts/seed/demo-enrichment-v14.sql` | Bổ sung 5 hồ sơ nhân viên cho `PS-PETSPA`: 2 nhân viên liên kết tài khoản User & `organization_member` kế thừa từ `v11` (`NV-001`, `NV-002`), 2 nhân viên độc lập chưa có tài khoản (`NV-003` `ACTIVE`, `NV-004` `ON_LEAVE`), và 1 nhân viên đã nghỉ việc (`NV-005` `RESIGNED` có `resigned_at`). | Flyway `V19` + `v11` |
 | **v15** (Prompt 15) | `scripts/seed/demo-enrichment-v15.sql` | Bổ sung 3 mẫu ca cho `PS-PETSPA` (`Ca sáng`, `Ca chiều`, `Ca trực đêm` qua ngày) và 6 lịch phân công cho `NV-001`..`NV-003` trải đủ 5 trạng thái (`COMPLETED`, `WORKING`, `SCHEDULED` ngày & qua đêm, `OFF`, `ABSENT`). | Flyway `V20` + `v14` |
-| **v16+** (Từ Prompt 16) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v15` trở đi. | File Seed các Prompt trước |
+| **v16** (Prompt 16) | `scripts/seed/demo-enrichment-v16.sql` | Kế thừa 7 dịch vụ System Catalog (`V22`), bổ sung 4 dịch vụ cho `PS-PETSPA`: 2 bản tùy chỉnh từ hệ thống (`PS-BATH-HERB`, `PS-GROOM-PRO`), 1 dịch vụ riêng `ACTIVE` (`PS-COMBO-FULL`), và 1 dịch vụ `INACTIVE` (`PS-DYE-SEASON`). | Flyway `V22` + `v11` |
+| **v17+** (Từ Prompt 17) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v16` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:

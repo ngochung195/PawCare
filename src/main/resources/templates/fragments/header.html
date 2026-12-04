@@ -80,6 +80,13 @@
                     </svg>
                     <span>Ca làm việc</span>
                 </a>
+                <a th:if="${currentPermissions != null and currentPermissions.contains('CATALOG_VIEW')}"
+                   th:href="@{/shop/catalog}" class="paw-nav-link" data-nav-prefix="/shop/catalog">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>
+                    </svg>
+                    <span>Dịch vụ</span>
+                </a>
                 <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
                    th:href="@{/workspace/invite-codes}" class="paw-nav-link" data-nav-prefix="/workspace/invite-codes">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -244,6 +251,8 @@
                            th:href="@{/shop/employees}" class="paw-mobile-nav-link" data-nav-prefix="/shop/employees">Nhân viên</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('SHIFT_VIEW')}"
                            th:href="@{/shop/shifts}" class="paw-mobile-nav-link" data-nav-prefix="/shop/shifts">Ca làm việc</a>
+                        <a th:if="${currentPermissions != null and currentPermissions.contains('CATALOG_VIEW')}"
+                           th:href="@{/shop/catalog}" class="paw-mobile-nav-link" data-nav-prefix="/shop/catalog">Dịch vụ</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
                            th:href="@{/workspace/invite-codes}" class="paw-mobile-nav-link" data-nav-prefix="/workspace/invite-codes">Quản lý mã mời</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"

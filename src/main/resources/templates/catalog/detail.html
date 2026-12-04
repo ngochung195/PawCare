@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="catalog-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/shop/catalog}" class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại danh mục dịch vụ
+        </a>
+    </div>
+
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary tabular-nums" th:text="${item.code}">SYS-BATH</span>
+                    <span th:if="${item.isSystemCatalog()}" class="paw-badge paw-badge-primary">Danh mục hệ thống</span>
+                    <span th:if="${item.isCustomizedFromSystem()}" class="paw-badge paw-badge-warning">Tùy chỉnh từ hệ thống</span>
+                    <span th:if="${!item.isSystemCatalog() and !item.isCustomizedFromSystem()}" class="paw-badge paw-badge-muted">Dịch vụ riêng của cửa hàng</span>
+                    <span th:if="${item.isActive()}" class="paw-badge paw-badge-success" th:text="${item.status.displayName}">Đang hoạt động</span>
+                    <span th:if="${!item.isActive()}" class="paw-badge paw-badge-muted" th:text="${item.status.displayName}">Ngừng cung cấp</span>
+                </div>
+                <h1 id="catalog-detail-heading" class="h2 mb-1" th:text="${item.name}">Tên dịch vụ</h1>
+                <p class="mb-0 small tabular-nums" style="color: var(--color-text-secondary);">
+                    Thời lượng: <strong style="color: var(--color-text-primary);" th:text="${item.defaultDurationMinutes + ' phút'}">45 phút</strong>
+                    &middot;
+                    Giá ước tính: <strong style="color: var(--color-primary-text);"
+                                          th:text="${#numbers.formatDecimal(item.basePrice, 0, 'COMMA', 0, 'POINT') + ' đ'}">150,000 đ</strong>
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${canManageCatalog}">
+                <a th:if="${item.isSystemCatalog()}"
+                   th:href="@{/shop/catalog/new(fromSystemId=${item.id})}"
+                   class="paw-btn paw-btn-primary paw-btn-sm">
+                    Tùy chỉnh cho cửa hàng
+                </a>
+
+                <th:block th:if="${!item.isSystemCatalog()}">
+                    <a th:href="@{/shop/catalog/{id}/edit(id=${item.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>
+
+                    <form th:action="@{/shop/catalog/{id}/toggle(id=${item.id})}" method="post" class="d-inline">
+                        <button type="submit"
+                                class="paw-btn paw-btn-sm"
+                                th:classappend="${item.isActive()} ? ' paw-btn-secondary' : ' paw-btn-primary'"
+                                th:text="${item.isActive() ? 'Vô hiệu hóa' : 'Kích hoạt lại'}">Vô hiệu hóa</button>
+                    </form>
+
+                    <button type="button"
+                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Xóa dịch vụ"
+                            th:attr="data-confirm-message='Bạn có chắc chắn muốn xóa dịch vụ ' + ${item.name} + '? Nếu dịch vụ đang được sử dụng, hệ thống sẽ giữ lại và đề xuất vô hiệu hóa.',
+                                     data-confirm-action=@{/shop/catalog/{id}/delete(id=${item.id})}"
+                            data-confirm-submit="Xóa dịch vụ">
+                        Xóa
+                    </button>
+                </th:block>
+            </div>
+        </div>
+    </div>
+
+    <div class="paw-card">
+        <h2 class="h5 mb-3">Thông tin chi tiết dịch vụ</h2>
+        <dl class="row g-3 mb-0 small">
+            <dt class="col-5 col-md-3 fw-semibold" style="color: var(--color-text-secondary);">Mã dịch vụ</dt>
+            <dd class="col-7 col-md-9 mb-0 fw-bold tabular-nums" th:text="${item.code}">SYS-BATH</dd>
+
+            <dt class="col-5 col-md-3 fw-semibold" style="color: var(--color-text-secondary);">Tên dịch vụ</dt>
+            <dd class="col-7 col-md-9 mb-0 fw-semibold" th:text="${item.name}">Tắm</dd>
+
+            <dt class="col-5 col-md-3 fw-semibold" style="color: var(--color-text-secondary);">Nguồn danh mục</dt>
+            <dd class="col-7 col-md-9 mb-0">
+                <span th:if="${item.isSystemCatalog()}">Danh mục chuẩn của nền tảng PawCare (chỉ đọc đối với cửa hàng)</span>
+                <span th:if="${item.isCustomizedFromSystem()}"
+                      th:text="'Bản tùy chỉnh của cửa hàng kế thừa từ dịch vụ hệ thống: ' + ${item.parentCatalogName}">Kế thừa</span>
+                <span th:if="${!item.isSystemCatalog() and !item.isCustomizedFromSystem()}">Dịch vụ riêng do cửa hàng tự tạo</span>
+            </dd>
+
+            <dt class="col-5 col-md-3 fw-semibold" style="color: var(--color-text-secondary);">Thời lượng mặc định</dt>
+            <dd class="col-7 col-md-9 mb-0 tabular-nums" th:text="${item.defaultDurationMinutes + ' phút'}">45 phút</dd>
+
+            <dt class="col-5 col-md-3 fw-semibold" style="color: var(--color-text-secondary);">Giá cơ bản (ước tính)</dt>
+            <dd class="col-7 col-md-9 mb-0 tabular-nums fw-semibold" style="color: var(--color-primary-text);"
+                th:text="${#numbers.formatDecimal(item.basePrice, 0, 'COMMA', 0, 'POINT') + ' VNĐ'}">150,000 VNĐ</dd>
+
+            <dt class="col-5 col-md-3 fw-semibold" style="color: var(--color-text-secondary);">Mô tả chi tiết</dt>
+            <dd class="col-7 col-md-9 mb-0" th:text="${item.description != null ? item.description : 'Chưa có mô tả chi tiết.'}">Mô tả</dd>
+        </dl>
+    </div>
+</section>
+</body>
+</html>

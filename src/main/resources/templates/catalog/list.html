@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="catalog-heading">
+    <!-- Page Header -->
+    <div class="paw-page-header mb-4">
+        <div>
+            <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+            <h1 id="catalog-heading" class="paw-page-title mb-1">Danh mục dịch vụ chăm sóc</h1>
+            <p class="paw-page-subtitle mb-0">
+                Sử dụng danh mục dịch vụ chuẩn của nền tảng hoặc tạo, tùy chỉnh thời lượng và giá ước tính riêng cho cửa hàng.
+            </p>
+        </div>
+        <div th:if="${canManageCatalog}">
+            <a th:href="@{/shop/catalog/new}" class="paw-btn paw-btn-primary">
+                + Thêm dịch vụ riêng
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="paw-filter-bar mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="paw-pill-tabs" role="tablist" aria-label="Phạm vi danh mục">
+                <a th:href="@{/shop/catalog(scope='ALL',status=${selectedStatus},keyword=${keyword})}"
+                   class="paw-pill-tab" th:classappend="${selectedScope == 'ALL'} ? ' active'">Tất cả</a>
+                <a th:href="@{/shop/catalog(scope='SYSTEM',status=${selectedStatus},keyword=${keyword})}"
+                   class="paw-pill-tab" th:classappend="${selectedScope == 'SYSTEM'} ? ' active'">Danh mục hệ thống</a>
+                <a th:href="@{/shop/catalog(scope='ORGANIZATION',status=${selectedStatus},keyword=${keyword})}"
+                   class="paw-pill-tab" th:classappend="${selectedScope == 'ORGANIZATION'} ? ' active'">Dịch vụ cửa hàng</a>
+            </div>
+        </div>
+
+        <form th:action="@{/shop/catalog}" method="get" class="row g-3 align-items-end">
+            <input type="hidden" name="scope" th:value="${selectedScope}">
+            <div class="col-12 col-md-6">
+                <label for="catalogKeyword" class="paw-form-label">Tìm kiếm dịch vụ</label>
+                <input id="catalogKeyword" type="text" name="keyword" th:value="${keyword}"
+                       class="paw-input" placeholder="Tìm theo mã, tên hoặc mô tả dịch vụ...">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="catalogStatus" class="paw-form-label">Trạng thái</label>
+                <select id="catalogStatus" name="status" class="paw-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option th:each="st : ${statuses}"
+                            th:value="${st.name()}"
+                            th:text="${st.displayName}"
+                            th:selected="${selectedStatus == st}">Đang hoạt động</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/shop/catalog}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Catalog Table -->
+    <div class="paw-card p-0 overflow-hidden">
+        <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+            <h2 class="h5 mb-0 d-inline-flex align-items-center">
+                Danh sách dịch vụ
+                <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(items)}">0</span>
+            </h2>
+        </div>
+
+        <div th:if="${#lists.isEmpty(items)}" class="p-5 text-center">
+            <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Không tìm thấy dịch vụ phù hợp</p>
+            <p class="mb-3 small" style="color: var(--color-text-secondary);">
+                Thử đổi bộ lọc hoặc tạo dịch vụ riêng cho cửa hàng.
+            </p>
+            <a th:if="${canManageCatalog}" th:href="@{/shop/catalog/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                + Thêm dịch vụ riêng
+            </a>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(items)}" class="table-responsive">
+            <table class="paw-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Dịch vụ</th>
+                    <th>Phân loại</th>
+                    <th>Thời lượng</th>
+                    <th>Giá ước tính</th>
+                    <th>Trạng thái</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${items}">
+                    <td class="fw-bold tabular-nums text-nowrap" style="color: var(--color-primary-text);" th:text="${item.code}">SYS-BATH</td>
+                    <td>
+                        <a th:href="@{/shop/catalog/{id}(id=${item.id})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--color-text-primary);"
+                           th:text="${item.name}">Tắm</a>
+                        <div class="small text-muted" th:if="${item.description != null}" th:text="${item.description}">Mô tả</div>
+                    </td>
+                    <td class="text-nowrap">
+                        <span th:if="${item.isSystemCatalog()}" class="paw-badge paw-badge-primary">Hệ thống</span>
+                        <span th:if="${item.isCustomizedFromSystem()}" class="paw-badge paw-badge-warning"
+                              th:text="'Tùy chỉnh từ: ' + ${item.parentCatalogName}">Tùy chỉnh</span>
+                        <span th:if="${!item.isSystemCatalog() and !item.isCustomizedFromSystem()}" class="paw-badge paw-badge-muted">Riêng của cửa hàng</span>
+                    </td>
+                    <td class="tabular-nums text-nowrap" th:text="${item.defaultDurationMinutes + ' phút'}">45 phút</td>
+                    <td class="tabular-nums fw-semibold text-nowrap"
+                        th:text="${#numbers.formatDecimal(item.basePrice, 0, 'COMMA', 0, 'POINT') + ' đ'}">150,000 đ</td>
+                    <td class="text-nowrap">
+                        <span th:if="${item.isActive()}" class="paw-badge paw-badge-success" th:text="${item.status.displayName}">Đang hoạt động</span>
+                        <span th:if="${!item.isActive()}" class="paw-badge paw-badge-muted" th:text="${item.status.displayName}">Ngừng cung cấp</span>
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                            <a th:href="@{/shop/catalog/{id}(id=${item.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                            <a th:if="${canManageCatalog and item.isSystemCatalog()}"
+                               th:href="@{/shop/catalog/new(fromSystemId=${item.id})}"
+                               class="paw-btn paw-btn-primary paw-btn-sm">Tùy chỉnh</a>
+                            <a th:if="${canManageCatalog and !item.isSystemCatalog()}"
+                               th:href="@{/shop/catalog/{id}/edit(id=${item.id})}"
+                               class="paw-btn paw-btn-secondary paw-btn-sm">Sửa</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="catalog-form-heading">
+    <div class="mx-auto" style="max-width: 760px;">
+        <div class="mb-3">
+            <a th:href="${isEdit ? '/shop/catalog/' + catalogId : '/shop/catalog'}"
+               class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+                &larr; Quay lại
+            </a>
+        </div>
+
+        <div class="paw-card">
+            <div class="mb-4">
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <span class="paw-badge paw-badge-primary" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+                    <span th:if="${systemSource != null}" class="paw-badge paw-badge-warning"
+                          th:text="'Tùy chỉnh từ dịch vụ hệ thống: ' + ${systemSource.name}">Tùy chỉnh</span>
+                </div>
+                <h1 id="catalog-form-heading" class="h3 mb-1"
+                    th:text="${isEdit ? 'Chỉnh sửa dịch vụ cửa hàng' : (systemSource != null ? 'Tùy chỉnh dịch vụ từ hệ thống' : 'Thêm dịch vụ mới cho cửa hàng')}">
+                    Thêm dịch vụ mới
+                </h1>
+                <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                    Thiết lập thời lượng mặc định và giá cơ bản (ước tính). Không ảnh hưởng đến Danh mục hệ thống gốc.
+                </p>
+            </div>
+
+            <form th:action="${isEdit ? '/shop/catalog/' + catalogId + '/edit' : '/shop/catalog'}"
+                  th:object="${catalogForm}"
+                  method="post"
+                  novalidate>
+                <input th:if="${systemSource != null}" type="hidden" name="fromSystemId" th:value="${systemSource.id}">
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label for="catalogCode" class="paw-form-label">Mã dịch vụ <span class="text-danger">*</span></label>
+                        <input id="catalogCode" type="text" th:field="*{code}"
+                               th:classappend="${#fields.hasErrors('code')} ? ' is-invalid'"
+                               class="paw-input text-uppercase" placeholder="VD: SHOP-BATH" maxlength="50" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('code')}" th:errors="*{code}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-8">
+                        <label for="catalogName" class="paw-form-label">Tên dịch vụ <span class="text-danger">*</span></label>
+                        <input id="catalogName" type="text" th:field="*{name}"
+                               th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'"
+                               class="paw-input" placeholder="VD: Tắm thảo dược cao cấp" maxlength="150" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="defaultDurationMinutes" class="paw-form-label">Thời lượng mặc định (phút) <span class="text-danger">*</span></label>
+                        <input id="defaultDurationMinutes" type="number" min="5" max="720" step="5"
+                               th:field="*{defaultDurationMinutes}"
+                               th:classappend="${#fields.hasErrors('defaultDurationMinutes')} ? ' is-invalid'"
+                               class="paw-input tabular-nums" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('defaultDurationMinutes')}" th:errors="*{defaultDurationMinutes}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="basePrice" class="paw-form-label">Giá cơ bản / ước tính (VNĐ) <span class="text-danger">*</span></label>
+                        <input id="basePrice" type="number" min="0" step="1000"
+                               th:field="*{basePrice}"
+                               th:classappend="${#fields.hasErrors('basePrice')} ? ' is-invalid'"
+                               class="paw-input tabular-nums" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('basePrice')}" th:errors="*{basePrice}"></div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="catalogDescription" class="paw-form-label">Mô tả dịch vụ</label>
+                        <textarea id="catalogDescription" rows="3" th:field="*{description}"
+                                  th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                                  class="paw-input" maxlength="1000"
+                                  placeholder="Mô tả quy trình thực hiện, lưu ý hoặc đối tượng thú cưng phù hợp..."></textarea>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
+                    <a th:href="${isEdit ? '/shop/catalog/' + catalogId : '/shop/catalog'}"
+                       class="paw-btn paw-btn-secondary">Hủy</a>
+                    <button type="submit" class="paw-btn paw-btn-primary"
+                            th:text="${isEdit ? 'Lưu thay đổi' : 'Lưu dịch vụ'}">Lưu dịch vụ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+</body>
+</html>
