@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="employee-form-heading">
+    <div class="mx-auto" style="max-width: 760px;">
+        <div class="mb-3">
+            <a th:href="${isEdit ? '/shop/employees/' + employeeId : '/shop/employees'}"
+               class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+                &larr; Quay lại
+            </a>
+        </div>
+
+        <div class="paw-card">
+            <div class="mb-4">
+                <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+                <h1 id="employee-form-heading" class="h3 mb-1"
+                    th:text="${isEdit ? 'Chỉnh sửa hồ sơ nhân viên' : 'Thêm nhân viên mới'}">Thêm nhân viên mới</h1>
+                <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                    Hồ sơ nhân viên hoạt động độc lập; bạn có thể liên kết với tài khoản PawCare sau khi tạo.
+                </p>
+            </div>
+
+            <form th:action="${isEdit ? '/shop/employees/' + employeeId + '/edit' : '/shop/employees'}"
+                  th:object="${employeeForm}"
+                  method="post"
+                  novalidate>
+                <div class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label for="employeeCode" class="paw-form-label">Mã nhân viên <span class="text-danger">*</span></label>
+                        <input id="employeeCode" type="text" th:field="*{employeeCode}"
+                               th:classappend="${#fields.hasErrors('employeeCode')} ? ' is-invalid'"
+                               class="paw-input text-uppercase" placeholder="VD: NV001" maxlength="40" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('employeeCode')}" th:errors="*{employeeCode}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-8">
+                        <label for="fullName" class="paw-form-label">Họ và tên <span class="text-danger">*</span></label>
+                        <input id="fullName" type="text" th:field="*{fullName}"
+                               th:classappend="${#fields.hasErrors('fullName')} ? ' is-invalid'"
+                               class="paw-input" placeholder="VD: Trần Minh Khoa" maxlength="150" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="jobTitle" class="paw-form-label">Chức danh</label>
+                        <select id="jobTitle" th:field="*{jobTitle}"
+                                th:classappend="${#fields.hasErrors('jobTitle')} ? ' is-invalid'"
+                                class="paw-select">
+                            <option value="">-- Chọn chức danh --</option>
+                            <option th:each="title : ${jobTitleOptions}"
+                                    th:value="${title}"
+                                    th:text="${title}">Nhân viên</option>
+                            <option th:if="${employeeForm.jobTitle != null and !employeeForm.jobTitle.isBlank() and !jobTitleOptions.contains(employeeForm.jobTitle)}"
+                                    th:value="${employeeForm.jobTitle}"
+                                    th:text="${employeeForm.jobTitle}">Chức danh hiện tại</option>
+                        </select>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('jobTitle')}" th:errors="*{jobTitle}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="hiredAt" class="paw-form-label">Ngày vào làm</label>
+                        <input id="hiredAt" type="date" th:field="*{hiredAt}" class="paw-input">
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="phone" class="paw-form-label">Số điện thoại</label>
+                        <input id="phone" type="text" th:field="*{phone}"
+                               th:classappend="${#fields.hasErrors('phone')} ? ' is-invalid'"
+                               class="paw-input tabular-nums" placeholder="0901234567" maxlength="30">
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="email" class="paw-form-label">Email liên hệ</label>
+                        <input id="email" type="email" th:field="*{email}"
+                               th:classappend="${#fields.hasErrors('email')} ? ' is-invalid'"
+                               class="paw-input" placeholder="nhanvien@shop.vn" maxlength="180">
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
+                    <a th:href="${isEdit ? '/shop/employees/' + employeeId : '/shop/employees'}"
+                       class="paw-btn paw-btn-secondary">Hủy</a>
+                    <button type="submit" class="paw-btn paw-btn-primary"
+                            th:text="${isEdit ? 'Lưu thay đổi' : 'Tạo hồ sơ nhân viên'}">Tạo hồ sơ nhân viên</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+</body>
+</html>

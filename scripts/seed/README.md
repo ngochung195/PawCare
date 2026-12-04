@@ -2,7 +2,7 @@
 
 ## 1. Kiến trúc dữ liệu & Cơ chế lưu trữ chính thức
 - **Database:** MySQL 8.0 (Local & Render/Aiven Production; ưu tiên viết SQL chuẩn ANSI để dễ tương thích nếu chuyển sang PostgreSQL).
-- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V18`).
+- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V19`).
 - **Incremental Seed Data (chỉ lưu Local, đã loại trừ trong `.gitignore` – không commit lên Git):** Thư mục `scripts/seed/`, đặt tên theo thứ tự `demo-enrichment-v<prompt>.sql`. Trên Git chỉ theo dõi tài liệu `README.md` và các script runner (`.ps1`).
 - **Runner chính thức:** `scripts/run-demo-enrichment.ps1` — tự động chạy tất cả file `scripts/seed/demo-enrichment-*.sql` theo thứ tự tên file.
 - **Backup / Import toàn bộ Local DB (không commit lên Git):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (lưu tại `local-db/pawcare-db/`, đã loại trừ trong `.gitignore`).
@@ -14,7 +14,8 @@
 | **v11** (Prompt 11.1) | `scripts/seed/demo-enrichment-v11.sql` | Sửa thiếu `organization_member_roles`; 1 Pet Shop `PS-PETSPA` (*Pet Salon & Spa*); 3 thành viên Pet Shop (tái sử dụng user cũ); 10 Customer (2 liên kết User, 8 độc lập, 9 `ACTIVE` + 1 `INACTIVE`); 6 Shop Pet; 3 Invite Codes (`ACTIVE`/`EXPIRED`/`REVOKED`); 2 Join Requests (`PENDING`/`REJECTED`). | Flyway `V1`–`V16` + dữ liệu User/Household gốc |
 | **v12** (Prompt 12) | `scripts/seed/demo-enrichment-v12.sql` | Đảm bảo toàn bộ Pet hiện có đều có `pet_ownerships`; bổ sung 1 Pet thuộc `ORGANIZATION` (`Bánh Mì` – `PS-PETSPA`) và 1 Pet có **lịch sử chuyển chủ** (`Sữa`: `ORGANIZATION PS-PETSPA` → `CUSTOMER Đặng Mỹ Linh`, gồm 1 bản ghi lịch sử đã đóng `end_at` + 1 bản ghi chủ mới đang hoạt động). | Flyway `V17` + `v11` |
 | **v13** (Prompt 13) | `scripts/seed/demo-enrichment-v13.sql` | Đảm bảo toàn bộ Pet hiện có đều có `organization_pet_links` (`MANAGED_BY_HOUSEHOLD`/`FULL`, `SERVICED_BY_SHOP`/`SERVICE_BASIC`, `OWNED_BY_RETAIL`/`FULL`); bổ sung 1 liên kết xuyên tổ chức `ACTIVE` (Pet thuộc Household sử dụng dịch vụ tại `PS-PETSPA` kèm dị ứng & lưu ý chia sẻ có kiểm soát) và 1 liên kết lịch sử `INACTIVE` đã ngừng (`ended_at`). | Flyway `V18` + `v12` |
-| **v14+** (Từ Prompt 14) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v13` trở đi. | File Seed các Prompt trước |
+| **v14** (Prompt 14) | `scripts/seed/demo-enrichment-v14.sql` | Bổ sung 5 hồ sơ nhân viên cho `PS-PETSPA`: 2 nhân viên liên kết tài khoản User & `organization_member` kế thừa từ `v11` (`NV-001`, `NV-002`), 2 nhân viên độc lập chưa có tài khoản (`NV-003` `ACTIVE`, `NV-004` `ON_LEAVE`), và 1 nhân viên đã nghỉ việc (`NV-005` `RESIGNED` có `resigned_at`). | Flyway `V19` + `v11` |
+| **v15+** (Từ Prompt 15) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v14` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:

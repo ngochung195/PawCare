@@ -65,6 +65,14 @@
                     </svg>
                     <span>Khách hàng</span>
                 </a>
+                <a th:if="${currentPermissions != null and currentPermissions.contains('EMPLOYEE_VIEW')}"
+                   th:href="@{/shop/employees}" class="paw-nav-link" data-nav-prefix="/shop/employees">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="9" cy="12" r="2"/>
+                        <path d="M15 10h3"/><path d="M15 14h3"/>
+                    </svg>
+                    <span>Nhân viên</span>
+                </a>
                 <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
                    th:href="@{/workspace/invite-codes}" class="paw-nav-link" data-nav-prefix="/workspace/invite-codes">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -225,6 +233,8 @@
                         <a th:href="@{/shop/dashboard}" class="paw-mobile-nav-link" data-nav-prefix="/shop/dashboard">Tổng quan cửa hàng</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('CUSTOMER_VIEW')}"
                            th:href="@{/shop/customers}" class="paw-mobile-nav-link" data-nav-prefix="/shop/customers">Khách hàng</a>
+                        <a th:if="${currentPermissions != null and currentPermissions.contains('EMPLOYEE_VIEW')}"
+                           th:href="@{/shop/employees}" class="paw-mobile-nav-link" data-nav-prefix="/shop/employees">Nhân viên</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
                            th:href="@{/workspace/invite-codes}" class="paw-mobile-nav-link" data-nav-prefix="/workspace/invite-codes">Quản lý mã mời</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"

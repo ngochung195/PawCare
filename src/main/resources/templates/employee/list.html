@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="employees-heading">
+    <!-- Page Header -->
+    <div class="paw-page-header mb-4">
+        <div>
+            <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+            <h1 id="employees-heading" class="paw-page-title mb-1">Quản lý nhân viên</h1>
+            <p class="paw-page-subtitle mb-0">
+                Quản lý hồ sơ nhân sự độc lập với tài khoản đăng nhập, liên kết thành viên và theo dõi trạng thái làm việc.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2" th:if="${canManageEmployee}">
+            <a th:href="@{/shop/employees/new}" class="paw-btn paw-btn-primary">
+                + Thêm nhân viên
+            </a>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <form th:action="@{/shop/employees}" method="get" class="paw-filter-bar mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6">
+                <label for="employeeKeyword" class="paw-form-label">Tìm kiếm</label>
+                <input id="employeeKeyword" type="text" name="keyword" th:value="${keyword}"
+                       class="paw-input" placeholder="Tìm theo mã NV, họ tên, SĐT, email hoặc chức danh...">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="employeeStatus" class="paw-form-label">Trạng thái</label>
+                <select id="employeeStatus" name="status" class="paw-select">
+                    <option value="" th:selected="${selectedStatus == null}">Tất cả trạng thái</option>
+                    <option th:each="st : ${statuses}"
+                            th:value="${st.name()}"
+                            th:text="${st.displayName}"
+                            th:selected="${selectedStatus == st}">Đang làm việc</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-grow-1">Lọc</button>
+                <a th:href="@{/shop/employees}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Employee Table -->
+    <div class="paw-card p-0 overflow-hidden">
+        <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h2 class="h5 mb-0 d-inline-flex align-items-center">
+                Danh sách nhân viên
+                <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(employees)}">0</span>
+            </h2>
+        </div>
+
+        <div th:if="${#lists.isEmpty(employees)}" class="p-5 text-center">
+            <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có hồ sơ nhân viên nào phù hợp</p>
+            <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                Bạn có thể tạo hồ sơ nhân viên ngay cả khi họ chưa đăng ký tài khoản PawCare.
+            </p>
+            <a th:if="${canManageEmployee}" th:href="@{/shop/employees/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                + Thêm nhân viên đầu tiên
+            </a>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(employees)}" class="table-responsive">
+            <table class="paw-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Mã NV</th>
+                    <th>Họ và tên</th>
+                    <th>Chức danh</th>
+                    <th>Liên hệ</th>
+                    <th>Tài khoản PawCare</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="emp : ${employees}">
+                    <td class="fw-bold tabular-nums text-nowrap" style="color: var(--color-primary-text);" th:text="${emp.employeeCode}">NV001</td>
+                    <td>
+                        <a th:href="@{/shop/employees/{id}(id=${emp.id})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--color-text-primary);"
+                           th:text="${emp.fullName}">Nguyễn Văn A</a>
+                        <div class="small text-muted" th:if="${emp.hiredAt != null}">
+                            Vào làm: <span class="tabular-nums" th:text="${#temporals.format(emp.hiredAt, 'dd/MM/yyyy')}">01/01/2026</span>
+                        </div>
+                    </td>
+                    <td th:text="${emp.jobTitle != null ? emp.jobTitle : '—'}">Chuyên viên cắt tỉa lông</td>
+                    <td class="small">
+                        <div class="tabular-nums" th:text="${emp.phone != null ? emp.phone : '—'}">0901234567</div>
+                        <div class="text-muted" th:if="${emp.email != null}" th:text="${emp.email}">email@shop.vn</div>
+                    </td>
+                    <td>
+                        <span th:if="${emp.hasLinkedUser()}" class="paw-badge paw-badge-primary" th:text="${emp.linkedUserEmail}">user@email.com</span>
+                        <span th:if="${!emp.hasLinkedUser()}" class="paw-badge paw-badge-muted">Chưa liên kết</span>
+                    </td>
+                    <td class="text-nowrap">
+                        <span th:if="${emp.employmentStatus.name() == 'ACTIVE'}" class="paw-badge paw-badge-success" th:text="${emp.employmentStatus.displayName}">Đang làm việc</span>
+                        <span th:if="${emp.employmentStatus.name() == 'ON_LEAVE'}" class="paw-badge paw-badge-warning" th:text="${emp.employmentStatus.displayName}">Tạm nghỉ phép</span>
+                        <span th:if="${emp.employmentStatus.name() == 'RESIGNED'}" class="paw-badge paw-badge-muted" th:text="${emp.employmentStatus.displayName}">Đã nghỉ việc</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <div class="d-inline-flex align-items-center gap-1">
+                            <a th:href="@{/shop/employees/{id}(id=${emp.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                            <a th:if="${canManageEmployee and !emp.isResigned()}"
+                               th:href="@{/shop/employees/{id}/edit(id=${emp.id})}"
+                               class="paw-btn paw-btn-secondary paw-btn-sm">Sửa</a>
+                            <button th:if="${canManageEmployee}"
+                                    type="button"
+                                    class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#pawConfirmModal"
+                                    data-confirm-title="Xóa hồ sơ nhân viên"
+                                    th:attr="data-confirm-message='Bạn có chắc chắn muốn xóa hồ sơ nhân viên ' + ${emp.fullName} + ' (' + ${emp.employeeCode} + ')? Nếu nhân viên đã có lịch sử công việc, hệ thống sẽ không cho xóa để bảo toàn dữ liệu.',
+                                             data-confirm-action=@{/shop/employees/{id}/delete(id=${emp.id})}"
+                                    data-confirm-submit="Xóa hồ sơ">
+                                Xóa
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>
