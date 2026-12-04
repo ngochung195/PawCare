@@ -16,6 +16,7 @@ import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.customer.dto.CustomerSummaryDto;
 import com.pawcare.customer.entity.CustomerStatus;
 import com.pawcare.customer.service.CustomerService;
+import com.pawcare.execution.service.CarePhotoService;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.entity.PetStatus;
@@ -55,6 +56,7 @@ public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final AppointmentStaffService appointmentStaffService;
+    private final CarePhotoService carePhotoService;
     private final CustomerService customerService;
     private final CareTaskCatalogService catalogService;
     private final PetRepository petRepository;
@@ -64,6 +66,7 @@ public class AppointmentController {
     public AppointmentController(
             AppointmentService appointmentService,
             AppointmentStaffService appointmentStaffService,
+            CarePhotoService carePhotoService,
             CustomerService customerService,
             CareTaskCatalogService catalogService,
             PetRepository petRepository,
@@ -72,6 +75,7 @@ public class AppointmentController {
     ) {
         this.appointmentService = appointmentService;
         this.appointmentStaffService = appointmentStaffService;
+        this.carePhotoService = carePhotoService;
         this.customerService = customerService;
         this.catalogService = catalogService;
         this.petRepository = petRepository;
@@ -220,6 +224,9 @@ public class AppointmentController {
         model.addAttribute("historyStaffAssignments", historyStaffAssignments);
         model.addAttribute("staffAvailability", staffAvailability);
         model.addAttribute("staffRoles", StaffAssignmentRole.values());
+        model.addAttribute("carePhotos", carePhotoService.listPhotosForAppointment(
+                currentUser.getUserId(), shop.organizationId(), id
+        ));
         return "appointment/detail";
     }
 

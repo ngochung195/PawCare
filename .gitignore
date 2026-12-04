@@ -18,6 +18,7 @@ docs/
 logs/
 tmp/
 uploads/
+uploads-private/
 
 # IDE and operating system
 .idea/

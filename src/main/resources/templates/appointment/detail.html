@@ -378,6 +378,37 @@
             </div>
         </div>
     </div>
+
+    <!-- Care Photos Preview (Prompt 21) -->
+    <div th:if="${carePhotos != null and !#lists.isEmpty(carePhotos)}" class="paw-card p-0 overflow-hidden mt-4">
+        <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <h2 class="h5 mb-0 d-inline-flex align-items-center gap-2">
+                    Ảnh chăm sóc dịch vụ
+                    <span class="paw-badge tabular-nums" th:text="${#lists.size(carePhotos)}">0</span>
+                </h2>
+                <div class="small" style="color: var(--color-text-secondary);">Ảnh riêng tư được bảo vệ theo quyền cửa hàng.</div>
+            </div>
+            <a th:href="@{/shop/execution/{id}(id=${appointment.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Quản lý ảnh &rarr;</a>
+        </div>
+        <div class="p-4">
+            <div class="row g-3">
+                <div class="col-6 col-md-3" th:each="photo : ${carePhotos}">
+                    <div class="border rounded-3 overflow-hidden">
+                        <div class="ratio ratio-4x3" style="background: #F4EFEA;">
+                            <img th:src="@{${photo.protectedContentUrl}}" th:alt="${photo.imageType.displayName}" class="w-100 h-100 object-fit-cover" loading="lazy">
+                        </div>
+                        <div class="p-2 small d-flex align-items-center justify-content-between gap-1">
+                            <span th:if="${photo.imageType.name() == 'BEFORE'}" class="paw-badge paw-badge-warning" th:text="${photo.imageType.displayName}">Trước</span>
+                            <span th:if="${photo.imageType.name() == 'AFTER'}" class="paw-badge paw-badge-success" th:text="${photo.imageType.displayName}">Sau</span>
+                            <span th:if="${photo.imageType.name() == 'OTHER'}" class="paw-badge paw-badge-muted" th:text="${photo.imageType.displayName}">Khác</span>
+                            <span class="text-muted text-truncate" th:text="${photo.uploadedByName}">NV</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 </body>
 </html>

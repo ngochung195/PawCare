@@ -5,7 +5,9 @@ import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.execution.dto.AdHocStepForm;
 import com.pawcare.execution.dto.AppointmentExecutionDto;
 import com.pawcare.execution.dto.TodayExecutionItemDto;
+import com.pawcare.execution.entity.CarePhotoType;
 import com.pawcare.execution.service.CareExecutionService;
+import com.pawcare.execution.service.CarePhotoService;
 import com.pawcare.security.ActiveOrganizationResolver;
 import com.pawcare.security.CustomUserDetails;
 import com.pawcare.security.OrganizationContext;
@@ -31,13 +33,16 @@ import java.util.Optional;
 public class CareExecutionController {
 
     private final CareExecutionService careExecutionService;
+    private final CarePhotoService carePhotoService;
     private final ActiveOrganizationResolver activeOrganizationResolver;
 
     public CareExecutionController(
             CareExecutionService careExecutionService,
+            CarePhotoService carePhotoService,
             ActiveOrganizationResolver activeOrganizationResolver
     ) {
         this.careExecutionService = careExecutionService;
+        this.carePhotoService = carePhotoService;
         this.activeOrganizationResolver = activeOrganizationResolver;
     }
 
@@ -91,6 +96,10 @@ public class CareExecutionController {
             model.addAttribute("pageTitle", "Thực hiện lịch hẹn #" + appointmentId + " – PawCare");
             model.addAttribute("workspace", shop);
             model.addAttribute("execution", execution);
+            model.addAttribute("carePhotos", carePhotoService.listPhotosForAppointment(
+                    currentUser.getUserId(), shop.organizationId(), appointmentId
+            ));
+            model.addAttribute("photoTypes", CarePhotoType.values());
             model.addAttribute("adHocStepForm", new AdHocStepForm());
             return "execution/detail";
         } catch (BusinessRuleException ex) {

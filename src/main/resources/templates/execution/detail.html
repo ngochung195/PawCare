@@ -221,6 +221,96 @@
                 </form>
             </div>
         </div>
+
+        <!-- Protected Care Photos Section (Prompt 21) -->
+        <div class="paw-card p-0 overflow-hidden mb-4">
+            <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h2 class="h5 mb-0 d-inline-flex align-items-center gap-2">
+                        Ảnh chăm sóc (Trước / Sau / Khác)
+                        <span class="paw-badge tabular-nums" th:text="${carePhotos != null ? #lists.size(carePhotos) : 0}">0</span>
+                    </h2>
+                    <div class="small" style="color: var(--color-text-secondary);">
+                        Ảnh được lưu trữ riêng tư, chỉ hiển thị qua endpoint có kiểm tra quyền cửa hàng. Chỉ chấp nhận JPEG, PNG, WebP (tối đa 5 MB).
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Form -->
+            <div th:if="${execution.canOperate and execution.appointment.status.name() != 'CANCELLED' and execution.appointment.status.name() != 'NO_SHOW'}"
+                 class="p-3 p-md-4 border-bottom" style="background: #FAF8F5;">
+                <form th:action="@{/shop/execution/{aid}/photos(aid=${execution.appointment.id})}"
+                      method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    <div class="col-12 col-md-3">
+                        <label for="photoType" class="paw-form-label small mb-1">Loại ảnh</label>
+                        <select id="photoType" name="imageType" class="paw-select">
+                            <option th:each="t : ${photoTypes}" th:value="${t.name()}" th:text="${t.displayName}">Trước khi làm</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label for="photoStepId" class="paw-form-label small mb-1">Gắn với bước (tùy chọn)</label>
+                        <select id="photoStepId" name="careStepInstanceId" class="paw-select">
+                            <option value="">-- Ảnh chung của lịch hẹn --</option>
+                            <th:block th:each="task : ${execution.tasks}">
+                                <option th:each="st : ${task.steps}"
+                                        th:value="${st.id}"
+                                        th:text="${task.taskNameSnapshot + ' · Bước ' + st.stepOrder + ': ' + st.titleSnapshot}">Bước</option>
+                            </th:block>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label for="photoFile" class="paw-form-label small mb-1">Chọn tệp ảnh</label>
+                        <input id="photoFile" type="file" name="file" accept="image/jpeg,image/png,image/webp" class="paw-input" required>
+                    </div>
+                    <div class="col-12 col-md-2 d-grid">
+                        <button type="submit" class="paw-btn paw-btn-primary">Tải ảnh lên</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Gallery -->
+            <div th:if="${carePhotos == null or #lists.isEmpty(carePhotos)}" class="p-4 text-center small" style="color: var(--color-text-secondary);">
+                Chưa có ảnh chăm sóc nào được tải lên cho lịch hẹn này.
+            </div>
+
+            <div th:unless="${carePhotos == null or #lists.isEmpty(carePhotos)}" class="p-3 p-md-4">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6 col-md-4" th:each="photo : ${carePhotos}">
+                        <div class="border rounded-3 overflow-hidden h-100 d-flex flex-column" style="background: #FFFFFF;">
+                            <div class="ratio ratio-4x3" style="background: #F4EFEA;">
+                                <img th:src="@{${photo.protectedContentUrl}}"
+                                     th:alt="${photo.imageType.displayName + ' - ' + photo.originalFilename}"
+                                     class="w-100 h-100 object-fit-cover"
+                                     loading="lazy">
+                            </div>
+                            <div class="p-3 small flex-grow-1 d-flex flex-column justify-content-between gap-2">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
+                                        <span th:if="${photo.imageType.name() == 'BEFORE'}" class="paw-badge paw-badge-warning" th:text="${photo.imageType.displayName}">Trước</span>
+                                        <span th:if="${photo.imageType.name() == 'AFTER'}" class="paw-badge paw-badge-success" th:text="${photo.imageType.displayName}">Sau</span>
+                                        <span th:if="${photo.imageType.name() == 'OTHER'}" class="paw-badge paw-badge-muted" th:text="${photo.imageType.displayName}">Khác</span>
+                                        <span class="text-muted tabular-nums" th:text="${photo.storageProvider}">LOCAL</span>
+                                    </div>
+                                    <div th:if="${photo.stepTitle != null}" class="fw-semibold" style="color: var(--color-text-primary);"
+                                         th:text="${photo.stepTitle}">Bước</div>
+                                    <div class="text-muted text-truncate" th:title="${photo.originalFilename}" th:text="${photo.originalFilename}">photo.jpg</div>
+                                    <div class="text-muted tabular-nums">
+                                        <span th:text="${photo.uploadedByName}">Nhân viên</span>
+                                        &middot;
+                                        <span th:text="${#temporals.format(photo.uploadedAt.atZone(T(java.time.ZoneId).systemDefault()), 'HH:mm dd/MM')}">09:30</span>
+                                    </div>
+                                </div>
+                                <form th:if="${execution.canOperate and (execution.appointment.status.name() != 'COMPLETED' or execution.canSkipRequired)}"
+                                      th:action="@{/shop/execution/{aid}/photos/{pid}/delete(aid=${execution.appointment.id}, pid=${photo.id})}"
+                                      method="post" class="d-grid">
+                                    <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Xóa ảnh</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </section>
 </body>

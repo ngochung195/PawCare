@@ -15,6 +15,9 @@ pawcare:
   scheduler:
     enabled: false
   storage:
+    provider: LOCAL
     upload-dir: ${java.io.tmpdir}/pawcare-test-uploads
+    private-dir: ${java.io.tmpdir}/pawcare-test-uploads-private
+    max-photo-size-bytes: 5242880
   thymeleaf:
     cache: false
