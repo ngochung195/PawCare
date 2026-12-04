@@ -22,7 +22,8 @@
 | **v19** (Prompt 19) | `scripts/seed/demo-enrichment-v19.sql` | Phân công nhân viên (`appointment_staff`) cho các lịch hẹn kế thừa từ `v18`: `NV-001` (`PRIMARY` lịch hoàn thành & đang thực hiện), `NV-002` (`ASSISTANT` đa nhân viên & `PRIMARY` lịch đã xác nhận), và 1 bản ghi lịch sử đổi nhân viên `NV-003` (`UNASSIGNED` có `unassigned_at`); giữ lịch `PENDING` chưa phân công để kiểm thử phân công mới. | Flyway `V25` + `v14`, `v18` |
 | **v20** (Prompt 20) | `scripts/seed/demo-enrichment-v20.sql` | Sao chép snapshot bước thực hiện (`care_step_instances`) cho các lịch hẹn kế thừa từ `v18` & `v17`: đủ 4 trạng thái (`COMPLETED`, `IN_PROGRESS`, `PENDING`, `SKIPPED` có duyệt quản lý) cùng 1 bước phát sinh `is_ad_hoc = TRUE` (*Gỡ rối lông vùng sau tai*). | Flyway `V26` + `v17`, `v18`, `v19` |
 | **v21** (Prompt 21) | `scripts/seed/demo-enrichment-v21.sql` | Bổ sung 3 bản ghi ảnh chăm sóc (`care_photos`, `storage_provider = 'LOCAL'`, loại `BEFORE` và `AFTER`) gắn với lịch hẹn `COMPLETED` & `IN_PROGRESS` kế thừa từ `v18` và bước từ `v20`. | Flyway `V27` + `v18`, `v20` |
-| **v22+** (Từ Prompt 22) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v21` trở đi. | File Seed các Prompt trước |
+| **v22** (Prompt 22) | `scripts/seed/demo-enrichment-v22.sql` | Không tạo bảng mới; bổ sung thêm 1 lượt chăm sóc lịch sử `COMPLETED` (7 ngày trước) cho cùng Pet của khách `0903100001` (gồm task `SYS-BATH`, nhân viên `NV-002`, 7 bước hoàn thành và ảnh `BEFORE`/`AFTER`) để kiểm thử đa lượt trong **Pet Care History** & **Care Journal**. | `v18`, `v20`, `v21` |
+| **v23+** (Từ Prompt 23) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v22` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:

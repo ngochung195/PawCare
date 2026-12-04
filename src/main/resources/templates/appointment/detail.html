@@ -42,6 +42,8 @@
                 <a th:if="${appointment.status.name() == 'CONFIRMED' or appointment.status.name() == 'IN_PROGRESS' or appointment.status.name() == 'COMPLETED'}"
                    th:href="@{/shop/execution/{id}(id=${appointment.id})}"
                    class="paw-btn paw-btn-primary paw-btn-sm">Checklist thực hiện</a>
+                <a th:href="@{/shop/journal/{id}(id=${appointment.id})}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Nhật ký chăm sóc</a>
 
                 <th:block th:if="${canManageAppointment}">
                 <a th:if="${appointment.isEditable()}"

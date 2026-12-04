@@ -92,4 +92,14 @@ public interface AppointmentStaffRepository extends JpaRepository<AppointmentSta
             @Param("organizationId") Long organizationId,
             @Param("userId") Long userId
     );
+
+    @Query("""
+            SELECT ast FROM AppointmentStaff ast
+            JOIN FETCH ast.employee e
+            WHERE ast.appointment.id IN :appointmentIds
+              AND ast.status = com.pawcare.appointment.entity.AppointmentStaffStatus.ACTIVE
+            ORDER BY CASE WHEN ast.assignmentRole = com.pawcare.appointment.entity.StaffAssignmentRole.PRIMARY THEN 0 ELSE 1 END,
+                     ast.id ASC
+            """)
+    List<AppointmentStaff> findActiveByAppointmentIds(@Param("appointmentIds") Collection<Long> appointmentIds);
 }

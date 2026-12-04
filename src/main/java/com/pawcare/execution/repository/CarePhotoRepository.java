@@ -5,10 +5,23 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface CarePhotoRepository extends JpaRepository<CarePhoto, Long> {
+
+    @Query("""
+            SELECT p.appointment.id, p.imageType, COUNT(p)
+            FROM CarePhoto p
+            WHERE p.organization.id = :organizationId
+              AND p.appointment.id IN :appointmentIds
+            GROUP BY p.appointment.id, p.imageType
+            """)
+    List<Object[]> countByAppointmentIdsAndImageType(
+            @Param("organizationId") Long organizationId,
+            @Param("appointmentIds") Collection<Long> appointmentIds
+    );
 
     @Query("""
             SELECT p FROM CarePhoto p

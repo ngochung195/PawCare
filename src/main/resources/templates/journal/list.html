@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="journal-list-heading">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Cửa hàng thú cưng</span>
+            <h1 id="journal-list-heading" class="h2 mb-1">Nhật ký chăm sóc thú cưng</h1>
+            <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                Tổng hợp lịch sử dịch vụ, bước đã hoàn thành, nhân viên phụ trách và ảnh Trước / Sau trong phạm vi cửa hàng.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/shop/execution}" class="paw-btn paw-btn-secondary paw-btn-sm">Công việc hôm nay</a>
+            <a th:href="@{/shop/appointments}" class="paw-btn paw-btn-primary paw-btn-sm">Danh sách lịch hẹn</a>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <form th:action="@{/shop/journal}" method="get" class="paw-filter-bar mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label for="jFromDate" class="paw-form-label small mb-1">Từ ngày</label>
+                <input id="jFromDate" type="date" name="fromDate"
+                       th:value="${fromDate != null ? #temporals.format(fromDate, 'yyyy-MM-dd') : ''}"
+                       class="paw-input">
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="jToDate" class="paw-form-label small mb-1">Đến ngày</label>
+                <input id="jToDate" type="date" name="toDate"
+                       th:value="${toDate != null ? #temporals.format(toDate, 'yyyy-MM-dd') : ''}"
+                       class="paw-input">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="jCatalog" class="paw-form-label small mb-1">Dịch vụ</label>
+                <select id="jCatalog" name="catalogId" class="paw-select">
+                    <option value="">Tất cả dịch vụ</option>
+                    <option th:each="cat : ${catalogOptions}"
+                            th:value="${cat.id}"
+                            th:selected="${selectedCatalogId != null and selectedCatalogId == cat.id}"
+                            th:text="${cat.name}">Dịch vụ</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="jEmployee" class="paw-form-label small mb-1">Nhân viên</label>
+                <select id="jEmployee" name="employeeId" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="emp : ${employeeOptions}"
+                            th:value="${emp.id}"
+                            th:selected="${selectedEmployeeId != null and selectedEmployeeId == emp.id}"
+                            th:text="${emp.fullName}">Nhân viên</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="jStatus" class="paw-form-label small mb-1">Trạng thái</label>
+                <select id="jStatus" name="status" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="st : ${statuses}"
+                            th:value="${st.name()}"
+                            th:selected="${selectedStatus == st}"
+                            th:text="${st.displayName}">Trạng thái</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-1 d-flex gap-1">
+                <button type="submit" class="paw-btn paw-btn-primary w-100">Lọc</button>
+            </div>
+        </div>
+        <div class="mt-2 text-end" th:if="${fromDate != null or toDate != null or selectedCatalogId != null or selectedEmployeeId != null or selectedStatus != null}">
+            <a th:href="@{/shop/journal}" class="small fw-semibold text-decoration-none" style="color: var(--color-primary-text);">Xóa bộ lọc</a>
+        </div>
+    </form>
+
+    <!-- Empty State -->
+    <div th:if="${#lists.isEmpty(entries)}" class="paw-card text-center py-5">
+        <h2 class="h5 mb-2">Chưa có bản ghi nhật ký phù hợp</h2>
+        <p class="small mb-0" style="color: var(--color-text-secondary);">
+            Hãy thử điều chỉnh bộ lọc ngày, dịch vụ, nhân viên hoặc trạng thái.
+        </p>
+    </div>
+
+    <!-- Responsive Journal Table -->
+    <div th:unless="${#lists.isEmpty(entries)}" class="paw-card p-0 overflow-hidden">
+        <div class="table-responsive">
+            <table class="paw-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Ngày giờ</th>
+                    <th>Thú cưng &amp; Khách hàng</th>
+                    <th>Dịch vụ</th>
+                    <th>Nhân viên</th>
+                    <th>Tiến độ &amp; Ảnh</th>
+                    <th>Trạng thái</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="e : ${entries}">
+                    <td class="text-nowrap small tabular-nums">
+                        <div class="fw-semibold" th:text="${#temporals.format(e.startAt, 'dd/MM/yyyy')}">04/12/2026</div>
+                        <div class="text-muted">
+                            <span th:text="${#temporals.format(e.startAt, 'HH:mm')}">09:00</span>
+                            &ndash;
+                            <span th:text="${#temporals.format(e.endAt, 'HH:mm')}">10:05</span>
+                            (<span th:text="${e.totalDurationMinutes + 'p'}">65p</span>)
+                        </div>
+                    </td>
+                    <td>
+                        <a th:href="@{/shop/journal/pets/{pid}(pid=${e.petId})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--color-primary-text);"
+                           th:text="${e.petName}">Mochi</a>
+                        <span class="small text-muted" th:text="'(' + ${e.petSpeciesName} + ')'">(Chó)</span>
+                        <div class="small text-muted" th:text="${e.customerName}">Khách hàng</div>
+                    </td>
+                    <td class="small">
+                        <div class="d-flex flex-wrap gap-1">
+                            <span th:each="svc : ${e.serviceNames}" class="paw-badge paw-badge-muted" th:text="${svc}">Tắm</span>
+                        </div>
+                    </td>
+                    <td class="small">
+                        <span th:if="${#lists.isEmpty(e.staffNames)}" class="text-muted">Chưa phân công</span>
+                        <span th:unless="${#lists.isEmpty(e.staffNames)}" th:text="${#strings.listJoin(e.staffNames, ', ')}">Nhân viên</span>
+                    </td>
+                    <td class="small text-nowrap tabular-nums">
+                        <div>
+                            Bước: <strong th:text="${e.completedSteps + '/' + e.totalSteps}">3/3</strong>
+                        </div>
+                        <div class="text-muted">
+                            Ảnh: <span th:text="${e.beforePhotoCount + ' Trước · ' + e.afterPhotoCount + ' Sau'}">1 Trước · 1 Sau</span>
+                        </div>
+                    </td>
+                    <td class="text-nowrap">
+                        <span th:if="${e.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${e.status.displayName}">Hoàn thành</span>
+                        <span th:if="${e.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-primary" th:text="${e.status.displayName}">Đang thực hiện</span>
+                        <span th:if="${e.status.name() == 'CONFIRMED'}" class="paw-badge paw-badge-primary" th:text="${e.status.displayName}">Đã xác nhận</span>
+                        <span th:if="${e.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${e.status.displayName}">Chờ xác nhận</span>
+                        <span th:if="${e.status.name() == 'CANCELLED' or e.status.name() == 'NO_SHOW'}" class="paw-badge paw-badge-muted" th:text="${e.status.displayName}">Đã hủy</span>
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <div class="d-inline-flex gap-1">
+                            <a th:href="@{/shop/journal/{id}(id=${e.appointmentId})}" class="paw-btn paw-btn-primary paw-btn-sm">Chi tiết</a>
+                            <a th:href="@{/shop/journal/pets/{pid}(pid=${e.petId})}" class="paw-btn paw-btn-secondary paw-btn-sm">Lịch sử Pet</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>

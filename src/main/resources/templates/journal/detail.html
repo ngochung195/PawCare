@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="journal-detail-heading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <a th:href="@{/shop/journal}" class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại Nhật ký chăm sóc
+        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/shop/journal/pets/{pid}(pid=${journal.appointment.petId})}"
+               class="paw-btn paw-btn-secondary paw-btn-sm">Lịch sử chăm sóc của <span th:text="${journal.appointment.petName}">Pet</span></a>
+            <a th:href="@{/shop/appointments/{id}(id=${journal.appointment.id})}"
+               class="paw-btn paw-btn-secondary paw-btn-sm">Xem lịch hẹn</a>
+        </div>
+    </div>
+
+    <!-- Header Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary tabular-nums" th:text="'Nhật ký #' + ${journal.appointment.id}">#1</span>
+                    <span th:if="${journal.appointment.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${journal.appointment.status.displayName}">Hoàn thành</span>
+                    <span th:if="${journal.appointment.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-primary" th:text="${journal.appointment.status.displayName}">Đang thực hiện</span>
+                    <span th:if="${journal.appointment.status.name() == 'CONFIRMED'}" class="paw-badge paw-badge-primary" th:text="${journal.appointment.status.displayName}">Đã xác nhận</span>
+                    <span th:if="${journal.appointment.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${journal.appointment.status.displayName}">Chờ xác nhận</span>
+                    <span th:if="${journal.appointment.status.name() == 'CANCELLED' or journal.appointment.status.name() == 'NO_SHOW'}" class="paw-badge paw-badge-muted" th:text="${journal.appointment.status.displayName}">Đã hủy</span>
+                </div>
+                <h1 id="journal-detail-heading" class="h2 mb-1">
+                    <span th:text="${journal.appointment.petName}">Mochi</span>
+                    <span class="h5 fw-normal text-muted" th:text="'(' + ${journal.appointment.petSpeciesName} + (${journal.appointment.petBreed != null ? ' · ' + journal.appointment.petBreed : ''}) + ')'"></span>
+                </h1>
+                <div class="small tabular-nums" style="color: var(--color-text-secondary);">
+                    Khách hàng: <strong style="color: var(--color-text-primary);" th:text="${journal.appointment.customerName}">Khách hàng</strong>
+                    (<span th:text="${journal.appointment.customerPhone}">090...</span>)
+                    &middot;
+                    Thời gian: <strong style="color: var(--color-text-primary);"
+                                       th:text="${#temporals.format(journal.appointment.startAt, 'HH:mm dd/MM/yyyy')}">09:00</strong>
+                    &rarr;
+                    <strong style="color: var(--color-text-primary);"
+                            th:text="${#temporals.format(journal.appointment.endAt, 'HH:mm')}">10:05</strong>
+                    (<span th:text="${journal.appointment.totalDurationMinutes + ' phút'}">65 phút</span>)
+                </div>
+            </div>
+
+            <div class="text-end small">
+                <div class="text-muted">Bước hoàn thành</div>
+                <div class="h4 mb-0 tabular-nums" style="color: var(--color-primary-text);"
+                     th:text="${journal.completedSteps + '/' + journal.totalSteps}">3/3</div>
+            </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center gap-2 small">
+            <span style="color: var(--color-text-secondary);">Nhân viên phụ trách:</span>
+            <span th:if="${#lists.isEmpty(journal.staffMembers)}" class="text-muted">Chưa phân công</span>
+            <span th:each="st : ${journal.staffMembers}" class="paw-badge paw-badge-muted">
+                <span th:text="${st.employeeName}">Nhân viên</span>
+                (<span th:text="${st.assignmentRole.displayName}">Chính</span>)
+            </span>
+        </div>
+
+        <div th:if="${journal.appointment.notes != null}" class="mt-2 small" style="color: var(--color-text-secondary);">
+            <strong>Ghi chú lịch hẹn:</strong> <span th:text="${journal.appointment.notes}">Ghi chú</span>
+        </div>
+    </div>
+
+    <!-- Before / After Comparison Gallery -->
+    <div class="paw-card p-0 overflow-hidden mb-4">
+        <div class="p-4 border-bottom">
+            <h2 class="h5 mb-1">Thư viện ảnh Trước &amp; Sau (Before / After Gallery)</h2>
+            <div class="small" style="color: var(--color-text-secondary);">
+                Tất cả ảnh được bảo vệ theo quyền cửa hàng — chỉ hiển thị trong phạm vi được phép.
+            </div>
+        </div>
+
+        <div th:if="${!journal.hasBeforeAfterComparison() and #lists.isEmpty(journal.otherPhotos)}"
+             class="p-4 text-center small" style="color: var(--color-text-secondary);">
+            Chưa có ảnh Trước / Sau nào cho lần chăm sóc này.
+        </div>
+
+        <div th:if="${journal.hasBeforeAfterComparison() or !#lists.isEmpty(journal.otherPhotos)}" class="p-4">
+            <div class="row g-4">
+                <!-- BEFORE Column -->
+                <div class="col-12 col-md-6">
+                    <h3 class="h6 mb-2 d-flex align-items-center gap-2">
+                        <span class="paw-badge paw-badge-warning">Trước khi làm (BEFORE)</span>
+                        <span class="small text-muted tabular-nums" th:text="${#lists.size(journal.beforePhotos) + ' ảnh'}">0 ảnh</span>
+                    </h3>
+                    <div th:if="${#lists.isEmpty(journal.beforePhotos)}" class="p-3 rounded-3 text-center small text-muted" style="background: #FAF8F5; border: 1px dashed var(--color-border);">
+                        Chưa có ảnh trước khi làm.
+                    </div>
+                    <div class="row g-2" th:unless="${#lists.isEmpty(journal.beforePhotos)}">
+                        <div class="col-6" th:each="p : ${journal.beforePhotos}">
+                            <div class="border rounded-3 overflow-hidden">
+                                <div class="ratio ratio-4x3" style="background: #F4EFEA;">
+                                    <img th:src="@{${p.protectedContentUrl}}" th:alt="${p.originalFilename}" class="w-100 h-100 object-fit-cover" loading="lazy">
+                                </div>
+                                <div class="p-2 small text-muted text-truncate" th:text="${p.stepTitle != null ? p.stepTitle : p.originalFilename}">Ảnh</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AFTER Column -->
+                <div class="col-12 col-md-6">
+                    <h3 class="h6 mb-2 d-flex align-items-center gap-2">
+                        <span class="paw-badge paw-badge-success">Sau khi làm (AFTER)</span>
+                        <span class="small text-muted tabular-nums" th:text="${#lists.size(journal.afterPhotos) + ' ảnh'}">0 ảnh</span>
+                    </h3>
+                    <div th:if="${#lists.isEmpty(journal.afterPhotos)}" class="p-3 rounded-3 text-center small text-muted" style="background: #FAF8F5; border: 1px dashed var(--color-border);">
+                        Chưa có ảnh sau khi làm.
+                    </div>
+                    <div class="row g-2" th:unless="${#lists.isEmpty(journal.afterPhotos)}">
+                        <div class="col-6" th:each="p : ${journal.afterPhotos}">
+                            <div class="border rounded-3 overflow-hidden">
+                                <div class="ratio ratio-4x3" style="background: #F4EFEA;">
+                                    <img th:src="@{${p.protectedContentUrl}}" th:alt="${p.originalFilename}" class="w-100 h-100 object-fit-cover" loading="lazy">
+                                </div>
+                                <div class="p-2 small text-muted text-truncate" th:text="${p.stepTitle != null ? p.stepTitle : p.originalFilename}">Ảnh</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OTHER Photos -->
+            <div th:unless="${#lists.isEmpty(journal.otherPhotos)}" class="mt-4 pt-3 border-top">
+                <h3 class="h6 mb-2">Ảnh bổ sung khác (<span class="tabular-nums" th:text="${#lists.size(journal.otherPhotos)}">0</span>)</h3>
+                <div class="row g-2">
+                    <div class="col-6 col-md-3" th:each="p : ${journal.otherPhotos}">
+                        <div class="border rounded-3 overflow-hidden">
+                            <div class="ratio ratio-4x3" style="background: #F4EFEA;">
+                                <img th:src="@{${p.protectedContentUrl}}" th:alt="${p.originalFilename}" class="w-100 h-100 object-fit-cover" loading="lazy">
+                            </div>
+                            <div class="p-2 small text-muted text-truncate" th:text="${p.originalFilename}">Ảnh</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Completed Services & Steps Breakdown -->
+    <div th:each="task : ${journal.tasks}" class="paw-card p-0 overflow-hidden mb-3">
+        <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #FAF8F5;">
+            <div>
+                <span class="paw-badge paw-badge-primary tabular-nums me-1" th:text="'#' + ${task.sortOrder}">#1</span>
+                <strong th:text="${task.taskNameSnapshot}">Dịch vụ</strong>
+                <span class="small text-muted tabular-nums ms-2" th:text="${task.durationMinutesSnapshot + ' phút'}">45 phút</span>
+            </div>
+            <span class="small tabular-nums fw-semibold" th:text="${task.resolvedSteps + '/' + task.totalSteps + ' bước đã xử lý'}">3/3</span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(task.steps)}" class="p-3 small text-muted">Không có bước chi tiết.</div>
+        <div th:unless="${#lists.isEmpty(task.steps)}" class="list-group list-group-flush">
+            <div th:each="s : ${task.steps}" class="list-group-item px-4 py-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <span class="fw-semibold tabular-nums me-1" th:text="'Bước ' + ${s.stepOrder} + ':'">Bước 1:</span>
+                        <span th:text="${s.titleSnapshot}">Tên bước</span>
+                        <span th:if="${s.adHoc}" class="paw-badge paw-badge-primary ms-1">Phát sinh</span>
+                    </div>
+                    <span th:if="${s.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${s.status.displayName}">Hoàn thành</span>
+                    <span th:if="${s.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-primary" th:text="${s.status.displayName}">Đang làm</span>
+                    <span th:if="${s.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${s.status.displayName}">Chờ</span>
+                    <span th:if="${s.status.name() == 'SKIPPED'}" class="paw-badge paw-badge-muted" th:text="${s.status.displayName}">Bỏ qua</span>
+                </div>
+                <div th:if="${s.notes != null or s.performedByName != null}" class="small text-muted mt-1">
+                    <span th:if="${s.notes != null}" th:text="'Ghi chú: ' + ${s.notes} + ' · '"></span>
+                    <span th:if="${s.performedByName != null}" th:text="'Thực hiện bởi ' + ${s.performedByName}"></span>
+                    <span th:if="${s.performedAt != null}" class="tabular-nums"
+                          th:text="' lúc ' + ${#temporals.format(s.performedAt.atZone(T(java.time.ZoneId).systemDefault()), 'HH:mm dd/MM/yyyy')}"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>
