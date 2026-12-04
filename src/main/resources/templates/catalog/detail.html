@@ -89,6 +89,206 @@
             <dd class="col-7 col-md-9 mb-0" th:text="${item.description != null ? item.description : 'Chưa có mô tả chi tiết.'}">Mô tả</dd>
         </dl>
     </div>
+
+    <!-- Care Task Step Templates Section -->
+    <div class="paw-card p-0 overflow-hidden mt-4">
+        <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <h2 class="h5 mb-1 d-inline-flex align-items-center gap-2">
+                    Quy trình các bước thực hiện mặc định
+                    <span class="paw-badge tabular-nums" th:text="${#lists.size(steps)} + ' bước'">0 bước</span>
+                </h2>
+                <div class="small" style="color: var(--color-text-secondary);">
+                    <span th:if="${item.isSystemCatalog()}">
+                        Quy trình chuẩn của nền tảng PawCare (chỉ đọc). Hãy tùy chỉnh dịch vụ cho cửa hàng nếu muốn đổi quy trình.
+                    </span>
+                    <span th:if="${!item.isSystemCatalog() and isInheritingSteps}">
+                        Đang <strong>kế thừa trực tiếp</strong> quy trình từ dịch vụ hệ thống <strong th:text="${item.parentCatalogName}">Gốc</strong> (không nhân bản thừa).
+                    </span>
+                    <span th:if="${!item.isSystemCatalog() and !isInheritingSteps}">
+                        Bộ bước thực hiện riêng của cửa hàng. Mọi thay đổi chỉ áp dụng cho lịch hẹn mới (không ảnh hưởng lịch sử cũ).
+                    </span>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${canManageCatalog and !item.isSystemCatalog()}">
+                <form th:if="${isInheritingSteps}"
+                      th:action="@{/shop/catalog/{id}/steps/fork(id=${item.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Tùy chỉnh bộ bước riêng</button>
+                </form>
+                <button type="button"
+                        class="paw-btn paw-btn-primary paw-btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#addCatalogStepModal">
+                    + Thêm bước
+                </button>
+            </div>
+        </div>
+
+        <div th:if="${#lists.isEmpty(steps)}" class="p-5 text-center">
+            <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Dịch vụ này chưa thiết lập các bước thực hiện</p>
+            <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                Thêm các bước hướng dẫn để nhân viên thực hiện đồng bộ và đúng quy trình chăm sóc.
+            </p>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(steps)}" class="p-3 p-md-4 d-flex flex-column gap-2">
+            <div th:each="step, iter : ${steps}"
+                 class="p-3 rounded-3 d-flex flex-wrap align-items-start justify-content-between gap-3"
+                 style="background: #FAF8F5; border: 1px solid var(--color-border);">
+                <div class="d-flex align-items-start gap-3 flex-grow-1">
+                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold tabular-nums flex-shrink-0"
+                          style="width: 32px; height: 32px; background: #FFF3E6; color: var(--color-primary-text); border: 1px solid #FFD6B0;"
+                          th:text="${step.stepOrder}">1</span>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="fw-semibold" style="color: var(--color-text-primary);" th:text="${step.title}">Kiểm tra tình trạng lông</span>
+                            <span class="paw-badge paw-badge-muted tabular-nums" th:text="${step.estimatedMinutes + ' phút'}">5 phút</span>
+                            <span th:if="${step.requirePhoto}" class="paw-badge paw-badge-warning">Bắt buộc chụp ảnh</span>
+                            <span th:if="${step.inherited}" class="paw-badge paw-badge-primary">Kế thừa hệ thống</span>
+                        </div>
+                        <p class="mb-0 small" style="color: var(--color-text-secondary);"
+                           th:text="${step.instructions != null ? step.instructions : 'Không có hướng dẫn chi tiết.'}">Hướng dẫn</p>
+                    </div>
+                </div>
+
+                <!-- Step Actions (only for non-inherited shop-owned steps) -->
+                <div class="d-flex flex-wrap align-items-center gap-1"
+                     th:if="${canManageCatalog and !item.isSystemCatalog() and !step.inherited}">
+                    <form th:if="${!iter.first}"
+                          th:action="@{/shop/catalog/{id}/steps/{sid}/move(id=${item.id},sid=${step.id})}" method="post" class="d-inline">
+                        <input type="hidden" name="direction" value="up">
+                        <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm" title="Đưa lên">&uarr;</button>
+                    </form>
+                    <form th:if="${!iter.last}"
+                          th:action="@{/shop/catalog/{id}/steps/{sid}/move(id=${item.id},sid=${step.id})}" method="post" class="d-inline">
+                        <input type="hidden" name="direction" value="down">
+                        <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm" title="Đưa xuống">&darr;</button>
+                    </form>
+                    <button type="button"
+                            class="paw-btn paw-btn-secondary paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#editCatalogStepModal"
+                            th:attr="data-step-action=@{/shop/catalog/{id}/steps/{sid}/edit(id=${item.id},sid=${step.id})},
+                                     data-step-title=${step.title},
+                                     data-step-instructions=${step.instructions != null ? step.instructions : ''},
+                                     data-step-minutes=${step.estimatedMinutes},
+                                     data-step-photo=${step.requirePhoto}">
+                        Sửa
+                    </button>
+                    <button type="button"
+                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#pawConfirmModal"
+                            data-confirm-title="Xóa bước thực hiện"
+                            th:attr="data-confirm-message='Xóa bước ' + ${step.stepOrder} + ': ' + ${step.title} + '? Thứ tự các bước còn lại sẽ được tự động cập nhật.',
+                                     data-confirm-action=@{/shop/catalog/{id}/steps/{sid}/delete(id=${item.id},sid=${step.id})}"
+                            data-confirm-submit="Xóa bước">
+                        Xóa
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Thêm bước thực hiện -->
+    <div th:if="${canManageCatalog and !item.isSystemCatalog()}"
+         class="modal fade" id="addCatalogStepModal" tabindex="-1" aria-labelledby="addCatalogStepModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form th:action="@{/shop/catalog/{id}/steps(id=${item.id})}" th:object="${stepForm}" method="post">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <h2 class="modal-title h5 mb-0" id="addCatalogStepModalLabel">Thêm bước thực hiện mới</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="addStepTitle" class="paw-form-label">Tên bước <span class="text-danger">*</span></label>
+                                <input id="addStepTitle" type="text" th:field="*{title}" class="paw-input" placeholder="VD: Ủ tinh dầu thảo dược" maxlength="150" required>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="addStepMinutes" class="paw-form-label">Thời lượng ước tính (phút) <span class="text-danger">*</span></label>
+                                <input id="addStepMinutes" type="number" min="0" max="360" th:field="*{estimatedMinutes}" class="paw-input tabular-nums" required>
+                            </div>
+                            <div class="col-12 col-sm-6 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <input id="addStepPhoto" type="checkbox" th:field="*{requirePhoto}" class="form-check-input">
+                                    <label for="addStepPhoto" class="form-check-label small fw-semibold">Bắt buộc chụp ảnh bước này</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label for="addStepInstructions" class="paw-form-label">Hướng dẫn thực hiện</label>
+                                <textarea id="addStepInstructions" rows="3" th:field="*{instructions}" class="paw-input" maxlength="1000"
+                                          placeholder="Ghi chú chi tiết cách thực hiện hoặc lưu ý an toàn..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">+ Thêm bước</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Sửa bước thực hiện -->
+    <div th:if="${canManageCatalog and !item.isSystemCatalog()}"
+         class="modal fade" id="editCatalogStepModal" tabindex="-1" aria-labelledby="editCatalogStepModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form id="editCatalogStepForm" th:action="@{/shop/catalog/{id}/steps(id=${item.id})}" method="post">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <h2 class="modal-title h5 mb-0" id="editCatalogStepModalLabel">Chỉnh sửa bước thực hiện</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="editStepTitle" class="paw-form-label">Tên bước <span class="text-danger">*</span></label>
+                                <input id="editStepTitle" type="text" name="title" class="paw-input" maxlength="150" required>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="editStepMinutes" class="paw-form-label">Thời lượng ước tính (phút) <span class="text-danger">*</span></label>
+                                <input id="editStepMinutes" type="number" min="0" max="360" name="estimatedMinutes" class="paw-input tabular-nums" required>
+                            </div>
+                            <div class="col-12 col-sm-6 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <input id="editStepPhoto" type="checkbox" name="requirePhoto" value="true" class="form-check-input">
+                                    <label for="editStepPhoto" class="form-check-label small fw-semibold">Bắt buộc chụp ảnh bước này</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label for="editStepInstructions" class="paw-form-label">Hướng dẫn thực hiện</label>
+                                <textarea id="editStepInstructions" rows="3" name="instructions" class="paw-input" maxlength="1000"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:if="${canManageCatalog and !item.isSystemCatalog()}">
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('editCatalogStepModal');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) return;
+                document.getElementById('editCatalogStepForm').setAttribute('action', btn.getAttribute('data-step-action') || '');
+                document.getElementById('editStepTitle').value = btn.getAttribute('data-step-title') || '';
+                document.getElementById('editStepInstructions').value = btn.getAttribute('data-step-instructions') || '';
+                document.getElementById('editStepMinutes').value = btn.getAttribute('data-step-minutes') || '5';
+                document.getElementById('editStepPhoto').checked = btn.getAttribute('data-step-photo') === 'true';
+            });
+        });
+    </script>
 </section>
 </body>
 </html>

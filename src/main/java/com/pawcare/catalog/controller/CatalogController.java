@@ -2,8 +2,11 @@ package com.pawcare.catalog.controller;
 
 import com.pawcare.catalog.dto.CatalogItemDto;
 import com.pawcare.catalog.dto.CatalogItemForm;
+import com.pawcare.catalog.dto.CatalogStepDto;
+import com.pawcare.catalog.dto.CatalogStepForm;
 import com.pawcare.catalog.entity.CatalogItemStatus;
 import com.pawcare.catalog.service.CareTaskCatalogService;
+import com.pawcare.catalog.service.CareTaskStepTemplateService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.rbac.service.PermissionMatrix;
@@ -34,15 +37,18 @@ import java.util.Optional;
 public class CatalogController {
 
     private final CareTaskCatalogService catalogService;
+    private final CareTaskStepTemplateService stepTemplateService;
     private final ActiveOrganizationResolver activeOrganizationResolver;
     private final OrganizationAccessGuard organizationAccessGuard;
 
     public CatalogController(
             CareTaskCatalogService catalogService,
+            CareTaskStepTemplateService stepTemplateService,
             ActiveOrganizationResolver activeOrganizationResolver,
             OrganizationAccessGuard organizationAccessGuard
     ) {
         this.catalogService = catalogService;
+        this.stepTemplateService = stepTemplateService;
         this.activeOrganizationResolver = activeOrganizationResolver;
         this.organizationAccessGuard = organizationAccessGuard;
     }
@@ -197,10 +203,17 @@ public class CatalogController {
         boolean canManageCatalog = organizationAccessGuard.hasPermission(
                 currentUser.getUserId(), shop.organizationId(), PermissionMatrix.CATALOG_MANAGE
         );
+        List<CatalogStepDto> steps = stepTemplateService.getEffectiveSteps(
+                currentUser.getUserId(), shop.organizationId(), id
+        );
+        boolean isInheritingSteps = stepTemplateService.isInheritingParentSteps(shop.organizationId(), id);
 
         model.addAttribute("pageTitle", item.name() + " – Dịch vụ – PawCare");
         model.addAttribute("workspace", shop);
         model.addAttribute("item", item);
+        model.addAttribute("steps", steps);
+        model.addAttribute("isInheritingSteps", isInheritingSteps);
+        model.addAttribute("stepForm", new CatalogStepForm());
         model.addAttribute("canManageCatalog", canManageCatalog);
         return "catalog/detail";
     }
@@ -328,6 +341,143 @@ public class CatalogController {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
             return "redirect:/shop/catalog/" + id;
         }
+    }
+
+    @PostMapping("/{id}/steps/fork")
+    public String forkInheritedSteps(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CATALOG_MANAGE
+        );
+
+        try {
+            stepTemplateService.forkInheritedStepsForCustomization(currentUser.getUserId(), shop.organizationId(), id);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã tạo bộ bước tùy chỉnh riêng cho cửa hàng (không ảnh hưởng dịch vụ hệ thống).");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/catalog/" + id;
+    }
+
+    @PostMapping("/{id}/steps")
+    public String addStep(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @Valid @ModelAttribute("stepForm") CatalogStepForm stepForm,
+            BindingResult bindingResult,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CATALOG_MANAGE
+        );
+
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng kiểm tra lại thông tin bước thực hiện.");
+            return "redirect:/shop/catalog/" + id;
+        }
+
+        try {
+            stepTemplateService.addStep(currentUser.getUserId(), shop.organizationId(), id, stepForm);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã thêm bước thực hiện mới.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/catalog/" + id;
+    }
+
+    @PostMapping("/{id}/steps/{stepId}/edit")
+    public String updateStep(
+            @PathVariable Long id,
+            @PathVariable Long stepId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @Valid @ModelAttribute CatalogStepForm stepForm,
+            BindingResult bindingResult,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CATALOG_MANAGE
+        );
+
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng kiểm tra lại thông tin bước cần cập nhật.");
+            return "redirect:/shop/catalog/" + id;
+        }
+
+        try {
+            stepTemplateService.updateStep(currentUser.getUserId(), shop.organizationId(), id, stepId, stepForm);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật bước thực hiện.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/catalog/" + id;
+    }
+
+    @PostMapping("/{id}/steps/{stepId}/move")
+    public String moveStep(
+            @PathVariable Long id,
+            @PathVariable Long stepId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @RequestParam("direction") String direction,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CATALOG_MANAGE
+        );
+
+        try {
+            stepTemplateService.moveStep(currentUser.getUserId(), shop.organizationId(), id, stepId, "up".equalsIgnoreCase(direction));
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/catalog/" + id;
+    }
+
+    @PostMapping("/{id}/steps/{stepId}/delete")
+    public String deleteStep(
+            @PathVariable Long id,
+            @PathVariable Long stepId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.CATALOG_MANAGE
+        );
+
+        try {
+            stepTemplateService.deleteStep(currentUser.getUserId(), shop.organizationId(), id, stepId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã xóa bước thực hiện.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/catalog/" + id;
     }
 
     private Optional<OrganizationContext> resolvePetShopOrRedirect(
