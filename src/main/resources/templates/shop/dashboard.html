@@ -25,6 +25,9 @@
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
+                       th:href="@{/workspace/invite-codes}"
+                       class="paw-btn paw-btn-primary paw-btn-sm">Quản lý mã mời</a>
                     <a th:href="@{/profile}" class="paw-btn paw-btn-secondary paw-btn-sm">Hồ sơ cá nhân</a>
                 </div>
             </div>

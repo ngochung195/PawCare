@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="invite-codes-heading">
+    <!-- Top Header Card -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary" th:text="${workspace.organizationName}">Workspace</span>
+                    <span class="paw-badge paw-badge-muted" th:text="${workspace.organizationType.displayName}">Loại hình</span>
+                </div>
+                <h1 id="invite-codes-heading" class="h3 mb-1">Quản lý mã mời tham gia</h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Tạo mã mời ngẫu nhiên an toàn, giới hạn lượt dùng hoặc thời hạn và vô hiệu hóa bất cứ lúc nào.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{${backUrl}}" class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Quay lại tổng quan</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Create Invite Code Card -->
+        <div class="col-12 col-lg-4">
+            <div class="paw-card">
+                <h2 class="h5 mb-2">Tạo mã mời mới</h2>
+                <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Mã mời dài 10 ký tự sinh bằng bộ sinh ngẫu nhiên bảo mật. Bạn chỉ có thể chọn vai trò nằm trong phạm vi quyền của mình.
+                </p>
+
+                <div th:if="${#lists.isEmpty(assignableRoles)}" class="paw-alert paw-alert-warning" role="status">
+                    <div class="paw-alert-body">
+                        <span>Hiện chưa có vai trò khả dụng nào phù hợp để tạo mã mời trong không gian làm việc này.</span>
+                    </div>
+                </div>
+
+                <form th:if="${!#lists.isEmpty(assignableRoles)}"
+                      th:action="@{/workspace/invite-codes}"
+                      th:object="${inviteForm}" method="post" novalidate>
+                    <div class="mb-3">
+                        <label for="defaultRoleId" class="paw-form-label">Vai trò mặc định <span class="text-danger">*</span></label>
+                        <select id="defaultRoleId" th:field="*{defaultRoleId}" class="paw-select" required>
+                            <option value="">-- Chọn vai trò --</option>
+                            <option th:each="r : ${assignableRoles}"
+                                    th:value="${r.id}"
+                                    th:text="${r.name + ' (' + r.code + ')'}">Vai trò</option>
+                        </select>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('defaultRoleId')}" th:errors="*{defaultRoleId}"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="maxUses" class="paw-form-label">Giới hạn lượt sử dụng</label>
+                        <input id="maxUses" type="number" min="1" max="10000" th:field="*{maxUses}"
+                               class="paw-input" placeholder="Để trống nếu không giới hạn">
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('maxUses')}" th:errors="*{maxUses}"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="expiresAt" class="paw-form-label">Thời điểm hết hạn</label>
+                        <input id="expiresAt" type="datetime-local" th:field="*{expiresAt}" class="paw-input">
+                        <div class="form-text" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                            Để trống nếu không giới hạn thời gian (múi giờ Việt Nam).
+                        </div>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('expiresAt')}" th:errors="*{expiresAt}"></div>
+                    </div>
+
+                    <button type="submit" class="paw-btn paw-btn-primary w-100">Tạo mã mời</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Invite Code List Card -->
+        <div class="col-12 col-lg-8">
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h2 class="h5 mb-0">
+                        Danh sách mã mời
+                        <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(inviteCodes)}">0</span>
+                    </h2>
+                </div>
+
+                <div th:if="${#lists.isEmpty(inviteCodes)}" class="p-5 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có mã mời nào được tạo</p>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Tạo mã mời ở khung bên trái để chia sẻ cho thành viên hoặc nhân viên tham gia.
+                    </p>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(inviteCodes)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Mã mời</th>
+                            <th>Vai trò</th>
+                            <th>Trạng thái</th>
+                            <th>Lượt dùng / Còn lại</th>
+                            <th>Hết hạn</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="item : ${inviteCodes}">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <code class="px-2 py-1 rounded-2 fw-bold tabular-nums"
+                                          style="background: var(--color-background); color: var(--color-text-primary); letter-spacing: 0.06em;"
+                                          th:text="${item.code}">ABCD2345EF</code>
+                                    <button type="button"
+                                            class="paw-btn paw-btn-secondary paw-btn-sm paw-copy-code-btn"
+                                            th:attr="data-copy-code=${item.code}"
+                                            onclick="pawCopyInviteCode(this)"
+                                            aria-label="Sao chép mã mời">
+                                        Sao chép
+                                    </button>
+                                </div>
+                                <div class="mt-1" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                    Tạo bởi <span th:text="${item.createdByName}">Chủ sở hữu</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold" th:text="${item.defaultRoleName}">Nhân viên</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);" th:text="${item.defaultRoleCode}">SHOP_STAFF</div>
+                            </td>
+                            <td>
+                                <span th:if="${item.effectiveStatus.name() == 'ACTIVE'}" class="paw-badge paw-badge-success"
+                                      th:text="${item.effectiveStatus.displayName}">Đang hoạt động</span>
+                                <span th:if="${item.effectiveStatus.name() == 'REVOKED'}" class="paw-badge paw-badge-muted"
+                                      th:text="${item.effectiveStatus.displayName}">Đã vô hiệu hóa</span>
+                                <span th:if="${item.effectiveStatus.name() == 'EXPIRED' or item.effectiveStatus.name() == 'EXHAUSTED'}"
+                                      class="paw-badge paw-badge-warning"
+                                      th:text="${item.effectiveStatus.displayName}">Hết hạn</span>
+                            </td>
+                            <td class="tabular-nums">
+                                <span th:if="${item.maxUses != null}">
+                                    <strong th:text="${item.usedCount}">0</strong> / <span th:text="${item.maxUses}">10</span>
+                                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                        Còn <span th:text="${item.remainingUses}">10</span> lượt
+                                    </div>
+                                </span>
+                                <span th:if="${item.maxUses == null}">
+                                    <strong th:text="${item.usedCount}">0</strong> lượt
+                                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Không giới hạn</div>
+                                </span>
+                            </td>
+                            <td class="tabular-nums" style="font-size: var(--text-sm);">
+                                <span th:if="${item.expiresAt != null}"
+                                      th:text="${#temporals.format(item.expiresAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                                    31/12/2026 23:59
+                                </span>
+                                <span th:if="${item.expiresAt == null}" style="color: var(--color-text-secondary);">
+                                    Không giới hạn
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <button th:if="${item.isRevocable()}" type="button"
+                                        class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#pawConfirmModal"
+                                        data-confirm-title="Vô hiệu hóa mã mời"
+                                        th:attr="data-confirm-message='Mã mời ' + ${item.code} + ' sẽ bị vô hiệu hóa ngay lập tức và không thể sử dụng lại. Bạn có chắc chắn muốn tiếp tục?',
+                                                 data-confirm-action=@{/workspace/invite-codes/{id}/revoke(id=${item.id})}"
+                                        data-confirm-submit="Vô hiệu hóa">
+                                    Vô hiệu hóa
+                                </button>
+                                <span th:if="${!item.isRevocable()}" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                    &mdash;
+                                </span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function pawCopyInviteCode(button) {
+            var code = button.getAttribute('data-copy-code');
+            if (!code) return;
+            var onCopied = function () {
+                var original = button.textContent;
+                button.textContent = 'Đã sao chép';
+                button.disabled = true;
+                setTimeout(function () {
+                    button.textContent = original;
+                    button.disabled = false;
+                }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(onCopied).catch(onCopied);
+            } else {
+                var temp = document.createElement('textarea');
+                temp.value = code;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand('copy');
+                document.body.removeChild(temp);
+                onCopied();
+            }
+        }
+    </script>
+</section>
+</body>
+</html>

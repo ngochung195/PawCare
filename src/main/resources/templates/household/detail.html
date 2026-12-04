@@ -54,6 +54,10 @@
                     <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Chọn làm việc</button>
                 </form>
 
+                <a th:if="${canManageMembers and !household.isLocked() and activeHouseholdId != null and activeHouseholdId == household.id}"
+                   th:href="@{/workspace/invite-codes}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Quản lý mã mời</a>
+
                 <a th:if="${canManageOrg and !household.isLocked()}"
                    th:href="@{/households/{id}/edit(id=${household.id})}"
                    class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>
