@@ -87,14 +87,15 @@ $orderedTables = @(
     @{ Order = "23"; Name = "care_task_step_templates" },
     @{ Order = "24"; Name = "appointments" },
     @{ Order = "25"; Name = "appointment_tasks" },
-    @{ Order = "26"; Name = "health_records" },
-    @{ Order = "27"; Name = "vaccinations" },
-    @{ Order = "28"; Name = "care_tasks" },
-    @{ Order = "29"; Name = "care_logs" },
-    @{ Order = "30"; Name = "reminders" },
-    @{ Order = "31"; Name = "notifications" },
-    @{ Order = "32"; Name = "expenses" },
-    @{ Order = "33"; Name = "admin_audit_logs" }
+    @{ Order = "26"; Name = "appointment_staff" },
+    @{ Order = "27"; Name = "health_records" },
+    @{ Order = "28"; Name = "vaccinations" },
+    @{ Order = "29"; Name = "care_tasks" },
+    @{ Order = "30"; Name = "care_logs" },
+    @{ Order = "31"; Name = "reminders" },
+    @{ Order = "32"; Name = "notifications" },
+    @{ Order = "33"; Name = "expenses" },
+    @{ Order = "34"; Name = "admin_audit_logs" }
 )
 
 $env:MYSQL_PWD = $dbPass

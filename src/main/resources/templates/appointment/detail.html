@@ -174,6 +174,204 @@
             </div>
         </div>
     </div>
+
+    <!-- Staff Assignment & Availability Section (Prompt 19) -->
+    <div class="row g-4 mt-1">
+        <!-- Assigned Staff & History -->
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden h-100">
+                <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <h2 class="h5 mb-0 d-inline-flex align-items-center gap-2">
+                            Nhân viên phụ trách
+                            <span class="paw-badge tabular-nums" th:text="${#lists.size(activeStaffAssignments)}">0</span>
+                        </h2>
+                        <div class="small" style="color: var(--color-text-secondary);">
+                            Mỗi lịch hẹn có thể có nhiều nhân viên (Phụ trách chính / Hỗ trợ). Mọi lần đổi nhân viên đều được lưu lịch sử.
+                        </div>
+                    </div>
+                    <a th:href="@{/shop/shifts(view='day', date=${#temporals.format(appointment.startAt, 'yyyy-MM-dd')})}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm">
+                        Xem lịch ca ngày này
+                    </a>
+                </div>
+
+                <!-- Active Staff Table -->
+                <div th:if="${#lists.isEmpty(activeStaffAssignments)}" class="p-4 text-center small" style="color: var(--color-text-secondary);">
+                    Chưa có nhân viên nào được phân công cho lịch hẹn này.
+                </div>
+
+                <div th:unless="${#lists.isEmpty(activeStaffAssignments)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Nhân viên</th>
+                            <th>Vai trò</th>
+                            <th>Phân công lúc</th>
+                            <th class="text-center">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="ast : ${activeStaffAssignments}">
+                            <td>
+                                <div class="fw-semibold" th:text="${ast.employeeName}">Nhân viên</div>
+                                <div class="small text-muted">
+                                    <span class="tabular-nums" th:text="${ast.employeeCode}">NV-001</span>
+                                    &middot;
+                                    <span th:text="${ast.employeeJobTitle}">Nhân viên</span>
+                                </div>
+                            </td>
+                            <td class="text-nowrap">
+                                <span th:if="${ast.assignmentRole.name() == 'PRIMARY'}" class="paw-badge paw-badge-primary"
+                                      th:text="${ast.assignmentRole.displayName}">Phụ trách chính</span>
+                                <span th:if="${ast.assignmentRole.name() == 'ASSISTANT'}" class="paw-badge paw-badge-warning"
+                                      th:text="${ast.assignmentRole.displayName}">Hỗ trợ</span>
+                            </td>
+                            <td class="small tabular-nums text-nowrap">
+                                <div th:text="${#temporals.format(ast.assignedAt.atZone(T(java.time.ZoneId).systemDefault()), 'HH:mm dd/MM/yyyy')}">09:00</div>
+                                <div class="text-muted" th:text="'Bởi ' + ${ast.assignedByName}">Bởi Quản lý</div>
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+                                    <a th:href="@{/shop/shifts(view='day', date=${#temporals.format(appointment.startAt, 'yyyy-MM-dd')}, employeeId=${ast.employeeId})}"
+                                       class="paw-btn paw-btn-secondary paw-btn-sm">Lịch ca</a>
+
+                                    <form th:if="${canModifyStaff}"
+                                          th:action="@{/shop/appointments/{id}/staff/{aid}/reassign(id=${appointment.id}, aid=${ast.id})}"
+                                          method="post"
+                                          class="d-inline-flex align-items-center gap-1">
+                                        <select name="newEmployeeId" class="paw-select form-select-sm" style="min-width: 145px; padding: 0.25rem 0.5rem; font-size: 0.8rem;" required>
+                                            <option value="">Đổi sang...</option>
+                                            <option th:each="opt : ${staffAvailability}"
+                                                    th:if="${opt.available and opt.employeeId != ast.employeeId}"
+                                                    th:value="${opt.employeeId}"
+                                                    th:text="${opt.employeeCode + ' – ' + opt.fullName}">Nhân viên</option>
+                                        </select>
+                                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Đổi</button>
+                                    </form>
+
+                                    <form th:if="${canModifyStaff}"
+                                          th:action="@{/shop/appointments/{id}/staff/{aid}/unassign(id=${appointment.id}, aid=${ast.id})}"
+                                          method="post" class="d-inline">
+                                        <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Gỡ</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Assign New Staff Form -->
+                <div th:if="${canModifyStaff}" class="p-4 border-top" style="background: #FAF8F5;">
+                    <h3 class="h6 mb-2">Phân công thêm nhân viên</h3>
+                    <form th:action="@{/shop/appointments/{id}/staff(id=${appointment.id})}" method="post" class="row g-2 align-items-end">
+                        <div class="col-12 col-md-6">
+                            <label for="assignEmployeeId" class="paw-form-label small mb-1">Chọn nhân viên</label>
+                            <select id="assignEmployeeId" name="employeeId" class="paw-select" required>
+                                <option value="">-- Chọn nhân viên khả dụng --</option>
+                                <option th:each="emp : ${staffAvailability}"
+                                        th:value="${emp.employeeId}"
+                                        th:disabled="${!emp.available}"
+                                        th:text="${emp.available ? (emp.employeeCode + ' – ' + emp.fullName + ' (Khả dụng)') : (emp.employeeCode + ' – ' + emp.fullName + ' [' + emp.unavailableReason + ']')}">
+                                    Nhân viên
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <label for="assignRole" class="paw-form-label small mb-1">Vai trò</label>
+                            <select id="assignRole" name="role" class="paw-select">
+                                <option th:each="r : ${staffRoles}"
+                                        th:value="${r.name()}"
+                                        th:text="${r.displayName}">Phụ trách chính</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <button type="submit" class="paw-btn paw-btn-primary w-100">Phân công</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Reassignment History -->
+                <div th:unless="${#lists.isEmpty(historyStaffAssignments)}" class="p-4 border-top">
+                    <h3 class="h6 mb-2" style="color: var(--color-text-secondary);">
+                        Lịch sử thay đổi người phụ trách (<span class="tabular-nums" th:text="${#lists.size(historyStaffAssignments)}">0</span>)
+                    </h3>
+                    <div class="table-responsive">
+                        <table class="paw-table align-middle mb-0 small">
+                            <thead>
+                            <tr>
+                                <th>Nhân viên trước đây</th>
+                                <th>Vai trò</th>
+                                <th>Phân công</th>
+                                <th>Gỡ / Đổi lúc</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="hist : ${historyStaffAssignments}">
+                                <td>
+                                    <span class="fw-semibold" th:text="${hist.employeeName}">Nhân viên</span>
+                                    <span class="text-muted tabular-nums" th:text="' (' + ${hist.employeeCode} + ')'"></span>
+                                </td>
+                                <td th:text="${hist.assignmentRole.displayName}">Phụ trách chính</td>
+                                <td class="tabular-nums text-nowrap"
+                                    th:text="${#temporals.format(hist.assignedAt.atZone(T(java.time.ZoneId).systemDefault()), 'HH:mm dd/MM/yyyy')}">09:00</td>
+                                <td class="tabular-nums text-nowrap"
+                                    th:text="${hist.unassignedAt != null ? #temporals.format(hist.unassignedAt.atZone(T(java.time.ZoneId).systemDefault()), 'HH:mm dd/MM/yyyy') : '—'}">09:15</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Staff Availability Matrix -->
+        <div class="col-12 col-lg-5">
+            <div class="paw-card p-0 overflow-hidden h-100">
+                <div class="p-4 border-bottom">
+                    <h2 class="h5 mb-1">Khả dụng nhân viên trong khung giờ này</h2>
+                    <div class="small tabular-nums" style="color: var(--color-text-secondary);">
+                        Khung giờ:
+                        <strong th:text="${#temporals.format(appointment.startAt, 'HH:mm')}">09:00</strong>
+                        &rarr;
+                        <strong th:text="${#temporals.format(appointment.endAt, 'HH:mm dd/MM/yyyy')}">10:30</strong>.
+                        Hiển thị đầy đủ cả nhân viên khả dụng và lý do không khả dụng.
+                    </div>
+                </div>
+
+                <div th:if="${#lists.isEmpty(staffAvailability)}" class="p-4 text-center small" style="color: var(--color-text-secondary);">
+                    Cửa hàng chưa có hồ sơ nhân viên nào.
+                </div>
+
+                <div th:unless="${#lists.isEmpty(staffAvailability)}" class="list-group list-group-flush">
+                    <div th:each="emp : ${staffAvailability}" class="list-group-item px-4 py-3">
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                            <div>
+                                <div class="fw-semibold" style="color: var(--color-text-primary);">
+                                    <span th:text="${emp.fullName}">Nhân viên</span>
+                                    <span class="small text-muted tabular-nums" th:text="'(' + ${emp.employeeCode} + ')'">(NV-001)</span>
+                                </div>
+                                <div class="small text-muted" th:text="${emp.jobTitle}">Nhân viên</div>
+                            </div>
+                            <div class="d-flex flex-column align-items-end gap-1">
+                                <span th:if="${emp.available}" class="paw-badge paw-badge-success">Khả dụng</span>
+                                <span th:unless="${emp.available}" class="paw-badge paw-badge-muted">Không khả dụng</span>
+                                <a th:href="@{/shop/shifts(view='day', date=${#temporals.format(appointment.startAt, 'yyyy-MM-dd')}, employeeId=${emp.employeeId})}"
+                                   class="small text-decoration-none fw-semibold"
+                                   style="color: var(--color-primary-text);">Xem lịch &rarr;</a>
+                            </div>
+                        </div>
+                        <div th:unless="${emp.available}" class="mt-2 small px-2 py-1 rounded-2"
+                             style="background: #FFF5F5; color: #B42318; border: 1px solid #FECACA;"
+                             th:text="${emp.unavailableReason}">
+                            Lý do không khả dụng
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 </body>
 </html>

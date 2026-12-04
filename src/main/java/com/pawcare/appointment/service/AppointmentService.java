@@ -4,10 +4,14 @@ import com.pawcare.appointment.dto.AppointmentDetailDto;
 import com.pawcare.appointment.dto.AppointmentForm;
 import com.pawcare.appointment.dto.AppointmentSummaryDto;
 import com.pawcare.appointment.entity.Appointment;
+import com.pawcare.appointment.entity.AppointmentStaff;
+import com.pawcare.appointment.entity.AppointmentStaffStatus;
 import com.pawcare.appointment.entity.AppointmentStatus;
 import com.pawcare.appointment.entity.AppointmentTask;
 import com.pawcare.appointment.entity.AppointmentTaskStatus;
+import com.pawcare.appointment.entity.StaffAssignmentRole;
 import com.pawcare.appointment.repository.AppointmentRepository;
+import com.pawcare.appointment.repository.AppointmentStaffRepository;
 import com.pawcare.catalog.entity.CareTaskCatalog;
 import com.pawcare.catalog.entity.CatalogItemStatus;
 import com.pawcare.catalog.repository.CareTaskCatalogRepository;
@@ -16,6 +20,7 @@ import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.customer.entity.Customer;
 import com.pawcare.customer.entity.CustomerStatus;
 import com.pawcare.customer.repository.CustomerRepository;
+import com.pawcare.employee.entity.EmployeeProfile;
 import com.pawcare.organization.entity.Organization;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationRepository;
@@ -32,16 +37,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
+    private final AppointmentStaffRepository appointmentStaffRepository;
+    private final AppointmentStaffService appointmentStaffService;
     private final CustomerRepository customerRepository;
     private final PetRepository petRepository;
     private final OrganizationPetLinkRepository petLinkRepository;
@@ -52,6 +62,8 @@ public class AppointmentService {
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
+            AppointmentStaffRepository appointmentStaffRepository,
+            AppointmentStaffService appointmentStaffService,
             CustomerRepository customerRepository,
             PetRepository petRepository,
             OrganizationPetLinkRepository petLinkRepository,
@@ -61,6 +73,8 @@ public class AppointmentService {
             OrganizationAccessGuard organizationAccessGuard
     ) {
         this.appointmentRepository = appointmentRepository;
+        this.appointmentStaffRepository = appointmentStaffRepository;
+        this.appointmentStaffService = appointmentStaffService;
         this.customerRepository = customerRepository;
         this.petRepository = petRepository;
         this.petLinkRepository = petLinkRepository;
@@ -83,8 +97,14 @@ public class AppointmentService {
         LocalDateTime toTime = workDate != null ? workDate.plusDays(1).atStartOfDay() : null;
         String keyword = (rawKeyword == null || rawKeyword.isBlank()) ? null : rawKeyword.trim();
 
-        return appointmentRepository.searchByOrganization(organizationId, fromTime, toTime, status, keyword)
-                .stream()
+        List<Appointment> results = appointmentRepository.searchByOrganization(organizationId, fromTime, toTime, status, keyword);
+        boolean canViewAll = organizationAccessGuard.hasPermission(actorUserId, organizationId, PermissionMatrix.APPOINTMENT_VIEW_ALL);
+        if (!canViewAll) {
+            Set<Long> ownIds = new HashSet<>(appointmentStaffRepository.findAssignedAppointmentIdsForUser(organizationId, actorUserId));
+            results = results.stream().filter(a -> ownIds.contains(a.getId())).toList();
+        }
+
+        return results.stream()
                 .map(AppointmentSummaryDto::from)
                 .toList();
     }
@@ -112,7 +132,6 @@ public class AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người tạo."));
 
         Customer customer = validateActiveShopCustomer(organizationId, form.getCustomerId());
-        Pet pet = validateServicedPet(organizationId, customer, form.getPetId());
         if (form.getStartAt() == null) {
             throw new BusinessRuleException("Vui lòng chọn thời gian bắt đầu lịch hẹn.");
         }
@@ -121,6 +140,15 @@ public class AppointmentService {
         LocalDateTime endAt = form.getStartAt().plusMinutes(calc.totalDurationMinutes());
         if (!endAt.isAfter(form.getStartAt())) {
             throw new BusinessRuleException("Thời gian kết thúc lịch hẹn phải sau thời gian bắt đầu.");
+        }
+
+        // Canonical lock order: (1) PESSIMISTIC_WRITE on Pet -> (2) PESSIMISTIC_WRITE on EmployeeProfile
+        Pet pet = lockAndValidateServicedPet(organizationId, customer, form.getPetId(), form.getStartAt(), endAt, null);
+        EmployeeProfile primaryEmployee = null;
+        if (form.getPrimaryEmployeeId() != null) {
+            primaryEmployee = appointmentStaffService.lockAndValidateShopEmployee(
+                    organizationId, form.getPrimaryEmployeeId(), form.getStartAt(), endAt, null
+            );
         }
 
         Appointment appointment = new Appointment();
@@ -138,6 +166,16 @@ public class AppointmentService {
         appointment.replaceTasks(calc.tasks());
 
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        if (primaryEmployee != null) {
+            AppointmentStaff staff = new AppointmentStaff();
+            staff.setAppointment(saved);
+            staff.setEmployee(primaryEmployee);
+            staff.setAssignmentRole(StaffAssignmentRole.PRIMARY);
+            staff.setStatus(AppointmentStaffStatus.ACTIVE);
+            staff.setAssignedBy(actor);
+            staff.setAssignedAt(Instant.now());
+            appointmentStaffRepository.saveAndFlush(staff);
+        }
         return AppointmentDetailDto.from(saved);
     }
 
@@ -162,7 +200,6 @@ public class AppointmentService {
         User actor = userRepository.findById(actorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người cập nhật."));
         Customer customer = validateActiveShopCustomer(organizationId, form.getCustomerId());
-        Pet pet = validateServicedPet(organizationId, customer, form.getPetId());
         if (form.getStartAt() == null) {
             throw new BusinessRuleException("Vui lòng chọn thời gian bắt đầu lịch hẹn.");
         }
@@ -172,6 +209,8 @@ public class AppointmentService {
         if (!endAt.isAfter(form.getStartAt())) {
             throw new BusinessRuleException("Thời gian kết thúc lịch hẹn phải sau thời gian bắt đầu.");
         }
+
+        Pet pet = lockAndValidateServicedPet(organizationId, customer, form.getPetId(), form.getStartAt(), endAt, appointment.getId());
 
         appointment.setCustomer(customer);
         appointment.setPet(pet);
@@ -317,11 +356,19 @@ public class AppointmentService {
         return customer;
     }
 
-    private Pet validateServicedPet(Long organizationId, Customer customer, Long petId) {
+    private Pet lockAndValidateServicedPet(
+            Long organizationId,
+            Customer customer,
+            Long petId,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            Long excludeAppointmentId
+    ) {
         if (petId == null || petId <= 0) {
             throw new BusinessRuleException("Vui lòng chọn thú cưng hợp lệ.");
         }
-        Pet pet = petRepository.findById(petId)
+        // Acquire PESSIMISTIC_WRITE lock on Pet first (canonical lock order: Pet -> Employee)
+        Pet pet = petRepository.findByIdForUpdate(petId)
                 .orElseThrow(() -> new BusinessRuleException("Không tìm thấy hồ sơ thú cưng."));
         if (pet.getStatus() != PetStatus.ACTIVE) {
             throw new BusinessRuleException("Thú cưng \"" + pet.getName() + "\" hiện đang ở trạng thái lưu trữ.");
@@ -337,6 +384,15 @@ public class AppointmentService {
 
         if (!belongsToCustomerInShop && !linkedToShop) {
             throw new BusinessRuleException("Thú cưng \"" + pet.getName() + "\" không thuộc phạm vi phục vụ của cửa hàng.");
+        }
+
+        boolean petOverlaps = appointmentRepository.existsOverlappingPetAppointment(
+                pet.getId(), startAt, endAt, AppointmentStaffService.BUSY_APPOINTMENT_STATUSES, excludeAppointmentId
+        );
+        if (petOverlaps) {
+            throw new BusinessRuleException(
+                    "Thú cưng \"" + pet.getName() + "\" đã có lịch hẹn khác bị chồng giờ trong khung giờ này."
+            );
         }
         return pet;
     }

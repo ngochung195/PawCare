@@ -2,7 +2,7 @@
 
 ## 1. Kiến trúc dữ liệu & Cơ chế lưu trữ chính thức
 - **Database:** MySQL 8.0 (Local & Render/Aiven Production; ưu tiên viết SQL chuẩn ANSI để dễ tương thích nếu chuyển sang PostgreSQL).
-- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V24`).
+- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V25`).
 - **Incremental Seed Data (chỉ lưu Local, đã loại trừ trong `.gitignore` – không commit lên Git):** Thư mục `scripts/seed/`, đặt tên theo thứ tự `demo-enrichment-v<prompt>.sql`. Trên Git chỉ theo dõi tài liệu `README.md` và các script runner (`.ps1`).
 - **Runner chính thức:** `scripts/run-demo-enrichment.ps1` — tự động chạy tất cả file `scripts/seed/demo-enrichment-*.sql` theo thứ tự tên file.
 - **Backup / Import toàn bộ Local DB (không commit lên Git):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (lưu tại `local-db/pawcare-db/`, đã loại trừ trong `.gitignore`).
@@ -19,7 +19,8 @@
 | **v16** (Prompt 16) | `scripts/seed/demo-enrichment-v16.sql` | Kế thừa 7 dịch vụ System Catalog (`V22`), bổ sung 4 dịch vụ cho `PS-PETSPA`: 2 bản tùy chỉnh từ hệ thống (`PS-BATH-HERB`, `PS-GROOM-PRO`), 1 dịch vụ riêng `ACTIVE` (`PS-COMBO-FULL`), và 1 dịch vụ `INACTIVE` (`PS-DYE-SEASON`). | Flyway `V22` + `v11` |
 | **v17** (Prompt 17) | `scripts/seed/demo-enrichment-v17.sql` | Kế thừa 12 bước System Catalog (`V23`: 7 bước `SYS-BATH`, 3 bước `SYS-GROOM`, 2 bước `SYS-NAIL`); giữ `PS-GROOM-PRO` ở chế độ kế thừa trực tiếp không nhân bản; bổ sung 3 bước tùy chỉnh cho `PS-BATH-HERB` và 4 bước cho `PS-COMBO-FULL`. | Flyway `V23` + `v16` |
 | **v18** (Prompt 18) | `scripts/seed/demo-enrichment-v18.sql` | Bổ sung 5 lịch hẹn đa dịch vụ cho `PS-PETSPA` (đủ trạng thái `COMPLETED`, `IN_PROGRESS`, `CONFIRMED`, `PENDING`, `CANCELLED`) cùng 9 bản ghi `appointment_tasks` snapshot kế thừa từ Customer, Pet và Catalog các phiên bản trước. | Flyway `V24` + `v17` |
-| **v19+** (Từ Prompt 19) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v18` trở đi. | File Seed các Prompt trước |
+| **v19** (Prompt 19) | `scripts/seed/demo-enrichment-v19.sql` | Phân công nhân viên (`appointment_staff`) cho các lịch hẹn kế thừa từ `v18`: `NV-001` (`PRIMARY` lịch hoàn thành & đang thực hiện), `NV-002` (`ASSISTANT` đa nhân viên & `PRIMARY` lịch đã xác nhận), và 1 bản ghi lịch sử đổi nhân viên `NV-003` (`UNASSIGNED` có `unassigned_at`); giữ lịch `PENDING` chưa phân công để kiểm thử phân công mới. | Flyway `V25` + `v14`, `v18` |
+| **v20+** (Từ Prompt 20) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v19` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:

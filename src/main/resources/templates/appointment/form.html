@@ -102,6 +102,22 @@
                         </div>
                     </div>
 
+                    <div class="col-12" th:if="${!isEdit}">
+                        <label for="apptPrimaryEmployeeId" class="paw-form-label">Nhân viên phụ trách chính (tùy chọn)</label>
+                        <select id="apptPrimaryEmployeeId" th:field="*{primaryEmployeeId}" class="paw-select">
+                            <option value="">-- Chưa phân công ngay (có thể phân công sau ở trang chi tiết) --</option>
+                            <option th:each="emp : ${staffOptions}"
+                                    th:value="${emp.employeeId}"
+                                    th:disabled="${!emp.available}"
+                                    th:text="${emp.available ? (emp.employeeCode + ' – ' + emp.fullName + ' (' + emp.jobTitle + ')') : (emp.employeeCode + ' – ' + emp.fullName + ' [' + emp.unavailableReason + ']')}">
+                                Nhân viên
+                            </option>
+                        </select>
+                        <div class="form-text small" style="color: var(--color-text-secondary);">
+                            Hệ thống sẽ kiểm tra ca làm bao phủ và chống trùng lịch đồng thời ở máy chủ khi tạo lịch hẹn.
+                        </div>
+                    </div>
+
                     <div class="col-12">
                         <label for="apptNotes" class="paw-form-label">Ghi chú lịch hẹn</label>
                         <textarea id="apptNotes" rows="2" th:field="*{notes}" class="paw-input" maxlength="1000"

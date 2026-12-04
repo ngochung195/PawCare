@@ -2,9 +2,13 @@ package com.pawcare.appointment.controller;
 
 import com.pawcare.appointment.dto.AppointmentDetailDto;
 import com.pawcare.appointment.dto.AppointmentForm;
+import com.pawcare.appointment.dto.AppointmentStaffDto;
 import com.pawcare.appointment.dto.AppointmentSummaryDto;
+import com.pawcare.appointment.dto.EmployeeAvailabilityDto;
 import com.pawcare.appointment.entity.AppointmentStatus;
+import com.pawcare.appointment.entity.StaffAssignmentRole;
 import com.pawcare.appointment.service.AppointmentService;
+import com.pawcare.appointment.service.AppointmentStaffService;
 import com.pawcare.catalog.dto.CatalogItemDto;
 import com.pawcare.catalog.entity.CatalogItemStatus;
 import com.pawcare.catalog.service.CareTaskCatalogService;
@@ -50,6 +54,7 @@ public class AppointmentController {
     }
 
     private final AppointmentService appointmentService;
+    private final AppointmentStaffService appointmentStaffService;
     private final CustomerService customerService;
     private final CareTaskCatalogService catalogService;
     private final PetRepository petRepository;
@@ -58,6 +63,7 @@ public class AppointmentController {
 
     public AppointmentController(
             AppointmentService appointmentService,
+            AppointmentStaffService appointmentStaffService,
             CustomerService customerService,
             CareTaskCatalogService catalogService,
             PetRepository petRepository,
@@ -65,6 +71,7 @@ public class AppointmentController {
             OrganizationAccessGuard organizationAccessGuard
     ) {
         this.appointmentService = appointmentService;
+        this.appointmentStaffService = appointmentStaffService;
         this.customerService = customerService;
         this.catalogService = catalogService;
         this.petRepository = petRepository;
@@ -189,11 +196,30 @@ public class AppointmentController {
         boolean canManageAppointment = organizationAccessGuard.hasPermission(
                 currentUser.getUserId(), shop.organizationId(), PermissionMatrix.APPOINTMENT_MANAGE
         );
+        List<AppointmentStaffDto> staffAssignments = appointmentStaffService.listStaffAssignments(
+                currentUser.getUserId(), shop.organizationId(), id
+        );
+        List<AppointmentStaffDto> activeStaffAssignments = staffAssignments.stream()
+                .filter(AppointmentStaffDto::isActive)
+                .toList();
+        List<AppointmentStaffDto> historyStaffAssignments = staffAssignments.stream()
+                .filter(a -> !a.isActive())
+                .toList();
+        List<EmployeeAvailabilityDto> staffAvailability = appointmentStaffService.evaluateStaffAvailability(
+                currentUser.getUserId(), shop.organizationId(), appointment.startAt(), appointment.endAt(), appointment.id()
+        );
+        boolean canModifyStaff = canManageAppointment
+                && AppointmentStaffService.BUSY_APPOINTMENT_STATUSES.contains(appointment.status());
 
         model.addAttribute("pageTitle", "Lịch hẹn #" + appointment.id() + " – PawCare");
         model.addAttribute("workspace", shop);
         model.addAttribute("appointment", appointment);
         model.addAttribute("canManageAppointment", canManageAppointment);
+        model.addAttribute("canModifyStaff", canModifyStaff);
+        model.addAttribute("activeStaffAssignments", activeStaffAssignments);
+        model.addAttribute("historyStaffAssignments", historyStaffAssignments);
+        model.addAttribute("staffAvailability", staffAvailability);
+        model.addAttribute("staffRoles", StaffAssignmentRole.values());
         return "appointment/detail";
     }
 
@@ -317,6 +343,93 @@ public class AppointmentController {
         return "redirect:/shop/appointments/" + id;
     }
 
+    @PostMapping("/{id}/staff")
+    public String assignStaff(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @RequestParam("employeeId") Long employeeId,
+            @RequestParam(name = "role", defaultValue = "PRIMARY") StaffAssignmentRole role,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+
+        try {
+            AppointmentStaffDto assigned = appointmentStaffService.assignStaff(
+                    currentUser.getUserId(), shop.organizationId(), id, employeeId, role
+            );
+            redirectAttributes.addFlashAttribute(
+                    "successMessage",
+                    "Đã phân công nhân viên " + assigned.employeeName() + " (" + assigned.assignmentRole().getDisplayName() + ")."
+            );
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/appointments/" + id;
+    }
+
+    @PostMapping("/{id}/staff/{assignmentId}/reassign")
+    public String reassignStaff(
+            @PathVariable Long id,
+            @PathVariable Long assignmentId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @RequestParam("newEmployeeId") Long newEmployeeId,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+
+        try {
+            AppointmentStaffDto reassigned = appointmentStaffService.reassignStaff(
+                    currentUser.getUserId(), shop.organizationId(), id, assignmentId, newEmployeeId
+            );
+            redirectAttributes.addFlashAttribute(
+                    "successMessage",
+                    "Đã đổi người phụ trách sang nhân viên " + reassigned.employeeName() + " và lưu lịch sử thay đổi."
+            );
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/appointments/" + id;
+    }
+
+    @PostMapping("/{id}/staff/{assignmentId}/unassign")
+    public String unassignStaff(
+            @PathVariable Long id,
+            @PathVariable Long assignmentId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.APPOINTMENT_MANAGE
+        );
+
+        try {
+            appointmentStaffService.unassignStaff(currentUser.getUserId(), shop.organizationId(), id, assignmentId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã gỡ phân công nhân viên và lưu lịch sử.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/appointments/" + id;
+    }
+
     private void populateFormOptions(Long userId, OrganizationContext shop, Model model) {
         List<CustomerSummaryDto> customers = customerService.searchCustomers(
                 userId, shop.organizationId(), CustomerStatus.ACTIVE, null
@@ -330,11 +443,15 @@ public class AppointmentController {
         List<CatalogItemDto> activeServices = catalogService.searchCatalog(
                 userId, shop.organizationId(), "ALL", CatalogItemStatus.ACTIVE, null
         );
+        List<EmployeeAvailabilityDto> staffOptions = appointmentStaffService.evaluateStaffAvailability(
+                userId, shop.organizationId(), null, null, null
+        );
 
         model.addAttribute("workspace", shop);
         model.addAttribute("customers", customers);
         model.addAttribute("petOptions", petOptions);
         model.addAttribute("activeServices", activeServices);
+        model.addAttribute("staffOptions", staffOptions);
     }
 
     private PetOption toPetOption(Long customerId, Pet p) {

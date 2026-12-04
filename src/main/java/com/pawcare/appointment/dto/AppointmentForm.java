@@ -27,6 +27,8 @@ public class AppointmentForm {
     @Size(max = 1000, message = "Ghi chú tối đa 1.000 ký tự.")
     private String notes;
 
+    private Long primaryEmployeeId;
+
     public Long getCustomerId() {
         return customerId;
     }
@@ -65,5 +67,13 @@ public class AppointmentForm {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public Long getPrimaryEmployeeId() {
+        return primaryEmployeeId;
+    }
+
+    public void setPrimaryEmployeeId(Long primaryEmployeeId) {
+        this.primaryEmployeeId = primaryEmployeeId;
     }
 }
