@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="customers-heading">
+    <!-- Top Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary" th:text="${workspace.organizationName}">Pet Shop</span>
+                    <span class="paw-badge paw-badge-muted">Quản lý khách hàng</span>
+                </div>
+                <h1 id="customers-heading" class="h3 mb-1">Danh sách khách hàng</h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Quản lý hồ sơ khách hàng đến làm dịch vụ và thú cưng liên quan (khách hàng không bắt buộc có tài khoản PawCare).
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/shop/dashboard}" class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Tổng quan Shop</a>
+                <a th:if="${canManageCustomer}" th:href="@{/shop/customers/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                    + Thêm khách hàng
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="paw-card mb-4">
+        <form th:action="@{/shop/customers}" method="get" class="row g-3 align-items-end">
+            <div class="col-12 col-md-6">
+                <label for="customerSearch" class="paw-form-label">Tìm kiếm khách hàng</label>
+                <input id="customerSearch" type="text" name="keyword" th:value="${keyword}"
+                       class="paw-input" placeholder="Tìm theo họ tên, số điện thoại hoặc email...">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="customerStatusFilter" class="paw-form-label">Trạng thái</label>
+                <select id="customerStatusFilter" name="status" class="paw-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option th:each="st : ${statuses}"
+                            th:value="${st.name()}"
+                            th:text="${st.displayName}"
+                            th:selected="${selectedStatus == st}">Đang hoạt động</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="submit" class="paw-btn paw-btn-primary flex-fill">Lọc / Tìm</button>
+                <a th:href="@{/shop/customers}" class="paw-btn paw-btn-secondary">Đặt lại</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Customer List Table -->
+    <div class="paw-card p-0 overflow-hidden">
+        <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+            <h2 class="h5 mb-0">
+                Hồ sơ khách hàng
+                <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(customers)}">0</span>
+            </h2>
+        </div>
+
+        <div th:if="${#lists.isEmpty(customers)}" class="p-5 text-center">
+            <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có khách hàng phù hợp</p>
+            <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                Hãy thêm hồ sơ khách hàng đầu tiên hoặc thử từ khóa tìm kiếm khác.
+            </p>
+            <a th:if="${canManageCustomer}" th:href="@{/shop/customers/new}" class="paw-btn paw-btn-primary paw-btn-sm">
+                + Thêm khách hàng mới
+            </a>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(customers)}" class="table-responsive">
+            <table class="paw-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Khách hàng</th>
+                    <th>Số điện thoại</th>
+                    <th>Thú cưng</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${customers}">
+                    <td>
+                        <a th:href="@{/shop/customers/{id}(id=${c.id})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--color-text-primary);"
+                           th:text="${c.fullName}">Nguyễn Văn A</a>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                            <span th:if="${c.email != null}" th:text="${c.email}">email@example.com</span>
+                            <span th:if="${c.hasLinkedUser()}" class="paw-badge paw-badge-primary" style="font-size: 10px;">Đã liên kết tài khoản</span>
+                        </div>
+                    </td>
+                    <td class="tabular-nums fw-semibold" th:text="${c.phone}">0901234567</td>
+                    <td class="tabular-nums">
+                        <span class="paw-badge paw-badge-muted" th:text="${c.petCount + ' thú cưng'}">0 thú cưng</span>
+                    </td>
+                    <td>
+                        <span th:if="${c.isActive()}" class="paw-badge paw-badge-success" th:text="${c.status.displayName}">Đang hoạt động</span>
+                        <span th:if="${!c.isActive()}" class="paw-badge paw-badge-muted" th:text="${c.status.displayName}">Ngừng hoạt động</span>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a th:href="@{/shop/customers/{id}(id=${c.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                            <a th:if="${canManageCustomer}" th:href="@{/shop/customers/{id}/edit(id=${c.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Sửa</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>

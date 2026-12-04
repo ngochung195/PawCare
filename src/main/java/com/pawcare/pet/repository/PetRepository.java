@@ -97,6 +97,29 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
             """)
     List<Pet> findRecentWithHousehold(Pageable pageable);
 
+    @Query("""
+            SELECT p FROM Pet p
+            WHERE p.organization.id = :organizationId
+              AND p.customer.id = :customerId
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<Pet> findByOrganizationIdAndCustomerId(
+            @Param("organizationId") Long organizationId,
+            @Param("customerId") Long customerId
+    );
+
+    @Query("""
+            SELECT p.customer.id AS customerId, COUNT(p) AS totalCount
+            FROM Pet p
+            WHERE p.organization.id = :organizationId
+              AND p.customer.id IN :customerIds
+            GROUP BY p.customer.id
+            """)
+    List<CustomerPetCountProjection> countByOrganizationIdAndCustomerIds(
+            @Param("organizationId") Long organizationId,
+            @Param("customerIds") Collection<Long> customerIds
+    );
+
     interface SpeciesCountProjection {
         PetSpecies getSpecies();
         long getPetCount();
@@ -104,6 +127,11 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     interface HouseholdPetCountProjection {
         Long getHouseholdId();
+        long getTotalCount();
+    }
+
+    interface CustomerPetCountProjection {
+        Long getCustomerId();
         long getTotalCount();
     }
 }

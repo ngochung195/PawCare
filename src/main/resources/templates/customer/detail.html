@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="customer-detail-heading">
+    <div class="mb-3">
+        <a th:href="@{/shop/customers}" class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại danh sách khách hàng
+        </a>
+    </div>
+
+    <!-- Header Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span th:if="${customer.isActive()}" class="paw-badge paw-badge-success" th:text="${customer.status.displayName}">Đang hoạt động</span>
+                    <span th:if="${!customer.isActive()}" class="paw-badge paw-badge-muted" th:text="${customer.status.displayName}">Ngừng hoạt động</span>
+                    <span th:if="${customer.hasLinkedUser()}" class="paw-badge paw-badge-primary">Đã liên kết tài khoản PawCare</span>
+                    <span th:if="${!customer.hasLinkedUser()}" class="paw-badge paw-badge-muted">Hồ sơ tại cửa hàng (chưa liên kết User)</span>
+                </div>
+                <h1 id="customer-detail-heading" class="h2 mb-1" th:text="${customer.fullName}">Tên khách hàng</h1>
+                <p class="mb-0 tabular-nums" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    SĐT: <strong style="color: var(--color-text-primary);" th:text="${customer.phone}">0901234567</strong>
+                    <span th:if="${customer.email != null}"> &middot; <span th:text="${customer.email}">email</span></span>
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2" th:if="${canManageCustomer}">
+                <a th:href="@{/shop/customers/{id}/edit(id=${customer.id})}" class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>
+
+                <button th:if="${customer.isActive()}" type="button"
+                        class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#pawConfirmModal"
+                        data-confirm-title="Vô hiệu hóa khách hàng"
+                        th:attr="data-confirm-message='Hồ sơ khách hàng ' + ${customer.fullName} + ' sẽ chuyển sang trạng thái Ngừng hoạt động (dữ liệu lịch sử vẫn được giữ nguyên). Bạn có chắc chắn?',
+                                 data-confirm-action=@{/shop/customers/{id}/deactivate(id=${customer.id})}"
+                        data-confirm-submit="Vô hiệu hóa">
+                    Vô hiệu hóa
+                </button>
+
+                <form th:if="${!customer.isActive()}"
+                      th:action="@{/shop/customers/{id}/reactivate(id=${customer.id})}" method="post" class="d-inline">
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Kích hoạt lại</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Customer Profile Info -->
+        <div class="col-12 col-lg-5">
+            <div class="paw-card mb-4">
+                <h2 class="h5 mb-3">Thông tin khách hàng</h2>
+                <dl class="row g-2 mb-0 small">
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Họ và tên</dt>
+                    <dd class="col-7 mb-0 fw-semibold" th:text="${customer.fullName}">Tên</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Số điện thoại</dt>
+                    <dd class="col-7 mb-0 tabular-nums" th:text="${customer.phone}">0901234567</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Email</dt>
+                    <dd class="col-7 mb-0" th:text="${customer.email != null ? customer.email : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Địa chỉ</dt>
+                    <dd class="col-7 mb-0" th:text="${customer.address != null ? customer.address : 'Chưa cập nhật'}">Chưa cập nhật</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Tài khoản liên kết</dt>
+                    <dd class="col-7 mb-0"
+                        th:text="${customer.hasLinkedUser() ? customer.linkedUserEmail : 'Không có (hồ sơ độc lập)'}">Không có</dd>
+
+                    <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Người tạo hồ sơ</dt>
+                    <dd class="col-7 mb-0" th:text="${customer.createdByName}">Nhân viên</dd>
+                </dl>
+
+                <div class="mt-3 pt-3 border-top">
+                    <div class="small fw-semibold mb-1" style="color: var(--color-text-secondary);">Ghi chú</div>
+                    <p class="mb-0 small" th:text="${customer.notes != null ? customer.notes : 'Không có ghi chú.'}">Ghi chú</p>
+                </div>
+            </div>
+
+            <!-- Add Pet for Customer (if PET_MANAGE & Customer ACTIVE) -->
+            <div class="paw-card" th:if="${canManagePet and customer.isActive()}">
+                <h2 class="h5 mb-2">Thêm thú cưng cho khách hàng</h2>
+                <p class="small mb-3" style="color: var(--color-text-secondary);">
+                    Một khách hàng có thể đăng ký nhiều thú cưng khác nhau tại cửa hàng.
+                </p>
+                <form th:action="@{/shop/customers/{id}/pets(id=${customer.id})}" th:object="${petForm}" method="post">
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <label for="petName" class="paw-form-label">Tên thú cưng <span class="text-danger">*</span></label>
+                            <input id="petName" type="text" th:field="*{name}" class="paw-input" placeholder="VD: Mochi" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="petSpecies" class="paw-form-label">Loài <span class="text-danger">*</span></label>
+                            <select id="petSpecies" th:field="*{species}" class="paw-select" required>
+                                <option th:each="sp : ${petSpeciesList}" th:value="${sp}" th:text="${sp.displayName}">Chó</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label for="petGender" class="paw-form-label">Giới tính</label>
+                            <select id="petGender" th:field="*{gender}" class="paw-select">
+                                <option th:each="g : ${petGenderList}" th:value="${g}" th:text="${g.displayName}">Chưa rõ</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label for="petBreed" class="paw-form-label">Giống</label>
+                            <input id="petBreed" type="text" th:field="*{breed}" class="paw-input" placeholder="Poodle, Corgi...">
+                        </div>
+                        <div class="col-6">
+                            <label for="petWeight" class="paw-form-label">Cân nặng (kg)</label>
+                            <input id="petWeight" type="number" step="0.1" min="0.1" max="200" th:field="*{weightKg}" class="paw-input" placeholder="4.5">
+                        </div>
+                        <div class="col-12">
+                            <label for="petNotes" class="paw-form-label">Ghi chú thú cưng</label>
+                            <input id="petNotes" type="text" th:field="*{notes}" class="paw-input" placeholder="Dị ứng, tính cách...">
+                        </div>
+                    </div>
+                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm w-100 mt-3">+ Thêm thú cưng</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Customer Pet List -->
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h5 mb-0">
+                        Thú cưng của khách hàng
+                        <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(customer.pets)}">0</span>
+                    </h2>
+                </div>
+
+                <div th:if="${#lists.isEmpty(customer.pets)}" class="p-5 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Khách hàng chưa có thú cưng nào</p>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Sử dụng biểu mẫu bên trái để thêm thú cưng cho khách hàng này.
+                    </p>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(customer.pets)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Tên thú cưng</th>
+                            <th>Loài / Giống</th>
+                            <th>Giới tính</th>
+                            <th>Cân nặng</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="pet : ${customer.pets}">
+                            <td>
+                                <div class="fw-semibold" th:text="${pet.name}">Mochi</div>
+                                <div th:if="${pet.notes != null}" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${pet.notes}">Ghi chú</div>
+                            </td>
+                            <td>
+                                <span th:text="${pet.species.displayName}">Chó</span>
+                                <div th:if="${pet.breed != null}" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${pet.breed}">Poodle</div>
+                            </td>
+                            <td th:text="${pet.gender.displayName}">Đực</td>
+                            <td class="tabular-nums" th:text="${pet.weightKg != null ? pet.weightKg + ' kg' : '—'}">—</td>
+                            <td>
+                                <span class="paw-badge paw-badge-success" th:if="${pet.status.name() == 'ACTIVE'}">Đang hoạt động</span>
+                                <span class="paw-badge paw-badge-muted" th:if="${pet.status.name() != 'ACTIVE'}" th:text="${pet.status.name()}">Lưu trữ</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

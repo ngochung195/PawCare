@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="customer-form-heading">
+    <div class="mb-3">
+        <a th:href="${isEdit} ? @{/shop/customers/{id}(id=${customerId})} : @{/shop/customers}"
+           class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+            &larr; Quay lại
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="paw-card">
+                <span class="paw-badge paw-badge-primary mb-2" th:text="${workspace.organizationName}">Pet Shop</span>
+                <h1 id="customer-form-heading" class="h3 mb-1"
+                    th:text="${isEdit} ? 'Chỉnh sửa thông tin khách hàng' : 'Thêm khách hàng mới'">Thêm khách hàng mới</h1>
+                <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Số điện thoại là duy nhất trong phạm vi cửa hàng hiện tại. Khách hàng không cần có tài khoản PawCare.
+                </p>
+
+                <div th:if="${errorMessage != null}" class="paw-alert paw-alert-danger mb-3" role="alert">
+                    <div class="paw-alert-body" th:text="${errorMessage}">Lỗi</div>
+                </div>
+
+                <form th:action="${isEdit} ? @{/shop/customers/{id}/edit(id=${customerId})} : @{/shop/customers}"
+                      th:object="${customerForm}" method="post" novalidate>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="fullName" class="paw-form-label">Họ và tên <span class="text-danger">*</span></label>
+                            <input id="fullName" type="text" th:field="*{fullName}" class="paw-input"
+                                   placeholder="VD: Trần Minh Anh" required>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="phone" class="paw-form-label">Số điện thoại <span class="text-danger">*</span></label>
+                            <input id="phone" type="tel" th:field="*{phone}" class="paw-input tabular-nums"
+                                   placeholder="VD: 0909123456" required>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="email" class="paw-form-label">Email (tùy chọn)</label>
+                            <input id="email" type="email" th:field="*{email}" class="paw-input"
+                                   placeholder="khachhang@email.com">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="address" class="paw-form-label">Địa chỉ (tùy chọn)</label>
+                            <input id="address" type="text" th:field="*{address}" class="paw-input"
+                                   placeholder="Số nhà, đường, quận/huyện...">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('address')}" th:errors="*{address}"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="notes" class="paw-form-label">Ghi chú chăm sóc (tùy chọn)</label>
+                            <textarea id="notes" rows="3" th:field="*{notes}" class="paw-input"
+                                      placeholder="Lưu ý về khách hàng, giờ liên hệ ưa thích..."></textarea>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('notes')}" th:errors="*{notes}"></div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" class="paw-btn paw-btn-primary"
+                                th:text="${isEdit} ? 'Lưu thay đổi' : 'Tạo hồ sơ khách hàng'">Lưu</button>
+                        <a th:href="${isEdit} ? @{/shop/customers/{id}(id=${customerId})} : @{/shop/customers}"
+                           class="paw-btn paw-btn-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

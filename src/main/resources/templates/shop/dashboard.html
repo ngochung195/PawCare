@@ -92,12 +92,16 @@
                     <div class="row g-3">
                         <div class="col-12 col-sm-6"
                              th:if="${currentPermissions != null and (currentPermissions.contains('CUSTOMER_VIEW') or currentPermissions.contains('PET_VIEW'))}">
-                            <div class="p-3 rounded-3 border h-100" style="background: var(--color-background);">
-                                <div class="fw-bold small mb-1">Khách hàng &amp; Thú cưng</div>
+                            <a th:href="@{/shop/customers}" class="d-block p-3 rounded-3 border h-100 text-decoration-none"
+                               style="background: var(--color-background); color: inherit;">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <span class="fw-bold small" style="color: var(--color-text-primary);">Khách hàng &amp; Thú cưng</span>
+                                    <span class="small fw-semibold" style="color: var(--color-primary-text);">Mở &rarr;</span>
+                                </div>
                                 <div class="small" style="color: var(--color-text-secondary);">
                                     Quản lý hồ sơ Customer và thú cưng tiếp nhận dịch vụ.
                                 </div>
-                            </div>
+                            </a>
                         </div>
                         <div class="col-12 col-sm-6"
                              th:if="${currentPermissions != null and (currentPermissions.contains('EMPLOYEE_VIEW') or currentPermissions.contains('SHIFT_VIEW'))}">

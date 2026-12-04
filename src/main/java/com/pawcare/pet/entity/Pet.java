@@ -1,7 +1,9 @@
 package com.pawcare.pet.entity;
 
 import com.pawcare.common.entity.BaseAuditEntity;
+import com.pawcare.customer.entity.Customer;
 import com.pawcare.household.entity.Household;
+import com.pawcare.organization.entity.Organization;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -36,9 +38,17 @@ public class Pet extends BaseAuditEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "household_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "household_id")
     private Household household;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organization_id")
+    private Organization organization;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;
@@ -85,6 +95,9 @@ public class Pet extends BaseAuditEntity {
     @PrePersist
     @PreUpdate
     private void normalize() {
+        if (this.organization == null && this.household != null && this.household.getOrganization() != null) {
+            this.organization = this.household.getOrganization();
+        }
         if (this.name != null) {
             this.name = this.name.trim();
         }
@@ -120,6 +133,25 @@ public class Pet extends BaseAuditEntity {
 
     public void setHousehold(Household household) {
         this.household = household;
+        if (household != null && household.getOrganization() != null) {
+            this.organization = household.getOrganization();
+        }
+    }
+
+    public Organization getOrganization() {
+        return organization;
+    }
+
+    public void setOrganization(Organization organization) {
+        this.organization = organization;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
     }
 
     public String getName() {

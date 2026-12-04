@@ -1,0 +1,315 @@
+package com.pawcare.customer.service;
+
+import com.pawcare.common.exception.BusinessRuleException;
+import com.pawcare.common.exception.ResourceNotFoundException;
+import com.pawcare.customer.dto.CustomerDetailDto;
+import com.pawcare.customer.dto.CustomerForm;
+import com.pawcare.customer.dto.CustomerPetDto;
+import com.pawcare.customer.dto.CustomerPetForm;
+import com.pawcare.customer.dto.CustomerSummaryDto;
+import com.pawcare.customer.entity.Customer;
+import com.pawcare.customer.entity.CustomerStatus;
+import com.pawcare.customer.repository.CustomerRepository;
+import com.pawcare.organization.entity.Organization;
+import com.pawcare.organization.entity.OrganizationType;
+import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.pet.entity.Pet;
+import com.pawcare.pet.entity.PetGender;
+import com.pawcare.pet.entity.PetStatus;
+import com.pawcare.pet.repository.PetRepository;
+import com.pawcare.rbac.service.PermissionMatrix;
+import com.pawcare.security.OrganizationAccessGuard;
+import com.pawcare.user.entity.User;
+import com.pawcare.user.entity.UserStatus;
+import com.pawcare.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@Transactional(readOnly = true)
+public class CustomerService {
+
+    private final CustomerRepository customerRepository;
+    private final OrganizationRepository organizationRepository;
+    private final PetRepository petRepository;
+    private final UserRepository userRepository;
+    private final OrganizationAccessGuard organizationAccessGuard;
+
+    public CustomerService(
+            CustomerRepository customerRepository,
+            OrganizationRepository organizationRepository,
+            PetRepository petRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard
+    ) {
+        this.customerRepository = customerRepository;
+        this.organizationRepository = organizationRepository;
+        this.petRepository = petRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+    }
+
+    public List<CustomerSummaryDto> searchCustomers(
+            Long userId,
+            Long organizationId,
+            CustomerStatus status,
+            String rawKeyword
+    ) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_VIEW
+        );
+
+        String keyword = (rawKeyword == null || rawKeyword.isBlank()) ? null : rawKeyword.trim();
+        List<Customer> customers = customerRepository.searchByOrganization(organizationId, status, keyword);
+        if (customers.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = customers.stream().map(Customer::getId).toList();
+        Map<Long, Long> petCounts = new HashMap<>();
+        for (PetRepository.CustomerPetCountProjection row :
+                petRepository.countByOrganizationIdAndCustomerIds(organizationId, ids)) {
+            petCounts.put(row.getCustomerId(), row.getTotalCount());
+        }
+
+        return customers.stream()
+                .map(c -> toSummaryDto(c, petCounts.getOrDefault(c.getId(), 0L)))
+                .toList();
+    }
+
+    public CustomerDetailDto getCustomerDetail(Long userId, Long organizationId, Long customerId) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_VIEW
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        List<CustomerPetDto> pets = petRepository.findByOrganizationIdAndCustomerId(organizationId, customer.getId())
+                .stream()
+                .map(this::toCustomerPetDto)
+                .toList();
+
+        return toDetailDto(customer, pets);
+    }
+
+    @Transactional
+    public CustomerDetailDto createCustomer(Long userId, Long organizationId, CustomerForm form) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+
+        Organization org = organizationRepository.findById(organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng #" + organizationId + "."));
+        User creator = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng."));
+
+        String normalizedPhone = Customer.normalizePhone(form.getPhone());
+        if (normalizedPhone.length() < 8) {
+            throw new BusinessRuleException("Số điện thoại khách hàng không hợp lệ.");
+        }
+        if (customerRepository.existsByOrganizationIdAndPhone(organizationId, normalizedPhone)) {
+            throw new BusinessRuleException("Số điện thoại " + normalizedPhone + " đã tồn tại trong danh sách khách hàng của cửa hàng.");
+        }
+
+        Customer customer = new Customer();
+        customer.setOrganization(org);
+        // Never auto-link user_id by email/phone match; only link via explicit identity verification
+        customer.setUser(null);
+        customer.setFullName(form.getFullName());
+        customer.setPhone(normalizedPhone);
+        customer.setEmail(form.getEmail());
+        customer.setAddress(form.getAddress());
+        customer.setNotes(form.getNotes());
+        customer.setStatus(CustomerStatus.ACTIVE);
+        customer.setCreatedBy(creator);
+
+        Customer saved = customerRepository.saveAndFlush(customer);
+        return toDetailDto(saved, List.of());
+    }
+
+    @Transactional
+    public CustomerDetailDto updateCustomer(Long userId, Long organizationId, Long customerId, CustomerForm form) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+
+        String normalizedPhone = Customer.normalizePhone(form.getPhone());
+        if (normalizedPhone.length() < 8) {
+            throw new BusinessRuleException("Số điện thoại khách hàng không hợp lệ.");
+        }
+        if (customerRepository.existsByOrganizationIdAndPhoneAndIdNot(organizationId, normalizedPhone, customer.getId())) {
+            throw new BusinessRuleException("Số điện thoại " + normalizedPhone + " đã được dùng bởi một khách hàng khác trong cửa hàng.");
+        }
+
+        customer.setFullName(form.getFullName());
+        customer.setPhone(normalizedPhone);
+        customer.setEmail(form.getEmail());
+        customer.setAddress(form.getAddress());
+        customer.setNotes(form.getNotes());
+
+        Customer saved = customerRepository.saveAndFlush(customer);
+        List<CustomerPetDto> pets = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId())
+                .stream()
+                .map(this::toCustomerPetDto)
+                .toList();
+        return toDetailDto(saved, pets);
+    }
+
+    @Transactional
+    public CustomerSummaryDto deactivateCustomer(Long userId, Long organizationId, Long customerId) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        if (customer.getStatus() == CustomerStatus.INACTIVE) {
+            throw new BusinessRuleException("Khách hàng này đã ở trạng thái ngừng hoạt động.");
+        }
+        customer.setStatus(CustomerStatus.INACTIVE);
+        Customer saved = customerRepository.saveAndFlush(customer);
+        long petCount = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId()).size();
+        return toSummaryDto(saved, petCount);
+    }
+
+    @Transactional
+    public CustomerSummaryDto reactivateCustomer(Long userId, Long organizationId, Long customerId) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        if (customer.getStatus() == CustomerStatus.ACTIVE) {
+            throw new BusinessRuleException("Khách hàng này hiện đang hoạt động.");
+        }
+        customer.setStatus(CustomerStatus.ACTIVE);
+        Customer saved = customerRepository.saveAndFlush(customer);
+        long petCount = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId()).size();
+        return toSummaryDto(saved, petCount);
+    }
+
+    /**
+     * Links a Customer profile to an existing PawCare User ONLY after explicit verification.
+     * Never invoked automatically on matching phone/email.
+     */
+    @Transactional
+    public CustomerDetailDto linkVerifiedUser(
+            Long actorUserId,
+            Long organizationId,
+            Long customerId,
+            Long verifiedUserId
+    ) {
+        organizationAccessGuard.requirePermission(
+                actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CUSTOMER_MANAGE
+        );
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        User verifiedUser = userRepository.findById(verifiedUserId)
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .orElseThrow(() -> new BusinessRuleException("Tài khoản liên kết không tồn tại hoặc đã bị khóa."));
+
+        customer.setUser(verifiedUser);
+        Customer saved = customerRepository.saveAndFlush(customer);
+        List<CustomerPetDto> pets = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId())
+                .stream()
+                .map(this::toCustomerPetDto)
+                .toList();
+        return toDetailDto(saved, pets);
+    }
+
+    @Transactional
+    public CustomerPetDto addPetForCustomer(
+            Long userId,
+            Long organizationId,
+            Long customerId,
+            CustomerPetForm form
+    ) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        Customer customer = requireCustomerInOrganization(organizationId, customerId);
+        if (customer.getStatus() != CustomerStatus.ACTIVE) {
+            throw new BusinessRuleException("Không thể thêm thú cưng cho khách hàng đang ngừng hoạt động.");
+        }
+
+        Pet pet = new Pet();
+        pet.setHousehold(null);
+        pet.setOrganization(customer.getOrganization());
+        pet.setCustomer(customer);
+        pet.setName(form.getName());
+        pet.setSpecies(form.getSpecies());
+        pet.setBreed(form.getBreed());
+        pet.setGender(form.getGender() == null ? PetGender.UNKNOWN : form.getGender());
+        pet.setWeightKg(form.getWeightKg());
+        pet.setCoatColor(form.getCoatColor());
+        pet.setNotes(form.getNotes());
+        pet.setStatus(PetStatus.ACTIVE);
+
+        Pet saved = petRepository.saveAndFlush(pet);
+        return toCustomerPetDto(saved);
+    }
+
+    private Customer requireCustomerInOrganization(Long organizationId, Long customerId) {
+        if (customerId == null || customerId <= 0) {
+            throw new ResourceNotFoundException("Không tìm thấy hồ sơ khách hàng.");
+        }
+        return customerRepository.findByIdAndOrganizationId(customerId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy hồ sơ khách hàng trong cửa hàng hiện tại."
+                ));
+    }
+
+    private CustomerSummaryDto toSummaryDto(Customer c, long petCount) {
+        return new CustomerSummaryDto(
+                c.getId(),
+                c.getOrganization().getId(),
+                c.getUser() != null ? c.getUser().getId() : null,
+                c.getFullName(),
+                c.getPhone(),
+                c.getEmail(),
+                c.getAddress(),
+                c.getStatus(),
+                petCount,
+                c.getCreatedBy().getFullName(),
+                c.getCreatedAt()
+        );
+    }
+
+    private CustomerDetailDto toDetailDto(Customer c, List<CustomerPetDto> pets) {
+        return new CustomerDetailDto(
+                c.getId(),
+                c.getOrganization().getId(),
+                c.getUser() != null ? c.getUser().getId() : null,
+                c.getUser() != null ? c.getUser().getEmail() : null,
+                c.getFullName(),
+                c.getPhone(),
+                c.getEmail(),
+                c.getAddress(),
+                c.getNotes(),
+                c.getStatus(),
+                c.getCreatedBy().getFullName(),
+                c.getCreatedAt(),
+                c.getUpdatedAt(),
+                pets
+        );
+    }
+
+    private CustomerPetDto toCustomerPetDto(Pet p) {
+        return new CustomerPetDto(
+                p.getId(),
+                p.getName(),
+                p.getSpecies(),
+                p.getBreed(),
+                p.getGender(),
+                p.getWeightKg(),
+                p.getCoatColor(),
+                p.getNotes(),
+                p.getStatus(),
+                p.getCreatedAt()
+        );
+    }
+}
