@@ -10,6 +10,7 @@ application-local.properties
 application-local.yml
 application-local.yaml
 local-db/
+scripts/seed/*.sql
 docs/
 
 # Logs and temporary files

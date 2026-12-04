@@ -8,7 +8,7 @@
 
 - **Stack thực tế:** Java 17, Spring Boot 3.4.3, Spring Security 6, Thymeleaf, **MySQL 8.0** (Local & Render/Aiven Production), Flyway (`src/main/resources/db/migration/`), Maven, JUnit 5, H2 (test profile).
 - **Cơ chế Seed Data chính thức (xác lập từ Prompt 11.1):**
-  - **Incremental Idempotent Seed SQL (theo dõi trên Git):** `scripts/seed/demo-enrichment-v<prompt>.sql` (hiện có `demo-enrichment-v11.sql`).
+  - **Incremental Idempotent Seed SQL (chỉ lưu Local, đã nằm trong `.gitignore` – KHÔNG đẩy lên Git):** `scripts/seed/demo-enrichment-v<prompt>.sql` (`v11`, `v12`, `v13`...).
   - **Runner chính thức:** `scripts/run-demo-enrichment.ps1` (tự động chạy toàn bộ `scripts/seed/demo-enrichment-*.sql` theo thứ tự tăng dần; đọc `.env` Local hoặc `TARGET_DB_*` khi dùng `-UseTargetEnv`).
   - **Tài liệu & Sổ theo dõi phiên bản Seed:** `scripts/seed/README.md`.
   - **Sao lưu / Import toàn bộ Local DB (không commit dữ liệu thật):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (`local-db/pawcare-db/` đã nằm trong `.gitignore`).
@@ -116,4 +116,4 @@ Ngoài báo cáo chức năng (8 mục chuẩn PawCare), **mọi Prompt từ Pro
   - `@lint-and-validate` sau mỗi bước code (`mvn clean test`).
   - `@systematic-debugging` khi phát sinh lỗi.
   - `@git-pushing` sau khi người dùng xác nhận tính năng ổn định (nhắc đẩy code, không tự commit/push).
-- **Bảo mật:** `.env` và `local.env` luôn nằm trong `.gitignore`; tuyệt đối không commit mật khẩu DB, API Key hay Production Secrets; biến môi trường thật cấu hình trực tiếp trên Render Environment Variables.
+- **Bảo mật:** `.env`, `local.env`, `local-db/` và `scripts/seed/*.sql` luôn nằm trong `.gitignore`; tuyệt đối không commit mật khẩu DB, API Key, dữ liệu seed Local hay Production Secrets; không dùng `git add -f` cho file seed `.sql`; biến môi trường thật cấu hình trực tiếp trên Render Environment Variables.

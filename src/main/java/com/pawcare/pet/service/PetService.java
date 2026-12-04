@@ -7,7 +7,9 @@ import com.pawcare.household.entity.HouseholdRole;
 import com.pawcare.pet.dto.PetDetailDto;
 import com.pawcare.pet.dto.PetForm;
 import com.pawcare.pet.dto.PetSummaryDto;
+import com.pawcare.pet.entity.OrganizationPetRelationType;
 import com.pawcare.pet.entity.Pet;
+import com.pawcare.pet.entity.PetAccessScope;
 import com.pawcare.pet.entity.PetGender;
 import com.pawcare.pet.entity.PetOwnerType;
 import com.pawcare.pet.entity.PetSpecies;
@@ -28,20 +30,23 @@ public class PetService {
     private final PetRepository petRepository;
     private final HouseholdAccessGuard accessGuard;
     private final PetOwnershipService petOwnershipService;
+    private final OrganizationPetLinkService organizationPetLinkService;
 
     @Autowired
     public PetService(
             PetRepository petRepository,
             HouseholdAccessGuard accessGuard,
-            PetOwnershipService petOwnershipService
+            PetOwnershipService petOwnershipService,
+            OrganizationPetLinkService organizationPetLinkService
     ) {
         this.petRepository = petRepository;
         this.accessGuard = accessGuard;
         this.petOwnershipService = petOwnershipService;
+        this.organizationPetLinkService = organizationPetLinkService;
     }
 
     public PetService(PetRepository petRepository, HouseholdAccessGuard accessGuard) {
-        this(petRepository, accessGuard, null);
+        this(petRepository, accessGuard, null, null);
     }
 
     public List<PetSummaryDto> listPets(
@@ -88,6 +93,14 @@ public class PetService {
         Pet saved = petRepository.save(pet);
         if (petOwnershipService != null && saved.getId() != null) {
             petOwnershipService.assignInitialOwnership(saved, PetOwnerType.HOUSEHOLD, owner.getHousehold(), null, null);
+        }
+        if (organizationPetLinkService != null && saved.getId() != null && owner.getHousehold().getOrganization() != null) {
+            organizationPetLinkService.ensureInitialLink(
+                    saved,
+                    owner.getHousehold().getOrganization(),
+                    OrganizationPetRelationType.MANAGED_BY_HOUSEHOLD,
+                    PetAccessScope.FULL
+            );
         }
         return PetDetailDto.from(saved, true);
     }

@@ -13,11 +13,14 @@ import com.pawcare.customer.repository.CustomerRepository;
 import com.pawcare.organization.entity.Organization;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationRepository;
+import com.pawcare.pet.entity.OrganizationPetRelationType;
 import com.pawcare.pet.entity.Pet;
+import com.pawcare.pet.entity.PetAccessScope;
 import com.pawcare.pet.entity.PetGender;
 import com.pawcare.pet.entity.PetOwnerType;
 import com.pawcare.pet.entity.PetStatus;
 import com.pawcare.pet.repository.PetRepository;
+import com.pawcare.pet.service.OrganizationPetLinkService;
 import com.pawcare.pet.service.PetOwnershipService;
 import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.security.OrganizationAccessGuard;
@@ -40,6 +43,7 @@ public class CustomerService {
     private final OrganizationRepository organizationRepository;
     private final PetRepository petRepository;
     private final PetOwnershipService petOwnershipService;
+    private final OrganizationPetLinkService organizationPetLinkService;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
 
@@ -48,6 +52,7 @@ public class CustomerService {
             OrganizationRepository organizationRepository,
             PetRepository petRepository,
             PetOwnershipService petOwnershipService,
+            OrganizationPetLinkService organizationPetLinkService,
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
@@ -55,6 +60,7 @@ public class CustomerService {
         this.organizationRepository = organizationRepository;
         this.petRepository = petRepository;
         this.petOwnershipService = petOwnershipService;
+        this.organizationPetLinkService = organizationPetLinkService;
         this.userRepository = userRepository;
         this.organizationAccessGuard = organizationAccessGuard;
     }
@@ -271,6 +277,12 @@ public class CustomerService {
 
         Pet saved = petRepository.saveAndFlush(pet);
         petOwnershipService.assignInitialOwnership(saved, PetOwnerType.CUSTOMER, null, customer, null);
+        organizationPetLinkService.ensureInitialLink(
+                saved,
+                customer.getOrganization(),
+                OrganizationPetRelationType.SERVICED_BY_SHOP,
+                PetAccessScope.SERVICE_BASIC
+        );
         return toCustomerPetDto(saved);
     }
 
