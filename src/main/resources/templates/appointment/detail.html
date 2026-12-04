@@ -38,7 +38,12 @@
                 </p>
             </div>
 
-            <div class="d-flex flex-wrap gap-2" th:if="${canManageAppointment}">
+            <div class="d-flex flex-wrap gap-2">
+                <a th:if="${appointment.status.name() == 'CONFIRMED' or appointment.status.name() == 'IN_PROGRESS' or appointment.status.name() == 'COMPLETED'}"
+                   th:href="@{/shop/execution/{id}(id=${appointment.id})}"
+                   class="paw-btn paw-btn-primary paw-btn-sm">Checklist thực hiện</a>
+
+                <th:block th:if="${canManageAppointment}">
                 <a th:if="${appointment.isEditable()}"
                    th:href="@{/shop/appointments/{id}/edit(id=${appointment.id})}"
                    class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>
@@ -78,6 +83,7 @@
                         data-confirm-submit="Xác nhận hủy lịch">
                     Hủy lịch
                 </button>
+                </th:block>
             </div>
         </div>
     </div>

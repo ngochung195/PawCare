@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="execution-detail-heading">
+    <div class="mx-auto" style="max-width: 920px;">
+        <!-- Back & Quick Links -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <a th:href="@{/shop/execution(date=${#temporals.format(execution.appointment.startAt, 'yyyy-MM-dd')})}"
+               class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: var(--text-sm);">
+                &larr; Công việc hôm nay
+            </a>
+            <a th:href="@{/shop/appointments/{id}(id=${execution.appointment.id})}"
+               class="paw-btn paw-btn-secondary paw-btn-sm">Xem chi tiết lịch hẹn</a>
+        </div>
+
+        <!-- Mobile-first Progress & Status Header -->
+        <div class="paw-card paw-banner-card mb-4">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="paw-badge paw-badge-primary tabular-nums" th:text="'#' + ${execution.appointment.id}">#1</span>
+                        <span th:if="${execution.appointment.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${execution.appointment.status.displayName}">Chờ xác nhận</span>
+                        <span th:if="${execution.appointment.status.name() == 'CONFIRMED'}" class="paw-badge paw-badge-primary" th:text="${execution.appointment.status.displayName}">Đã xác nhận</span>
+                        <span th:if="${execution.appointment.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-success" th:text="${execution.appointment.status.displayName}">Đang thực hiện</span>
+                        <span th:if="${execution.appointment.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${execution.appointment.status.displayName}">Hoàn thành</span>
+                        <span th:if="${execution.appointment.status.name() == 'CANCELLED' or execution.appointment.status.name() == 'NO_SHOW'}" class="paw-badge paw-badge-muted" th:text="${execution.appointment.status.displayName}">Đã hủy</span>
+                    </div>
+                    <h1 id="execution-detail-heading" class="h3 mb-1">
+                        <span th:text="${execution.appointment.petName}">Mochi</span>
+                        &ndash;
+                        <span th:text="${execution.appointment.customerName}">Khách hàng</span>
+                    </h1>
+                    <div class="small tabular-nums" style="color: var(--color-text-secondary);">
+                        <strong style="color: var(--color-text-primary);"
+                                th:text="${#temporals.format(execution.appointment.startAt, 'HH:mm dd/MM/yyyy')}">09:30</strong>
+                        &rarr;
+                        <strong style="color: var(--color-text-primary);"
+                                th:text="${#temporals.format(execution.appointment.endAt, 'HH:mm')}">11:00</strong>
+                        &middot;
+                        <span th:text="${execution.appointment.petSpeciesName}">Chó</span>
+                        <span th:if="${execution.appointment.petBreed != null}" th:text="' · ' + ${execution.appointment.petBreed}"></span>
+                    </div>
+                </div>
+
+                <!-- Primary Execution Action Button -->
+                <div class="d-flex flex-wrap gap-2">
+                    <form th:if="${execution.canStartAppointment()}"
+                          th:action="@{/shop/execution/{id}/start(id=${execution.appointment.id})}" method="post">
+                        <button type="submit" class="paw-btn paw-btn-primary">Bắt đầu thực hiện</button>
+                    </form>
+
+                    <form th:if="${execution.canCompleteAppointment()}"
+                          th:action="@{/shop/execution/{id}/complete(id=${execution.appointment.id})}" method="post">
+                        <button type="submit" class="paw-btn paw-btn-primary">Hoàn thành lịch hẹn</button>
+                    </form>
+
+                    <button th:if="${execution.isEditableExecution() and execution.unresolvedRequiredSteps > 0}"
+                            type="button" class="paw-btn paw-btn-secondary" disabled>
+                        Còn <span class="tabular-nums" th:text="${execution.unresolvedRequiredSteps}">1</span> bước bắt buộc
+                    </button>
+                </div>
+            </div>
+
+            <!-- Assigned Staff Pills -->
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small">
+                <span style="color: var(--color-text-secondary);">Phụ trách:</span>
+                <span th:if="${#lists.isEmpty(execution.activeStaff)}" class="text-muted">Chưa phân công</span>
+                <span th:each="st : ${execution.activeStaff}" class="paw-badge paw-badge-muted">
+                    <span th:text="${st.employeeName}">Nhân viên</span>
+                    (<span th:text="${st.assignmentRole.displayName}">Chính</span>)
+                </span>
+            </div>
+
+            <!-- Overall Progress Bar -->
+            <div>
+                <div class="d-flex justify-content-between align-items-center small mb-1">
+                    <span class="fw-semibold" style="color: var(--color-text-primary);">Tiến độ tổng thể</span>
+                    <strong class="tabular-nums" style="color: var(--color-primary-text);">
+                        <span th:text="${execution.resolvedSteps + '/' + execution.totalSteps + ' bước'}">0/5 bước</span>
+                        &middot;
+                        <span th:text="${execution.progressPercent() + '%'}">0%</span>
+                    </strong>
+                </div>
+                <div class="progress" style="height: 10px; background: #EFEAE4; border-radius: 999px;">
+                    <div class="progress-bar"
+                         role="progressbar"
+                         th:style="'width:' + ${execution.progressPercent()} + '%; background: var(--color-primary);'"
+                         th:attr="aria-valuenow=${execution.progressPercent()}"
+                         aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
+
+            <div th:if="${execution.appointment.status.name() == 'CONFIRMED'}"
+                 class="mt-3 p-2 px-3 rounded-3 small"
+                 style="background: #FFF7ED; border: 1px solid #FED7AA; color: #9A3412;">
+                Bấm <strong>Bắt đầu thực hiện</strong> để mở khóa checklist và bắt đầu ghi nhận từng bước chăm sóc.
+            </div>
+        </div>
+
+        <!-- Per-Service Checklist Cards -->
+        <div th:each="task : ${execution.tasks}" class="paw-card p-0 overflow-hidden mb-4">
+            <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2"
+                 style="background: #FAF8F5;">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="paw-badge paw-badge-primary tabular-nums" th:text="'Dịch vụ #' + ${task.sortOrder}">#1</span>
+                        <h2 class="h5 mb-0" th:text="${task.taskNameSnapshot}">Tắm thảo dược</h2>
+                    </div>
+                    <div class="small tabular-nums mt-1" style="color: var(--color-text-secondary);">
+                        <span th:text="${task.durationMinutesSnapshot + ' phút'}">45 phút</span>
+                        &middot;
+                        <span th:text="${task.resolvedSteps + '/' + task.totalSteps + ' bước hoàn tất (' + task.progressPercent() + '%)'}">0/3</span>
+                    </div>
+                </div>
+                <div>
+                    <span th:if="${task.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${task.status.displayName}">Hoàn thành</span>
+                    <span th:if="${task.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-primary" th:text="${task.status.displayName}">Đang thực hiện</span>
+                    <span th:if="${task.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${task.status.displayName}">Chờ thực hiện</span>
+                </div>
+            </div>
+
+            <!-- Empty steps state -->
+            <div th:if="${#lists.isEmpty(task.steps)}" class="p-4 text-center small" style="color: var(--color-text-secondary);">
+                Dịch vụ này chưa có bước mẫu. Bạn có thể thêm bước phát sinh bên dưới khi đang thực hiện.
+            </div>
+
+            <!-- Step Checklist Items -->
+            <div th:unless="${#lists.isEmpty(task.steps)}" class="list-group list-group-flush">
+                <div th:each="step : ${task.steps}" class="list-group-item p-3 p-md-4">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="fw-bold tabular-nums" style="color: var(--color-primary-text);"
+                                      th:text="'Bước ' + ${step.stepOrder}">Bước 1</span>
+                                <strong style="color: var(--color-text-primary);" th:text="${step.titleSnapshot}">Kiểm tra tình trạng lông</strong>
+                                <span th:if="${step.required}" class="paw-badge paw-badge-warning">Bắt buộc</span>
+                                <span th:if="${step.adHoc}" class="paw-badge paw-badge-primary">Phát sinh</span>
+                                <span th:if="${step.requirePhotoSnapshot}" class="paw-badge paw-badge-muted">Yêu cầu ảnh</span>
+                            </div>
+                            <p th:if="${step.instructionsSnapshot != null}" class="small mb-1" style="color: var(--color-text-secondary);"
+                               th:text="${step.instructionsSnapshot}">Hướng dẫn bước</p>
+                        </div>
+
+                        <div class="text-nowrap">
+                            <span th:if="${step.status.name() == 'COMPLETED'}" class="paw-badge paw-badge-success" th:text="${step.status.displayName}">Đã hoàn thành</span>
+                            <span th:if="${step.status.name() == 'IN_PROGRESS'}" class="paw-badge paw-badge-primary" th:text="${step.status.displayName}">Đang thực hiện</span>
+                            <span th:if="${step.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning" th:text="${step.status.displayName}">Chờ thực hiện</span>
+                            <span th:if="${step.status.name() == 'SKIPPED'}" class="paw-badge paw-badge-muted" th:text="${step.status.displayName}">Đã bỏ qua</span>
+                        </div>
+                    </div>
+
+                    <!-- Audit trail: performedBy & performedAt -->
+                    <div th:if="${step.performedByName != null or step.notes != null}"
+                         class="small p-2 px-3 rounded-2 mb-2"
+                         style="background: #F8F6F3; border: 1px solid var(--color-border);">
+                        <div th:if="${step.notes != null}" class="mb-1">
+                            <strong>Ghi chú:</strong> <span th:text="${step.notes}">Ghi chú</span>
+                        </div>
+                        <div th:if="${step.performedByName != null}" class="text-muted tabular-nums">
+                            Cập nhật bởi <strong th:text="${step.performedByName}">Nhân viên</strong>
+                            <span th:if="${step.performedAt != null}"
+                                  th:text="' lúc ' + ${#temporals.format(step.performedAt.atZone(T(java.time.ZoneId).systemDefault()), 'HH:mm dd/MM/yyyy')}"></span>
+                        </div>
+                    </div>
+
+                    <!-- Touch-friendly Action Controls (only when IN_PROGRESS & authorized) -->
+                    <div th:if="${execution.isEditableExecution()}" class="mt-2 d-flex flex-column gap-2">
+                        <div class="d-flex flex-wrap gap-2">
+                            <form th:if="${step.status.name() == 'PENDING'}"
+                                  th:action="@{/shop/execution/{aid}/steps/{sid}/start(aid=${execution.appointment.id}, sid=${step.id})}"
+                                  method="post" class="d-inline">
+                                <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Bắt đầu bước</button>
+                            </form>
+
+                            <form th:if="${!step.isResolved()}"
+                                  th:action="@{/shop/execution/{aid}/steps/{sid}/complete(aid=${execution.appointment.id}, sid=${step.id})}"
+                                  method="post" class="d-inline">
+                                <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">&#10003; Hoàn thành bước</button>
+                            </form>
+                        </div>
+
+                        <!-- Inline Notes Update -->
+                        <form th:action="@{/shop/execution/{aid}/steps/{sid}/notes(aid=${execution.appointment.id}, sid=${step.id})}"
+                              method="post" class="d-flex flex-wrap gap-2">
+                            <input type="text" name="notes" th:value="${step.notes}" maxlength="1000"
+                                   class="paw-input flex-grow-1" style="min-width: 180px; padding: 0.4rem 0.75rem; font-size: 0.875rem;"
+                                   placeholder="Thêm hoặc cập nhật ghi chú bước này...">
+                            <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Lưu ghi chú</button>
+                        </form>
+
+                        <!-- Skip step (only if not resolved and user has permission to skip this step) -->
+                        <form th:if="${!step.isResolved() and (!step.required or execution.canSkipRequired)}"
+                              th:action="@{/shop/execution/{aid}/steps/{sid}/skip(aid=${execution.appointment.id}, sid=${step.id})}"
+                              method="post" class="d-flex flex-wrap gap-2">
+                            <input type="text" name="reason" required maxlength="1000"
+                                   class="paw-input flex-grow-1" style="min-width: 180px; padding: 0.4rem 0.75rem; font-size: 0.875rem;"
+                                   placeholder="Nhập lý do bỏ qua bước...">
+                            <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Bỏ qua bước</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add Ad-Hoc Step Form (only when IN_PROGRESS & authorized) -->
+            <div th:if="${execution.isEditableExecution()}" class="p-3 p-md-4 border-top" style="background: #FFFBF4;">
+                <h3 class="h6 mb-2">+ Thêm bước phát sinh cho "<span th:text="${task.taskNameSnapshot}">Dịch vụ</span>"</h3>
+                <form th:action="@{/shop/execution/{aid}/tasks/{tid}/ad-hoc(aid=${execution.appointment.id}, tid=${task.taskId})}"
+                      method="post" class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <input type="text" name="title" required maxlength="150" class="paw-input"
+                               placeholder="Tên bước phát sinh (VD: Gỡ rối lông vùng tai)">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <input type="text" name="notes" maxlength="1000" class="paw-input"
+                               placeholder="Ghi chú / hướng dẫn (tùy chọn)">
+                    </div>
+                    <div class="col-12 col-md-3 d-grid">
+                        <button type="submit" class="paw-btn paw-btn-secondary">Thêm bước</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

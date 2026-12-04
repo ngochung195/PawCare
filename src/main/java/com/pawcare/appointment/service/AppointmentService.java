@@ -12,15 +12,20 @@ import com.pawcare.appointment.entity.AppointmentTaskStatus;
 import com.pawcare.appointment.entity.StaffAssignmentRole;
 import com.pawcare.appointment.repository.AppointmentRepository;
 import com.pawcare.appointment.repository.AppointmentStaffRepository;
+import com.pawcare.catalog.dto.CatalogStepSnapshot;
 import com.pawcare.catalog.entity.CareTaskCatalog;
 import com.pawcare.catalog.entity.CatalogItemStatus;
 import com.pawcare.catalog.repository.CareTaskCatalogRepository;
+import com.pawcare.catalog.service.CareTaskStepTemplateService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.customer.entity.Customer;
 import com.pawcare.customer.entity.CustomerStatus;
 import com.pawcare.customer.repository.CustomerRepository;
 import com.pawcare.employee.entity.EmployeeProfile;
+import com.pawcare.execution.entity.CareStepInstance;
+import com.pawcare.execution.entity.CareStepStatus;
+import com.pawcare.execution.repository.CareStepInstanceRepository;
 import com.pawcare.organization.entity.Organization;
 import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationRepository;
@@ -56,6 +61,8 @@ public class AppointmentService {
     private final PetRepository petRepository;
     private final OrganizationPetLinkRepository petLinkRepository;
     private final CareTaskCatalogRepository catalogRepository;
+    private final CareTaskStepTemplateService stepTemplateService;
+    private final CareStepInstanceRepository careStepInstanceRepository;
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
@@ -68,6 +75,8 @@ public class AppointmentService {
             PetRepository petRepository,
             OrganizationPetLinkRepository petLinkRepository,
             CareTaskCatalogRepository catalogRepository,
+            CareTaskStepTemplateService stepTemplateService,
+            CareStepInstanceRepository careStepInstanceRepository,
             OrganizationRepository organizationRepository,
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
@@ -79,6 +88,8 @@ public class AppointmentService {
         this.petRepository = petRepository;
         this.petLinkRepository = petLinkRepository;
         this.catalogRepository = catalogRepository;
+        this.stepTemplateService = stepTemplateService;
+        this.careStepInstanceRepository = careStepInstanceRepository;
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.organizationAccessGuard = organizationAccessGuard;
@@ -166,6 +177,7 @@ public class AppointmentService {
         appointment.replaceTasks(calc.tasks());
 
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        snapshotStepsForAppointmentTasks(organizationId, saved);
         if (primaryEmployee != null) {
             AppointmentStaff staff = new AppointmentStaff();
             staff.setAppointment(saved);
@@ -220,9 +232,15 @@ public class AppointmentService {
         appointment.setEstimatedTotalPrice(calc.estimatedTotalPrice());
         appointment.setNotes(form.getNotes());
         appointment.setUpdatedBy(actor);
+        List<CareStepInstance> existingSteps = careStepInstanceRepository.findAllByAppointmentId(appointment.getId());
+        if (!existingSteps.isEmpty()) {
+            careStepInstanceRepository.deleteAll(existingSteps);
+            careStepInstanceRepository.flush();
+        }
         appointment.replaceTasks(calc.tasks());
 
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        snapshotStepsForAppointmentTasks(organizationId, saved);
         return AppointmentDetailDto.from(saved);
     }
 
@@ -250,6 +268,19 @@ public class AppointmentService {
         }
         if (current == targetStatus) {
             throw new BusinessRuleException("Lịch hẹn hiện đã ở trạng thái " + targetStatus.getDisplayName() + ".");
+        }
+
+        if (targetStatus == AppointmentStatus.COMPLETED) {
+            long unresolvedRequired = careStepInstanceRepository.countUnresolvedRequiredSteps(
+                    appointment.getId(),
+                    Set.of(CareStepStatus.PENDING, CareStepStatus.IN_PROGRESS)
+            );
+            if (unresolvedRequired > 0) {
+                throw new BusinessRuleException(
+                        "Không thể hoàn thành lịch hẹn vì còn " + unresolvedRequired
+                                + " bước bắt buộc chưa được hoàn thành hoặc bỏ qua hợp lệ."
+                );
+            }
         }
 
         User actor = userRepository.findById(actorUserId)
@@ -298,6 +329,34 @@ public class AppointmentService {
         }
 
         return AppointmentDetailDto.from(appointmentRepository.saveAndFlush(appointment));
+    }
+
+    private void snapshotStepsForAppointmentTasks(Long organizationId, Appointment appointment) {
+        List<CareStepInstance> toSave = new ArrayList<>();
+        for (AppointmentTask task : appointment.getTasks()) {
+            if (task.getCatalog() == null) {
+                continue;
+            }
+            List<CatalogStepSnapshot> snapshots = stepTemplateService.createExecutionSnapshots(
+                    organizationId, task.getCatalog().getId()
+            );
+            int order = 1;
+            for (CatalogStepSnapshot snap : snapshots) {
+                CareStepInstance instance = new CareStepInstance();
+                instance.setAppointmentTask(task);
+                instance.setStepOrder(order++);
+                instance.setTitleSnapshot(snap.title());
+                instance.setInstructionsSnapshot(snap.instructions());
+                instance.setRequirePhotoSnapshot(snap.requirePhoto());
+                instance.setRequired(true);
+                instance.setAdHoc(false);
+                instance.setStatus(CareStepStatus.PENDING);
+                toSave.add(instance);
+            }
+        }
+        if (!toSave.isEmpty()) {
+            careStepInstanceRepository.saveAllAndFlush(toSave);
+        }
     }
 
     private SnapshotCalculation buildTaskSnapshotsFromCatalog(Long organizationId, List<Long> catalogIds) {
