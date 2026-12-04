@@ -76,6 +76,7 @@ public class OrgInviteCodeService {
 
         return available.stream()
                 .filter(r -> r.getScope() == RoleScope.ORGANIZATION)
+                .filter(r -> !isOwnerLevelRole(r))
                 .filter(r -> isWithinCreatorPermissions(r, creatorPermissions))
                 .toList();
     }
@@ -156,7 +157,7 @@ public class OrgInviteCodeService {
      * Used before creating a Join Request in future prompts.
      */
     public InviteCodePublicPreviewDto validateUsableCode(String rawCode) {
-        String normalized = (rawCode == null) ? "" : rawCode.trim().toUpperCase();
+        String normalized = extractCodeFromInput(rawCode);
         if (normalized.length() < 8 || normalized.length() > 12) {
             throw new BusinessRuleException(GENERIC_INVALID_CODE_MSG);
         }
@@ -187,12 +188,42 @@ public class OrgInviteCodeService {
         );
     }
 
+    public static String extractCodeFromInput(String rawInput) {
+        if (rawInput == null) {
+            return "";
+        }
+        String trimmed = rawInput.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        // Support pasting full invite links such as https://.../invitations?code=ABCD2345EF
+        int idx = trimmed.toLowerCase().indexOf("code=");
+        if (idx >= 0) {
+            String after = trimmed.substring(idx + 5);
+            int amp = after.indexOf('&');
+            if (amp >= 0) {
+                after = after.substring(0, amp);
+            }
+            int hash = after.indexOf('#');
+            if (hash >= 0) {
+                after = after.substring(0, hash);
+            }
+            return after.trim().toUpperCase();
+        }
+        return trimmed.toUpperCase();
+    }
+
     private void validateTargetRoleForOrganizationAndCreator(Role targetRole, Organization org, Long creatorUserId) {
         if (targetRole.getStatus() != RoleStatus.ACTIVE) {
             throw new BusinessRuleException("Vai trò mặc định hiện không ở trạng thái hoạt động.");
         }
         if (targetRole.getScope() != RoleScope.ORGANIZATION) {
             throw new BusinessRuleException("Không được phép gán vai trò cấp hệ thống (SYSTEM) cho mã mời tổ chức.");
+        }
+        if (isOwnerLevelRole(targetRole)) {
+            throw new BusinessRuleException(
+                    "Không được phép tạo mã mời với vai trò Chủ sở hữu. Quyền Chủ sở hữu chỉ được cấp qua chức năng Chuyển quyền sở hữu."
+            );
         }
         if (targetRole.getOrganization() != null && !targetRole.getOrganization().getId().equals(org.getId())) {
             throw new BusinessRuleException("Vai trò được chọn không thuộc tổ chức này.");
@@ -207,6 +238,21 @@ public class OrgInviteCodeService {
                     "Bạn không thể tạo mã mời với vai trò có quyền vượt quá quyền hiện tại của mình."
             );
         }
+    }
+
+    public boolean isOwnerLevelRole(Role role) {
+        if (role == null) {
+            return false;
+        }
+        if (PermissionMatrix.isOwnerLevelRoleCode(role.getCode())) {
+            return true;
+        }
+        for (String perm : resolveRolePermissionCodes(role)) {
+            if (PermissionMatrix.isOwnerLevelPermission(perm)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isWithinCreatorPermissions(Role role, Set<String> creatorPermissions) {

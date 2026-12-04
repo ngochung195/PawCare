@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="join-requests-heading">
+    <!-- Header Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary" th:text="${workspace.organizationName}">Workspace</span>
+                    <span class="paw-badge paw-badge-muted" th:text="${workspace.organizationType.displayName}">Loại hình</span>
+                    <span class="paw-badge paw-badge-warning tabular-nums" th:if="${pendingCount > 0}"
+                          th:text="${pendingCount + ' yêu cầu chờ duyệt'}">0 yêu cầu chờ duyệt</span>
+                </div>
+                <h1 id="join-requests-heading" class="h3 mb-1">Duyệt yêu cầu tham gia</h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Xem xét người gửi, mã mời và lời nhắn trước khi phê duyệt thành viên mới vào tổ chức.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/workspace/invite-codes}" class="paw-btn paw-btn-secondary paw-btn-sm">Quản lý mã mời</a>
+                <a th:href="@{${backUrl}}" class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Quay lại tổng quan</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Request List -->
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h5 mb-0">
+                        Danh sách yêu cầu
+                        <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(requests)}">0</span>
+                    </h2>
+                </div>
+
+                <div th:if="${#lists.isEmpty(requests)}" class="p-5 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có yêu cầu tham gia nào</p>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Khi người dùng nhập mã mời của tổ chức, yêu cầu sẽ xuất hiện tại đây để bạn phê duyệt.
+                    </p>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(requests)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Người gửi</th>
+                            <th>Vai trò / Mã</th>
+                            <th>Trạng thái</th>
+                            <th>Thời gian</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="req : ${requests}"
+                            th:classappend="${selectedRequest != null and selectedRequest.id == req.id} ? ' table-active'">
+                            <td>
+                                <a th:href="@{/workspace/join-requests(selected=${req.id})}"
+                                   class="fw-semibold text-decoration-none"
+                                   style="color: var(--color-text-primary);"
+                                   th:text="${req.requesterName}">Nguyễn Văn A</a>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${req.requesterEmail}">user@example.com</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold" style="font-size: var(--text-sm);" th:text="${req.defaultRoleName}">Nhân viên</div>
+                                <code class="tabular-nums" style="font-size: var(--text-xs);" th:text="${req.inviteCode}">ABCD2345EF</code>
+                            </td>
+                            <td>
+                                <span th:if="${req.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning"
+                                      th:text="${req.status.displayName}">Chờ duyệt</span>
+                                <span th:if="${req.status.name() == 'APPROVED'}" class="paw-badge paw-badge-success"
+                                      th:text="${req.status.displayName}">Đã duyệt</span>
+                                <span th:if="${req.status.name() == 'REJECTED' or req.status.name() == 'CANCELLED'}"
+                                      class="paw-badge paw-badge-muted"
+                                      th:text="${req.status.displayName}">Đã từ chối</span>
+                            </td>
+                            <td class="tabular-nums" style="font-size: var(--text-xs);"
+                                th:text="${#temporals.format(req.createdAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                                04/12/2026 08:30
+                            </td>
+                            <td class="text-end">
+                                <div th:if="${req.isPending()}" class="d-inline-flex gap-1">
+                                    <button type="button"
+                                            class="paw-btn paw-btn-primary paw-btn-sm"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#pawConfirmModal"
+                                            data-confirm-title="Duyệt yêu cầu tham gia"
+                                            th:attr="data-confirm-message='Xác nhận duyệt ' + ${req.requesterName} + ' tham gia với vai trò ' + ${req.defaultRoleName} + '?',
+                                                     data-confirm-action=@{/workspace/join-requests/{id}/approve(id=${req.id})}"
+                                            data-confirm-submit="Duyệt"
+                                            data-confirm-variant="primary">
+                                        Duyệt
+                                    </button>
+                                    <button type="button"
+                                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#pawConfirmModal"
+                                            data-confirm-title="Từ chối yêu cầu tham gia"
+                                            th:attr="data-confirm-message='Xác nhận từ chối yêu cầu tham gia của ' + ${req.requesterName} + '?',
+                                                     data-confirm-action=@{/workspace/join-requests/{id}/reject(id=${req.id})}"
+                                            data-confirm-submit="Từ chối">
+                                        Từ chối
+                                    </button>
+                                </div>
+                                <a th:if="${!req.isPending()}"
+                                   th:href="@{/workspace/join-requests(selected=${req.id})}"
+                                   class="paw-btn paw-btn-secondary paw-btn-sm">Chi tiết</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Request Detail Panel -->
+        <div class="col-12 col-lg-5">
+            <div class="paw-card">
+                <h2 class="h5 mb-3">Chi tiết yêu cầu</h2>
+
+                <div th:if="${selectedRequest == null}" class="py-4 text-center"
+                     style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Chọn một yêu cầu từ danh sách để xem thông tin chi tiết.
+                </div>
+
+                <div th:if="${selectedRequest != null}">
+                    <dl class="row g-2 mb-3 small">
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Người gửi</dt>
+                        <dd class="col-7 mb-0 fw-semibold" th:text="${selectedRequest.requesterName}">Nguyễn Văn A</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Email</dt>
+                        <dd class="col-7 mb-0" th:text="${selectedRequest.requesterEmail}">user@example.com</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Mã mời sử dụng</dt>
+                        <dd class="col-7 mb-0"><code class="tabular-nums" th:text="${selectedRequest.inviteCode}">ABCD2345EF</code></dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Vai trò sẽ gán</dt>
+                        <dd class="col-7 mb-0">
+                            <span th:text="${selectedRequest.defaultRoleName}">Nhân viên</span>
+                            <span style="color: var(--color-text-secondary);" th:text="${' (' + selectedRequest.defaultRoleCode + ')'}"></span>
+                        </dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Trạng thái</dt>
+                        <dd class="col-7 mb-0" th:text="${selectedRequest.status.displayName}">Chờ duyệt</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Thời gian gửi</dt>
+                        <dd class="col-7 mb-0 tabular-nums"
+                            th:text="${#temporals.format(selectedRequest.createdAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                            04/12/2026 08:30
+                        </dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);"
+                            th:if="${selectedRequest.reviewedByName != null}">Người xử lý</dt>
+                        <dd class="col-7 mb-0" th:if="${selectedRequest.reviewedByName != null}"
+                            th:text="${selectedRequest.reviewedByName}">Quản lý</dd>
+
+                        <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);"
+                            th:if="${selectedRequest.reviewedAt != null}">Thời gian xử lý</dt>
+                        <dd class="col-7 mb-0 tabular-nums" th:if="${selectedRequest.reviewedAt != null}"
+                            th:text="${#temporals.format(selectedRequest.reviewedAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                            04/12/2026 08:35
+                        </dd>
+                    </dl>
+
+                    <div class="p-3 rounded-3 border mb-3" style="background: var(--color-background);">
+                        <div class="small fw-semibold mb-1" style="color: var(--color-text-secondary);">Lời nhắn kèm theo</div>
+                        <p class="mb-0 small"
+                           th:text="${selectedRequest.message != null ? selectedRequest.message : 'Không có lời nhắn kèm theo.'}">
+                            Lời nhắn
+                        </p>
+                    </div>
+
+                    <div th:if="${selectedRequest.isPending()}" class="d-flex gap-2">
+                        <button type="button"
+                                class="paw-btn paw-btn-primary flex-fill"
+                                data-bs-toggle="modal"
+                                data-bs-target="#pawConfirmModal"
+                                data-confirm-title="Duyệt yêu cầu tham gia"
+                                th:attr="data-confirm-message='Xác nhận duyệt ' + ${selectedRequest.requesterName} + ' tham gia với vai trò ' + ${selectedRequest.defaultRoleName} + '?',
+                                         data-confirm-action=@{/workspace/join-requests/{id}/approve(id=${selectedRequest.id})}"
+                                data-confirm-submit="Duyệt yêu cầu"
+                                data-confirm-variant="primary">
+                            Duyệt yêu cầu
+                        </button>
+                        <button type="button"
+                                class="paw-btn paw-btn-danger-outline flex-fill"
+                                data-bs-toggle="modal"
+                                data-bs-target="#pawConfirmModal"
+                                data-confirm-title="Từ chối yêu cầu tham gia"
+                                th:attr="data-confirm-message='Xác nhận từ chối yêu cầu tham gia của ' + ${selectedRequest.requesterName} + '?',
+                                         data-confirm-action=@{/workspace/join-requests/{id}/reject(id=${selectedRequest.id})}"
+                                data-confirm-submit="Từ chối">
+                            Từ chối
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

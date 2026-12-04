@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="join-workspace-heading">
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="paw-badge paw-badge-primary mb-2">Mã mời tham gia</span>
+                <h1 id="join-workspace-heading" class="h3 mb-1">Tham gia Không gian làm việc</h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Nhập mã mời do Chủ hộ hoặc Quản lý Pet Shop cung cấp để gửi yêu cầu tham gia. Quản trị viên sẽ xem xét và phê duyệt yêu cầu của bạn.
+                </p>
+            </div>
+            <a th:href="@{${activeWorkspaceDashboardUrl != null ? activeWorkspaceDashboardUrl : '/dashboard'}}"
+               class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Quay lại tổng quan</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Submit Join Request Form -->
+        <div class="col-12 col-lg-5">
+            <div class="paw-card">
+                <h2 class="h5 mb-2">Nhập mã mời</h2>
+                <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Sau khi gửi, trạng thái yêu cầu sẽ ở mức <strong>Chờ duyệt</strong>. Bạn chỉ trở thành thành viên sau khi được duyệt.
+                </p>
+
+                <form th:action="@{/workspaces/join}" th:object="${joinForm}" method="post" novalidate>
+                    <div class="mb-3">
+                        <label for="inviteCodeInput" class="paw-form-label">Mã mời <span class="text-danger">*</span></label>
+                        <input id="inviteCodeInput" type="text" th:field="*{code}"
+                               class="paw-input text-uppercase fw-bold"
+                               style="letter-spacing: 0.08em;"
+                               placeholder="VD: ABCD2345EF"
+                               minlength="8" maxlength="12" required>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('code')}" th:errors="*{code}"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="joinMessageInput" class="paw-form-label">Lời nhắn gửi quản trị viên (tùy chọn)</label>
+                        <textarea id="joinMessageInput" rows="3" th:field="*{message}"
+                                  class="paw-input"
+                                  placeholder="Giới thiệu ngắn về bạn để người duyệt dễ nhận diện..."></textarea>
+                        <div class="paw-field-error" th:if="${#fields.hasErrors('message')}" th:errors="*{message}"></div>
+                    </div>
+
+                    <button type="submit" class="paw-btn paw-btn-primary w-100">Gửi yêu cầu tham gia</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- My Submitted Join Requests -->
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h5 mb-0">
+                        Yêu cầu bạn đã gửi
+                        <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(myRequests)}">0</span>
+                    </h2>
+                </div>
+
+                <div th:if="${#lists.isEmpty(myRequests)}" class="p-5 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có yêu cầu nào</p>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Các yêu cầu tham gia bạn gửi bằng mã mời sẽ được hiển thị tại đây.
+                    </p>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(myRequests)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Tổ chức</th>
+                            <th>Vai trò dự kiến</th>
+                            <th>Trạng thái</th>
+                            <th>Thời gian gửi</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="req : ${myRequests}">
+                            <td>
+                                <div class="fw-semibold" th:text="${req.organizationName}">Tên tổ chức</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${req.organizationType.displayName}">Loại hình</div>
+                            </td>
+                            <td th:text="${req.defaultRoleName}">Nhân viên</td>
+                            <td>
+                                <span th:if="${req.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning"
+                                      th:text="${req.status.displayName}">Chờ duyệt</span>
+                                <span th:if="${req.status.name() == 'APPROVED'}" class="paw-badge paw-badge-success"
+                                      th:text="${req.status.displayName}">Đã duyệt</span>
+                                <span th:if="${req.status.name() == 'REJECTED' or req.status.name() == 'CANCELLED'}"
+                                      class="paw-badge paw-badge-muted"
+                                      th:text="${req.status.displayName}">Đã từ chối</span>
+                            </td>
+                            <td class="tabular-nums" style="font-size: var(--text-sm);"
+                                th:text="${#temporals.format(req.createdAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                                04/12/2026 08:30
+                            </td>
+                            <td class="text-end">
+                                <form th:if="${req.isPending()}"
+                                      th:action="@{/workspaces/join/{id}/cancel(id=${req.id})}"
+                                      method="post" class="d-inline">
+                                    <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Hủy</button>
+                                </form>
+                                <span th:if="${!req.isPending()}" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                    &mdash;
+                                </span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

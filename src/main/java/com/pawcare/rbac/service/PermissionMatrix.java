@@ -178,4 +178,27 @@ public final class PermissionMatrix {
         String normalized = permissionCode.trim().toUpperCase();
         return SYSTEM_ONLY_PERMISSIONS.contains(normalized) || normalized.startsWith("SYSTEM_");
     }
+
+    public static boolean isOwnerLevelRoleCode(String roleCode) {
+        if (roleCode == null) {
+            return false;
+        }
+        String normalized = roleCode.trim().toUpperCase();
+        return ROLE_HH_OWNER.equals(normalized) || ROLE_SHOP_OWNER.equals(normalized);
+    }
+
+    public static boolean isOwnerLevelPermission(String permissionCode) {
+        if (permissionCode == null) {
+            return false;
+        }
+        return ORG_MANAGE.equals(permissionCode.trim().toUpperCase());
+    }
+
+    public static String ownerRoleCodeFor(OrganizationType orgType) {
+        return (orgType == OrganizationType.HOUSEHOLD) ? ROLE_HH_OWNER : ROLE_SHOP_OWNER;
+    }
+
+    public static String demotedOwnerRoleCodeFor(OrganizationType orgType) {
+        return (orgType == OrganizationType.HOUSEHOLD) ? ROLE_HH_MEMBER : ROLE_SHOP_MANAGER;
+    }
 }

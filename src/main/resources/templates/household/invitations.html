@@ -5,25 +5,169 @@
 <section aria-labelledby="invitations-heading">
     <div class="paw-page-header">
         <div>
-            <span class="paw-badge mb-2">Lời mời gia đình</span>
+            <span class="paw-badge mb-2">Lời mời &amp; Mã tham gia</span>
             <h1 id="invitations-heading" class="paw-page-title">
                 Lời mời <span class="text-brand-orange">của tôi</span>
             </h1>
             <p class="paw-page-subtitle">
-                Các lời mời tham gia hộ gia đình đang chờ bạn phản hồi.
+                Phản hồi lời mời qua email hoặc nhập mã mời để tham gia Hộ gia đình hoặc Pet Shop.
             </p>
         </div>
         <a th:href="@{/households}" class="paw-btn paw-btn-secondary">Hộ gia đình của tôi</a>
     </div>
 
-    <th:block th:if="${#lists.isEmpty(invitations)}">
-        <div th:replace="~{fragments/empty-state :: emptyState(
-            'Bạn chưa có lời mời nào đang chờ',
-            'Khi Chủ hộ gửi lời mời tới địa chỉ email của bạn, lời mời sẽ hiển thị ngay tại đây.',
-            'Quay lại hộ gia đình',
-            '/households'
-        )}"></div>
-    </th:block>
+    <!-- Pending Ownership Transfers awaiting recipient confirmation -->
+    <div th:if="${pendingOwnershipTransfers != null and !#lists.isEmpty(pendingOwnershipTransfers)}" class="mb-5">
+        <div class="mb-3 d-flex align-items-center justify-content-between">
+            <h2 class="h4 mb-0">
+                Yêu cầu tiếp nhận quyền sở hữu
+                <span class="paw-badge paw-badge-warning ms-2 tabular-nums" th:text="${#lists.size(pendingOwnershipTransfers)}">1</span>
+            </h2>
+        </div>
+        <div class="row g-3">
+            <div class="col-12 col-md-6" th:each="tr : ${pendingOwnershipTransfers}">
+                <article class="paw-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <span class="paw-badge paw-badge-primary" th:text="${tr.organizationType.displayName}">Tổ chức</span>
+                            <span class="small tabular-nums" style="color: var(--color-text-secondary);">
+                                Hết hạn:
+                                <span th:text="${#temporals.format(tr.expiresAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}"></span>
+                            </span>
+                        </div>
+                        <h3 class="h5 mb-1" th:text="${tr.organizationName}">Tên tổ chức</h3>
+                        <p class="small mb-2" style="color: var(--color-text-secondary);">
+                            <strong style="color: var(--color-text-primary);" th:text="${tr.fromUserName}">Chủ sở hữu</strong>
+                            muốn chuyển giao quyền <strong>Chủ sở hữu</strong> tổ chức này cho bạn.
+                        </p>
+                        <p th:if="${tr.note != null}" class="small mb-3 p-2 rounded-2 border" style="background: var(--color-background);"
+                           th:text="${tr.note}">Ghi chú</p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 pt-3 border-top">
+                        <form th:action="@{/workspaces/ownership-transfers/{id}/accept(id=${tr.id})}" method="post" class="flex-grow-1">
+                            <button type="submit" class="paw-btn paw-btn-primary w-100">Xác nhận tiếp nhận</button>
+                        </form>
+                        <form th:action="@{/workspaces/ownership-transfers/{id}/reject(id=${tr.id})}" method="post" class="d-inline">
+                            <button type="submit" class="paw-btn paw-btn-secondary">Từ chối</button>
+                        </form>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 1: Join via Invite Code -->
+    <div class="row g-4 mb-5">
+        <div class="col-12 col-lg-5">
+            <div class="paw-card h-100">
+                <span class="paw-badge paw-badge-primary mb-2">Tham gia bằng mã mời</span>
+                <h2 class="h5 mb-2">Nhập mã mời</h2>
+                <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Nhập mã mời (8–12 ký tự) do Chủ hộ hoặc Quản lý Pet Shop cung cấp. Yêu cầu của bạn sẽ được gửi tới quản trị viên phê duyệt.
+                </p>
+
+                <form th:action="@{/workspaces/join}" th:object="${joinForm}" method="post" novalidate>
+                    <input type="hidden" name="returnTo" value="/invitations">
+                    <div class="mb-3">
+                        <label for="inviteCodeOrLink" class="paw-form-label">Mã mời <span class="text-danger">*</span></label>
+                        <input id="inviteCodeOrLink" type="text" th:field="*{code}"
+                               class="paw-input text-uppercase fw-bold"
+                               style="letter-spacing: 0.08em;"
+                               placeholder="VD: ABCD2345EF"
+                               required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="inviteJoinMessage" class="paw-form-label">Lời nhắn kèm theo (tùy chọn)</label>
+                        <textarea id="inviteJoinMessage" rows="2" th:field="*{message}"
+                                  class="paw-input"
+                                  placeholder="Giới thiệu ngắn về bạn để quản trị viên dễ nhận diện..."></textarea>
+                    </div>
+                    <button type="submit" class="paw-btn paw-btn-primary w-100">Gửi yêu cầu tham gia</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden h-100">
+                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h5 mb-0">
+                        Yêu cầu tham gia bằng mã đã gửi
+                        <span class="paw-badge ms-2 tabular-nums" th:text="${myJoinRequests != null ? #lists.size(myJoinRequests) : 0}">0</span>
+                    </h2>
+                </div>
+
+                <div th:if="${myJoinRequests == null or #lists.isEmpty(myJoinRequests)}" class="p-4 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có yêu cầu tham gia nào</p>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Khi bạn nhập mã mời hoặc link mời ở khung bên trái, trạng thái phê duyệt sẽ hiển thị tại đây.
+                    </p>
+                </div>
+
+                <div th:if="${myJoinRequests != null and !#lists.isEmpty(myJoinRequests)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Tổ chức</th>
+                            <th>Vai trò dự kiến</th>
+                            <th>Trạng thái</th>
+                            <th>Thời gian</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="req : ${myJoinRequests}">
+                            <td>
+                                <div class="fw-semibold" th:text="${req.organizationName}">Tên tổ chức</div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${req.organizationType.displayName}">Loại hình</div>
+                            </td>
+                            <td th:text="${req.defaultRoleName}">Nhân viên</td>
+                            <td>
+                                <span th:if="${req.status.name() == 'PENDING'}" class="paw-badge paw-badge-warning"
+                                      th:text="${req.status.displayName}">Chờ duyệt</span>
+                                <span th:if="${req.status.name() == 'APPROVED'}" class="paw-badge paw-badge-success"
+                                      th:text="${req.status.displayName}">Đã duyệt</span>
+                                <span th:if="${req.status.name() == 'REJECTED' or req.status.name() == 'CANCELLED'}"
+                                      class="paw-badge paw-badge-muted"
+                                      th:text="${req.status.displayName}">Đã từ chối</span>
+                            </td>
+                            <td class="tabular-nums" style="font-size: var(--text-xs);"
+                                th:text="${#temporals.format(req.createdAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                                04/12/2026 08:30
+                            </td>
+                            <td class="text-end">
+                                <form th:if="${req.isPending()}"
+                                      th:action="@{/workspaces/join/{id}/cancel(id=${req.id})}"
+                                      method="post" class="d-inline">
+                                    <input type="hidden" name="returnTo" value="/invitations">
+                                    <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm">Hủy</button>
+                                </form>
+                                <span th:if="${!req.isPending()}" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                                    &mdash;
+                                </span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Pending Email Invitations (Household Gmail flow) -->
+    <div class="mb-3 d-flex align-items-center justify-content-between">
+        <h2 class="h4 mb-0">
+            Lời mời qua Email đang chờ
+            <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(invitations)}">0</span>
+        </h2>
+    </div>
+
+    <div th:if="${#lists.isEmpty(invitations)}" class="paw-card text-center py-4">
+        <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Bạn chưa có lời mời qua email nào đang chờ</p>
+        <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+            Khi Chủ hộ gửi lời mời tới địa chỉ email của bạn, lời mời sẽ hiển thị ngay tại đây.
+        </p>
+    </div>
 
     <div th:if="${!#lists.isEmpty(invitations)}" class="row g-4">
         <div class="col-12 col-md-6" th:each="inv : ${invitations}">
@@ -40,7 +184,7 @@
                         </span>
                     </div>
 
-                    <h2 class="h4 mb-2" th:text="${inv.householdName}">Tên hộ gia đình</h2>
+                    <h3 class="h4 mb-2" th:text="${inv.householdName}">Tên hộ gia đình</h3>
                     <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
                         Người mời: <strong style="color: var(--color-text-primary);" th:text="${inv.invitedByName}">Chủ hộ</strong>
                         &bull; Vai trò: <strong style="color: var(--color-text-primary);">Thành viên</strong>

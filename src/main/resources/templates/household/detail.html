@@ -58,6 +58,20 @@
                    th:href="@{/workspace/invite-codes}"
                    class="paw-btn paw-btn-secondary paw-btn-sm">Quản lý mã mời</a>
 
+                <a th:if="${canManageMembers and !household.isLocked() and activeHouseholdId != null and activeHouseholdId == household.id}"
+                   th:href="@{/workspace/join-requests}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm position-relative">
+                    Yêu cầu tham gia
+                    <span th:if="${pendingJoinRequestCount != null and pendingJoinRequestCount > 0}"
+                          class="position-absolute top-0 start-100 translate-middle badge rounded-pill tabular-nums"
+                          style="background-color: var(--color-danger); font-size: 10px; min-width: 18px;"
+                          th:text="${pendingJoinRequestCount > 99 ? '99+' : pendingJoinRequestCount}">1</span>
+                </a>
+
+                <a th:if="${canManageOrg and !household.isLocked() and activeHouseholdId != null and activeHouseholdId == household.id}"
+                   th:href="@{/workspace/ownership}"
+                   class="paw-btn paw-btn-secondary paw-btn-sm">Chuyển quyền sở hữu</a>
+
                 <a th:if="${canManageOrg and !household.isLocked()}"
                    th:href="@{/households/{id}/edit(id=${household.id})}"
                    class="paw-btn paw-btn-secondary paw-btn-sm">Chỉnh sửa</a>

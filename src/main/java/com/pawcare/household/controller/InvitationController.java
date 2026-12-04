@@ -5,6 +5,9 @@ import com.pawcare.household.dto.HouseholdDetailDto;
 import com.pawcare.household.dto.InviteMemberForm;
 import com.pawcare.household.service.HouseholdService;
 import com.pawcare.household.service.InvitationService;
+import com.pawcare.organization.dto.SubmitJoinRequestForm;
+import com.pawcare.organization.service.OrgJoinRequestService;
+import com.pawcare.organization.service.OrganizationOwnershipService;
 import com.pawcare.security.ActiveHouseholdResolver;
 import com.pawcare.security.CustomUserDetails;
 import jakarta.servlet.http.HttpSession;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -25,21 +29,40 @@ public class InvitationController {
     private final InvitationService invitationService;
     private final HouseholdService householdService;
     private final ActiveHouseholdResolver activeHouseholdResolver;
+    private final OrgJoinRequestService orgJoinRequestService;
+    private final OrganizationOwnershipService ownershipService;
 
     public InvitationController(
             InvitationService invitationService,
             HouseholdService householdService,
-            ActiveHouseholdResolver activeHouseholdResolver
+            ActiveHouseholdResolver activeHouseholdResolver,
+            OrgJoinRequestService orgJoinRequestService,
+            OrganizationOwnershipService ownershipService
     ) {
         this.invitationService = invitationService;
         this.householdService = householdService;
         this.activeHouseholdResolver = activeHouseholdResolver;
+        this.orgJoinRequestService = orgJoinRequestService;
+        this.ownershipService = ownershipService;
     }
 
     @GetMapping("/invitations")
-    public String listMyInvitations(@AuthenticationPrincipal CustomUserDetails currentUser, Model model) {
-        model.addAttribute("pageTitle", "Lời mời tham gia hộ gia đình – PawCare");
+    public String listMyInvitations(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(name = "code", required = false) String prefillCode,
+            Model model
+    ) {
+        if (!model.containsAttribute("joinForm")) {
+            SubmitJoinRequestForm form = new SubmitJoinRequestForm();
+            if (prefillCode != null && !prefillCode.isBlank()) {
+                form.setCode(prefillCode.trim().toUpperCase());
+            }
+            model.addAttribute("joinForm", form);
+        }
+        model.addAttribute("pageTitle", "Lời mời & Tham gia bằng mã mời – PawCare");
         model.addAttribute("invitations", invitationService.listMyPendingInvitations(currentUser.getEmail()));
+        model.addAttribute("myJoinRequests", orgJoinRequestService.listMyJoinRequests(currentUser.getUserId()));
+        model.addAttribute("pendingOwnershipTransfers", ownershipService.listPendingTransfersForRecipient(currentUser.getUserId()));
         return "household/invitations";
     }
 

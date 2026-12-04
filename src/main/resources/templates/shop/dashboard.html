@@ -28,6 +28,18 @@
                     <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
                        th:href="@{/workspace/invite-codes}"
                        class="paw-btn paw-btn-primary paw-btn-sm">Quản lý mã mời</a>
+                    <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
+                       th:href="@{/workspace/join-requests}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm position-relative">
+                        Duyệt yêu cầu tham gia
+                        <span th:if="${pendingJoinRequestCount != null and pendingJoinRequestCount > 0}"
+                              class="position-absolute top-0 start-100 translate-middle badge rounded-pill tabular-nums"
+                              style="background-color: var(--color-danger); font-size: 10px; min-width: 18px;"
+                              th:text="${pendingJoinRequestCount > 99 ? '99+' : pendingJoinRequestCount}">1</span>
+                    </a>
+                    <a th:if="${currentPermissions != null and currentPermissions.contains('ORG_MANAGE')}"
+                       th:href="@{/workspace/ownership}"
+                       class="paw-btn paw-btn-secondary paw-btn-sm">Chuyển quyền sở hữu</a>
                     <a th:href="@{/profile}" class="paw-btn paw-btn-secondary paw-btn-sm">Hồ sơ cá nhân</a>
                 </div>
             </div>

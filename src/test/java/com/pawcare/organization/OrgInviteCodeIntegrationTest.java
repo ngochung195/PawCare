@@ -221,11 +221,10 @@ class OrgInviteCodeIntegrationTest {
         );
         assertThat(staffCode.defaultRoleCode()).isEqualTo(PermissionMatrix.ROLE_SHOP_STAFF);
 
-        // 2. Manager CANNOT create invite code for SHOP_OWNER (exceeds manager's permissions!)
+        // 2. Manager CANNOT create invite code for SHOP_OWNER (Owner role blocked & exceeds permissions)
         assertThatThrownBy(() -> inviteCodeService.createInviteCode(
                 managerUser.getId(), shop.id(), shopOwnerRole.getId(), 1, null))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("vượt quá quyền");
+                .isInstanceOf(BusinessRuleException.class);
 
         // Manager's assignableRoles list does NOT include SHOP_OWNER
         List<Role> managerAssignable = inviteCodeService.listAssignableRoles(managerUser.getId(), shop.id());

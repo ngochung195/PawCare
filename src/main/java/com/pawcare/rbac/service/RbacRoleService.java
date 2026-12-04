@@ -121,6 +121,11 @@ public class RbacRoleService {
         if (role.getScope() != RoleScope.ORGANIZATION) {
             throw new BusinessRuleException("Không được phép gán vai trò cấp hệ thống (SYSTEM) cho thành viên tổ chức.");
         }
+        if (isOwnerLevelRole(role)) {
+            throw new BusinessRuleException(
+                    "Không thể gán trực tiếp vai trò Chủ sở hữu. Hãy sử dụng chức năng Chuyển quyền sở hữu."
+            );
+        }
 
         Organization memberOrg = member.getOrganization();
         if (role.getOrganization() != null && !role.getOrganization().getId().equals(memberOrg.getId())) {
@@ -175,6 +180,20 @@ public class RbacRoleService {
             result.add(p);
         }
         return result;
+    }
+
+    private boolean isOwnerLevelRole(Role role) {
+        if (PermissionMatrix.isOwnerLevelRoleCode(role.getCode())) {
+            return true;
+        }
+        if (role.getPermissions() != null) {
+            for (Permission p : role.getPermissions()) {
+                if (p != null && PermissionMatrix.isOwnerLevelPermission(p.getCode())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private String normalizeCode(String rawCode) {

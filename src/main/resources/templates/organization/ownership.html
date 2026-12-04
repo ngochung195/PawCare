@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="ownership-heading">
+    <!-- Top Banner -->
+    <div class="paw-card paw-banner-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="paw-badge paw-badge-primary" th:text="${workspace.organizationName}">Workspace</span>
+                    <span class="paw-badge paw-badge-muted" th:text="${workspace.organizationType.displayName}">Loại hình</span>
+                </div>
+                <h1 id="ownership-heading" class="h3 mb-1">Chuyển quyền sở hữu tổ chức</h1>
+                <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                    Quyền Chủ sở hữu không thể cấp qua mã mời hay email — chỉ có thể chuyển giao có xác nhận cho một thành viên đang hoạt động.
+                </p>
+            </div>
+            <a th:href="@{${backUrl}}" class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Quay lại tổng quan</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: Initiate or Cancel Pending Transfer -->
+        <div class="col-12 col-lg-5">
+            <div class="paw-card">
+                <h2 class="h5 mb-2">Khởi tạo chuyển quyền sở hữu</h2>
+
+                <div class="paw-alert paw-alert-warning mb-3" role="status">
+                    <div class="paw-alert-body">
+                        <span class="small">
+                            <strong>Lưu ý quan trọng:</strong> Sau khi người nhận xác nhận tiếp nhận, bạn sẽ chuyển về vai trò
+                            <strong th:text="${demotedRoleLabel}">Thành viên</strong> và mọi tổ chức luôn duy trì duy nhất <strong>1 Chủ sở hữu chính</strong>.
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Active Pending Transfer Notice -->
+                <div th:if="${activePending != null}" class="p-3 rounded-3 border mb-3" style="background: var(--color-background);">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="paw-badge paw-badge-warning">Đang chờ xác nhận</span>
+                        <span class="small tabular-nums" style="color: var(--color-text-secondary);">
+                            Hết hạn:
+                            <span th:text="${#temporals.format(activePending.expiresAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}"></span>
+                        </span>
+                    </div>
+                    <p class="small mb-2">
+                        Đang chờ <strong th:text="${activePending.toUserName}">Thành viên</strong>
+                        (<span th:text="${activePending.toUserEmail}">email</span>) xác nhận tiếp nhận quyền sở hữu.
+                    </p>
+                    <form th:action="@{/workspace/ownership/{id}/cancel(id=${activePending.id})}" method="post">
+                        <button type="submit" class="paw-btn paw-btn-danger-outline paw-btn-sm w-100">
+                            Hủy yêu cầu chuyển quyền này
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Initiate Form (when no pending transfer) -->
+                <div th:if="${activePending == null}">
+                    <div th:if="${#lists.isEmpty(eligibleRecipients)}" class="p-3 rounded-3 border text-center"
+                         style="background: var(--color-background); font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Chưa có thành viên hoạt động nào khác trong tổ chức để nhận quyền sở hữu.
+                    </div>
+
+                    <form th:if="${!#lists.isEmpty(eligibleRecipients)}"
+                          th:action="@{/workspace/ownership/transfer}" method="post">
+                        <div class="mb-3">
+                            <label for="targetUserId" class="paw-form-label">Chọn thành viên nhận quyền <span class="text-danger">*</span></label>
+                            <select id="targetUserId" name="targetUserId" class="paw-select" required>
+                                <option value="">-- Chọn thành viên đang hoạt động --</option>
+                                <option th:each="m : ${eligibleRecipients}"
+                                        th:value="${m.userId}"
+                                        th:text="${m.fullName + ' (' + m.email + ') – ' + m.memberRole.displayName}">Thành viên</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="transferNote" class="paw-form-label">Ghi chú bàn giao (tùy chọn)</label>
+                            <textarea id="transferNote" name="note" rows="3" maxlength="500" class="paw-input"
+                                      placeholder="Ghi chú lý do hoặc thông tin bàn giao..."></textarea>
+                        </div>
+
+                        <div class="form-check mb-4">
+                            <input class="form-check-input" type="checkbox" id="confirmTransferCheck" required>
+                            <label class="form-check-label small" for="confirmTransferCheck">
+                                Tôi hiểu rằng sau khi người nhận xác nhận, quyền Chủ sở hữu của tôi sẽ được chuyển giao hoàn toàn.
+                            </label>
+                        </div>
+
+                        <button type="submit" class="paw-btn paw-btn-primary w-100">Gửi yêu cầu chuyển quyền sở hữu</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Ownership Transfer History -->
+        <div class="col-12 col-lg-7">
+            <div class="paw-card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h5 mb-0">
+                        Lịch sử chuyển quyền sở hữu
+                        <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(transfers)}">0</span>
+                    </h2>
+                </div>
+
+                <div th:if="${#lists.isEmpty(transfers)}" class="p-5 text-center">
+                    <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Chưa có lịch sử chuyển quyền</p>
+                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Mọi yêu cầu chuyển quyền sở hữu và kết quả xác nhận sẽ được ghi nhận đầy đủ tại đây và trong Nhật ký hệ thống.
+                    </p>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(transfers)}" class="table-responsive">
+                    <table class="paw-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Từ &rarr; Đến</th>
+                            <th>Trạng thái</th>
+                            <th>Thời gian tạo</th>
+                            <th>Hạn / Phản hồi</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="t : ${transfers}">
+                            <td>
+                                <div class="fw-semibold small">
+                                    <span th:text="${t.fromUserName}">Chủ cũ</span> &rarr;
+                                    <span th:text="${t.toUserName}">Chủ mới</span>
+                                </div>
+                                <div style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                     th:text="${t.toUserEmail}">email</div>
+                                <div th:if="${t.note != null}" class="mt-1 small" style="color: var(--color-text-secondary);"
+                                     th:text="${t.note}">Ghi chú</div>
+                            </td>
+                            <td>
+                                <span th:if="${t.effectiveStatus.name() == 'PENDING'}" class="paw-badge paw-badge-warning"
+                                      th:text="${t.effectiveStatus.displayName}">Chờ xác nhận</span>
+                                <span th:if="${t.effectiveStatus.name() == 'ACCEPTED'}" class="paw-badge paw-badge-success"
+                                      th:text="${t.effectiveStatus.displayName}">Đã chuyển giao</span>
+                                <span th:if="${t.effectiveStatus.name() != 'PENDING' and t.effectiveStatus.name() != 'ACCEPTED'}"
+                                      class="paw-badge paw-badge-muted"
+                                      th:text="${t.effectiveStatus.displayName}">Đã hủy</span>
+                            </td>
+                            <td class="tabular-nums small"
+                                th:text="${#temporals.format(t.createdAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}">
+                                04/12/2026 09:00
+                            </td>
+                            <td class="tabular-nums small" style="color: var(--color-text-secondary);">
+                                <span th:if="${t.respondedAt != null}"
+                                      th:text="${#temporals.format(t.respondedAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}"></span>
+                                <span th:if="${t.respondedAt == null}"
+                                      th:text="${'Hạn: ' + #temporals.format(t.expiresAt.atZone(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM/yyyy HH:mm')}"></span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -250,7 +250,7 @@ class DynamicRbacIntegrationTest {
         Permission petView = seedPermission("PET_VIEW", PermissionModuleGroup.PET, RoleScope.ORGANIZATION);
         Permission execPerform = seedPermission("EXECUTION_PERFORM", PermissionModuleGroup.EXECUTION, RoleScope.ORGANIZATION);
 
-        Role shopOwnerTemplate = seedTemplateRole("SHOP_OWNER", OrganizationType.PET_SHOP, Set.of(petView));
+        Role shopManagerTemplate = seedTemplateRole("SHOP_MANAGER", OrganizationType.PET_SHOP, Set.of(petView));
         Role systemAdminRole = new Role();
         systemAdminRole.setCode("SYS_SUPER_ADMIN");
         systemAdminRole.setName("Quản trị toàn nền tảng");
@@ -276,7 +276,7 @@ class DynamicRbacIntegrationTest {
         );
 
         // 1. Valid multi-role assignment in shopA works & aggregates permissions
-        OrganizationMemberRoleAssignment a1 = rbacRoleService.assignRoleToMember(shopAStaffMember.id(), shopOwnerTemplate.getId(), ownerUser.getId());
+        OrganizationMemberRoleAssignment a1 = rbacRoleService.assignRoleToMember(shopAStaffMember.id(), shopManagerTemplate.getId(), ownerUser.getId());
         OrganizationMemberRoleAssignment a2 = rbacRoleService.assignRoleToMember(shopAStaffMember.id(), shopACustom.getId(), ownerUser.getId());
         assertThat(a1.getId()).isNotNull();
         assertThat(a2.getId()).isNotNull();
@@ -297,7 +297,7 @@ class DynamicRbacIntegrationTest {
                 .isInstanceOf(BusinessRuleException.class);
 
         // 4. Assigning PET_SHOP template role to HOUSEHOLD member is rejected
-        assertThatThrownBy(() -> rbacRoleService.assignRoleToMember(hhOwnerMember.id(), shopOwnerTemplate.getId(), ownerUser.getId()))
+        assertThatThrownBy(() -> rbacRoleService.assignRoleToMember(hhOwnerMember.id(), shopManagerTemplate.getId(), ownerUser.getId()))
                 .isInstanceOf(BusinessRuleException.class);
 
         // 5. SystemRole on User entity remains completely untouched
