@@ -50,8 +50,8 @@
 
     <div class="row g-4">
         <!-- Customer Profile Info -->
-        <div class="col-12 col-lg-5">
-            <div class="paw-card mb-4">
+        <div class="col-12 col-lg-4">
+            <div class="paw-card">
                 <h2 class="h5 mb-3">Thông tin khách hàng</h2>
                 <dl class="row g-2 mb-0 small">
                     <dt class="col-5 fw-semibold" style="color: var(--color-text-secondary);">Họ và tên</dt>
@@ -79,94 +79,119 @@
                     <p class="mb-0 small" th:text="${customer.notes != null ? customer.notes : 'Không có ghi chú.'}">Ghi chú</p>
                 </div>
             </div>
-
-            <!-- Add Pet for Customer (if PET_MANAGE & Customer ACTIVE) -->
-            <div class="paw-card" th:if="${canManagePet and customer.isActive()}">
-                <h2 class="h5 mb-2">Thêm thú cưng cho khách hàng</h2>
-                <p class="small mb-3" style="color: var(--color-text-secondary);">
-                    Một khách hàng có thể đăng ký nhiều thú cưng khác nhau tại cửa hàng.
-                </p>
-                <form th:action="@{/shop/customers/{id}/pets(id=${customer.id})}" th:object="${petForm}" method="post">
-                    <div class="row g-2">
-                        <div class="col-12">
-                            <label for="petName" class="paw-form-label">Tên thú cưng <span class="text-danger">*</span></label>
-                            <input id="petName" type="text" th:field="*{name}" class="paw-input" placeholder="VD: Mochi" required>
-                        </div>
-                        <div class="col-6">
-                            <label for="petSpecies" class="paw-form-label">Loài <span class="text-danger">*</span></label>
-                            <select id="petSpecies" th:field="*{species}" class="paw-select" required>
-                                <option th:each="sp : ${petSpeciesList}" th:value="${sp}" th:text="${sp.displayName}">Chó</option>
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <label for="petGender" class="paw-form-label">Giới tính</label>
-                            <select id="petGender" th:field="*{gender}" class="paw-select">
-                                <option th:each="g : ${petGenderList}" th:value="${g}" th:text="${g.displayName}">Chưa rõ</option>
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <label for="petBreed" class="paw-form-label">Giống</label>
-                            <input id="petBreed" type="text" th:field="*{breed}" class="paw-input" placeholder="Poodle, Corgi...">
-                        </div>
-                        <div class="col-6">
-                            <label for="petWeight" class="paw-form-label">Cân nặng (kg)</label>
-                            <input id="petWeight" type="number" step="0.1" min="0.1" max="200" th:field="*{weightKg}" class="paw-input" placeholder="4.5">
-                        </div>
-                        <div class="col-12">
-                            <label for="petNotes" class="paw-form-label">Ghi chú thú cưng</label>
-                            <input id="petNotes" type="text" th:field="*{notes}" class="paw-input" placeholder="Dị ứng, tính cách...">
-                        </div>
-                    </div>
-                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm w-100 mt-3">+ Thêm thú cưng</button>
-                </form>
-            </div>
         </div>
 
         <!-- Customer Pet List -->
-        <div class="col-12 col-lg-7">
+        <div class="col-12 col-lg-8">
             <div class="paw-card p-0 overflow-hidden">
-                <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
-                    <h2 class="h5 mb-0">
+                <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h2 class="h5 mb-0 d-inline-flex align-items-center">
                         Thú cưng của khách hàng
                         <span class="paw-badge ms-2 tabular-nums" th:text="${#lists.size(customer.pets)}">0</span>
                     </h2>
+
+                    <button th:if="${canManagePet and customer.isActive()}"
+                            type="button"
+                            class="paw-btn paw-btn-primary paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#addCustomerPetModal">
+                        + Thêm thú cưng
+                    </button>
                 </div>
 
                 <div th:if="${#lists.isEmpty(customer.pets)}" class="p-5 text-center">
                     <p class="mb-1 fw-semibold" style="color: var(--color-text-primary);">Khách hàng chưa có thú cưng nào</p>
-                    <p class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
-                        Sử dụng biểu mẫu bên trái để thêm thú cưng cho khách hàng này.
+                    <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        Nhấn nút <strong>+ Thêm thú cưng</strong> để đăng ký hồ sơ thú cưng cho khách hàng này.
                     </p>
+                    <button th:if="${canManagePet and customer.isActive()}"
+                            type="button"
+                            class="paw-btn paw-btn-primary paw-btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#addCustomerPetModal">
+                        + Thêm thú cưng
+                    </button>
                 </div>
 
                 <div th:if="${!#lists.isEmpty(customer.pets)}" class="table-responsive">
                     <table class="paw-table align-middle mb-0">
                         <thead>
                         <tr>
-                            <th>Tên thú cưng</th>
+                            <th>Thú cưng</th>
                             <th>Loài / Giống</th>
                             <th>Giới tính</th>
                             <th>Cân nặng</th>
                             <th>Trạng thái</th>
+                            <th th:if="${canManagePet}" class="text-end">Thao tác</th>
                         </tr>
                         </thead>
                         <tbody>
                         <tr th:each="pet : ${customer.pets}">
                             <td>
-                                <div class="fw-semibold" th:text="${pet.name}">Mochi</div>
-                                <div th:if="${pet.notes != null}" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
-                                     th:text="${pet.notes}">Ghi chú</div>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img th:if="${pet.avatarUrl != null}"
+                                         th:src="@{${pet.avatarUrl}}"
+                                         th:alt="${pet.name}"
+                                         class="rounded-circle flex-shrink-0 object-fit-cover"
+                                         style="width: 38px; height: 38px; border: 1px solid var(--color-border-subtle);">
+                                    <span th:if="${pet.avatarUrl == null}"
+                                          class="rounded-circle flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                                          style="width: 38px; height: 38px; background: #FFF3E6; border: 1px solid var(--color-border-subtle); padding: 6px;">
+                                        <img th:src="@{/images/logo-pawcare.svg}" th:alt="${pet.name}"
+                                             style="width: 100%; height: 100%; object-fit: contain;">
+                                    </span>
+                                    <div>
+                                        <div class="fw-semibold" th:text="${pet.name}">Mochi</div>
+                                        <div th:if="${pet.notes != null}" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
+                                             th:text="${pet.notes}">Ghi chú</div>
+                                    </div>
+                                </div>
                             </td>
                             <td>
                                 <span th:text="${pet.species.displayName}">Chó</span>
                                 <div th:if="${pet.breed != null}" style="font-size: var(--text-xs); color: var(--color-text-secondary);"
                                      th:text="${pet.breed}">Poodle</div>
                             </td>
-                            <td th:text="${pet.gender.displayName}">Đực</td>
-                            <td class="tabular-nums" th:text="${pet.weightKg != null ? pet.weightKg + ' kg' : '—'}">—</td>
-                            <td>
+                            <td class="text-nowrap" th:text="${pet.gender.displayName}">Đực</td>
+                            <td class="tabular-nums text-nowrap" th:text="${pet.weightKg != null ? pet.weightKg + ' kg' : '—'}">—</td>
+                            <td class="text-nowrap">
                                 <span class="paw-badge paw-badge-success" th:if="${pet.status.name() == 'ACTIVE'}">Đang hoạt động</span>
-                                <span class="paw-badge paw-badge-muted" th:if="${pet.status.name() != 'ACTIVE'}" th:text="${pet.status.name()}">Lưu trữ</span>
+                                <span class="paw-badge paw-badge-muted" th:if="${pet.status.name() != 'ACTIVE'}" th:text="${pet.status.displayName}">Đã lưu trữ</span>
+                            </td>
+                            <td th:if="${canManagePet}" class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-1" th:if="${pet.status.name() == 'ACTIVE'}">
+                                    <button type="button"
+                                            class="paw-btn paw-btn-secondary paw-btn-sm"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editCustomerPetModal"
+                                            th:attr="data-pet-action=@{/shop/customers/{id}/pets/{petId}/edit(id=${customer.id},petId=${pet.id})},
+                                                     data-pet-name=${pet.name},
+                                                     data-pet-species=${pet.species.name()},
+                                                     data-pet-gender=${pet.gender.name()},
+                                                     data-pet-breed=${pet.breed != null ? pet.breed : ''},
+                                                     data-pet-weight=${pet.weightKg != null ? pet.weightKg : ''},
+                                                     data-pet-coat=${pet.coatColor != null ? pet.coatColor : ''},
+                                                     data-pet-notes=${pet.notes != null ? pet.notes : ''},
+                                                     data-pet-avatar=${pet.avatarUrl != null ? pet.avatarUrl : ''}">
+                                        Sửa
+                                    </button>
+                                    <button type="button"
+                                            class="paw-btn paw-btn-danger-outline paw-btn-sm"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#pawConfirmModal"
+                                            data-confirm-title="Lưu trữ thú cưng"
+                                            th:attr="data-confirm-message='Hồ sơ thú cưng ' + ${pet.name} + ' sẽ chuyển sang trạng thái Đã lưu trữ (lịch sử sở hữu và chăm sóc vẫn được giữ nguyên). Bạn có chắc chắn?',
+                                                     data-confirm-action=@{/shop/customers/{id}/pets/{petId}/archive(id=${customer.id},petId=${pet.id})}"
+                                            data-confirm-submit="Lưu trữ">
+                                        Lưu trữ
+                                    </button>
+                                </div>
+                                <form th:if="${pet.status.name() != 'ACTIVE'}"
+                                      th:action="@{/shop/customers/{id}/pets/{petId}/restore(id=${customer.id},petId=${pet.id})}"
+                                      method="post"
+                                      class="d-inline">
+                                    <button type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">Khôi phục</button>
+                                </form>
                             </td>
                         </tr>
                         </tbody>
@@ -175,6 +200,262 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal: Thêm thú cưng cho khách hàng -->
+    <div th:if="${canManagePet and customer.isActive()}"
+         class="modal fade" id="addCustomerPetModal" tabindex="-1" aria-labelledby="addCustomerPetModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form th:action="@{/shop/customers/{id}/pets(id=${customer.id})}"
+                      th:object="${petForm}"
+                      method="post"
+                      enctype="multipart/form-data">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <div>
+                            <h2 class="modal-title h5 mb-0" id="addCustomerPetModalLabel">Thêm thú cưng mới</h2>
+                            <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                                Đăng ký thú cưng cho khách hàng <strong th:text="${customer.fullName}">Khách hàng</strong>.
+                            </p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="paw-avatar-picker mb-3">
+                            <img id="addPetAvatarPreview" src="" alt="Xem trước ảnh thú cưng"
+                                 class="paw-avatar-picker-thumb d-none">
+                            <span id="addPetAvatarFallback" class="paw-avatar-picker-fallback">
+                                <img th:src="@{/images/logo-pawcare.svg}" alt="PawCare">
+                            </span>
+                            <div class="paw-avatar-picker-body">
+                                <div class="paw-form-label mb-0">Ảnh đại diện thú cưng (tùy chọn)</div>
+                                <div class="paw-avatar-picker-actions">
+                                    <label for="addPetAvatar" class="paw-file-btn">Chọn ảnh</label>
+                                    <input id="addPetAvatar" type="file" name="avatarFile"
+                                           accept="image/png,image/jpeg,image/webp"
+                                           class="visually-hidden">
+                                    <span id="addPetAvatarFileName" class="paw-file-name">Chưa chọn tệp nào</span>
+                                </div>
+                                <div class="paw-file-hint">Hỗ trợ JPG, PNG, WebP (tối đa 2MB).</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="addPetName" class="paw-form-label">Tên thú cưng <span class="text-danger">*</span></label>
+                                <input id="addPetName" type="text" th:field="*{name}" class="paw-input" placeholder="VD: Mochi" maxlength="100" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="addPetSpecies" class="paw-form-label">Loài <span class="text-danger">*</span></label>
+                                <select id="addPetSpecies" th:field="*{species}" class="paw-select" required>
+                                    <option th:each="sp : ${petSpeciesList}" th:value="${sp}" th:text="${sp.displayName}">Chó</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="addPetGender" class="paw-form-label">Giới tính</label>
+                                <select id="addPetGender" th:field="*{gender}" class="paw-select">
+                                    <option th:each="g : ${petGenderList}" th:value="${g}" th:text="${g.displayName}">Chưa rõ</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="addPetBreed" class="paw-form-label">Giống</label>
+                                <input id="addPetBreed" type="text" th:field="*{breed}" class="paw-input" placeholder="Poodle, Corgi..." maxlength="100">
+                            </div>
+                            <div class="col-6">
+                                <label for="addPetWeight" class="paw-form-label">Cân nặng (kg)</label>
+                                <input id="addPetWeight" type="number" step="0.1" min="0.1" max="200" th:field="*{weightKg}" class="paw-input" placeholder="4.5">
+                            </div>
+                            <div class="col-12">
+                                <label for="addPetCoat" class="paw-form-label">Màu lông</label>
+                                <input id="addPetCoat" type="text" th:field="*{coatColor}" class="paw-input" placeholder="Trắng kem, Vàng..." maxlength="80">
+                            </div>
+                            <div class="col-12">
+                                <label for="addPetNotes" class="paw-form-label">Ghi chú thú cưng</label>
+                                <textarea id="addPetNotes" rows="2" th:field="*{notes}" class="paw-input" placeholder="Dị ứng, tính cách, lưu ý khi chăm sóc..." maxlength="1000"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">+ Thêm thú cưng</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Chỉnh sửa thú cưng của khách hàng -->
+    <div th:if="${canManagePet}"
+         class="modal fade" id="editCustomerPetModal" tabindex="-1" aria-labelledby="editCustomerPetModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-xl); border: 1px solid var(--color-border-subtle);">
+                <form id="editCustomerPetForm"
+                      th:action="@{/shop/customers/{id}/pets(id=${customer.id})}"
+                      method="post"
+                      enctype="multipart/form-data">
+                    <div class="modal-header border-bottom px-4 py-3">
+                        <div>
+                            <h2 class="modal-title h5 mb-0" id="editCustomerPetModalLabel">Chỉnh sửa thú cưng</h2>
+                            <p class="mb-0 small" style="color: var(--color-text-secondary);">
+                                Cập nhật thông tin hồ sơ thú cưng của khách hàng.
+                            </p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <div class="paw-avatar-picker mb-3">
+                            <img id="editPetAvatarPreview" src="" alt="Ảnh thú cưng"
+                                 class="paw-avatar-picker-thumb d-none">
+                            <span id="editPetAvatarFallback" class="paw-avatar-picker-fallback">
+                                <img th:src="@{/images/logo-pawcare.svg}" alt="PawCare">
+                            </span>
+                            <div class="paw-avatar-picker-body">
+                                <div class="paw-form-label mb-0">Đổi ảnh đại diện (tùy chọn)</div>
+                                <div class="paw-avatar-picker-actions">
+                                    <label for="editPetAvatar" class="paw-file-btn">Chọn ảnh mới</label>
+                                    <input id="editPetAvatar" type="file" name="avatarFile"
+                                           accept="image/png,image/jpeg,image/webp"
+                                           class="visually-hidden">
+                                    <span id="editPetAvatarFileName" class="paw-file-name">Giữ nguyên ảnh hiện tại</span>
+                                </div>
+                                <div class="paw-file-hint">Hỗ trợ JPG, PNG, WebP (tối đa 2MB).</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="editPetName" class="paw-form-label">Tên thú cưng <span class="text-danger">*</span></label>
+                                <input id="editPetName" type="text" name="name" class="paw-input" maxlength="100" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="editPetSpecies" class="paw-form-label">Loài <span class="text-danger">*</span></label>
+                                <select id="editPetSpecies" name="species" class="paw-select" required>
+                                    <option th:each="sp : ${petSpeciesList}" th:value="${sp}" th:text="${sp.displayName}">Chó</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="editPetGender" class="paw-form-label">Giới tính</label>
+                                <select id="editPetGender" name="gender" class="paw-select">
+                                    <option th:each="g : ${petGenderList}" th:value="${g}" th:text="${g.displayName}">Chưa rõ</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="editPetBreed" class="paw-form-label">Giống</label>
+                                <input id="editPetBreed" type="text" name="breed" class="paw-input" maxlength="100">
+                            </div>
+                            <div class="col-6">
+                                <label for="editPetWeight" class="paw-form-label">Cân nặng (kg)</label>
+                                <input id="editPetWeight" type="number" step="0.1" min="0.1" max="200" name="weightKg" class="paw-input">
+                            </div>
+                            <div class="col-12">
+                                <label for="editPetCoat" class="paw-form-label">Màu lông</label>
+                                <input id="editPetCoat" type="text" name="coatColor" class="paw-input" maxlength="80">
+                            </div>
+                            <div class="col-12">
+                                <label for="editPetNotes" class="paw-form-label">Ghi chú thú cưng</label>
+                                <textarea id="editPetNotes" rows="2" name="notes" class="paw-input" maxlength="1000"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="paw-btn paw-btn-secondary paw-btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:if="${canManagePet}">
+        document.addEventListener('DOMContentLoaded', function () {
+            function bindAvatarPreview(inputId, previewId, fallbackId, fileNameId, defaultText) {
+                const input = document.getElementById(inputId);
+                const preview = document.getElementById(previewId);
+                const fallback = document.getElementById(fallbackId);
+                const fileNameEl = document.getElementById(fileNameId);
+                if (!input || !preview || !fallback || !fileNameEl) return;
+
+                input.addEventListener('change', function () {
+                    const file = input.files && input.files[0];
+                    if (file) {
+                        fileNameEl.textContent = file.name;
+                        fileNameEl.classList.add('has-file');
+                        const reader = new FileReader();
+                        reader.onload = function (e) {
+                            preview.src = e.target.result;
+                            preview.classList.remove('d-none');
+                            fallback.classList.add('d-none');
+                        };
+                        reader.readAsDataURL(file);
+                    } else {
+                        fileNameEl.textContent = defaultText;
+                        fileNameEl.classList.remove('has-file');
+                    }
+                });
+            }
+
+            bindAvatarPreview('addPetAvatar', 'addPetAvatarPreview', 'addPetAvatarFallback', 'addPetAvatarFileName', 'Chưa chọn tệp nào');
+            bindAvatarPreview('editPetAvatar', 'editPetAvatarPreview', 'editPetAvatarFallback', 'editPetAvatarFileName', 'Giữ nguyên ảnh hiện tại');
+
+            const addModal = document.getElementById('addCustomerPetModal');
+            if (addModal) {
+                addModal.addEventListener('hidden.bs.modal', function () {
+                    const addInput = document.getElementById('addPetAvatar');
+                    const addPreview = document.getElementById('addPetAvatarPreview');
+                    const addFallback = document.getElementById('addPetAvatarFallback');
+                    const addName = document.getElementById('addPetAvatarFileName');
+                    if (addInput) addInput.value = '';
+                    if (addPreview) {
+                        addPreview.src = '';
+                        addPreview.classList.add('d-none');
+                    }
+                    if (addFallback) addFallback.classList.remove('d-none');
+                    if (addName) {
+                        addName.textContent = 'Chưa chọn tệp nào';
+                        addName.classList.remove('has-file');
+                    }
+                });
+            }
+
+            const editModal = document.getElementById('editCustomerPetModal');
+            if (!editModal) return;
+
+            editModal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) return;
+
+                const form = document.getElementById('editCustomerPetForm');
+                form.setAttribute('action', btn.getAttribute('data-pet-action') || '');
+
+                document.getElementById('editPetName').value = btn.getAttribute('data-pet-name') || '';
+                document.getElementById('editPetSpecies').value = btn.getAttribute('data-pet-species') || 'DOG';
+                document.getElementById('editPetGender').value = btn.getAttribute('data-pet-gender') || 'UNKNOWN';
+                document.getElementById('editPetBreed').value = btn.getAttribute('data-pet-breed') || '';
+                document.getElementById('editPetWeight').value = btn.getAttribute('data-pet-weight') || '';
+                document.getElementById('editPetCoat').value = btn.getAttribute('data-pet-coat') || '';
+                document.getElementById('editPetNotes').value = btn.getAttribute('data-pet-notes') || '';
+                document.getElementById('editPetAvatar').value = '';
+
+                const editFileName = document.getElementById('editPetAvatarFileName');
+                if (editFileName) {
+                    editFileName.textContent = 'Giữ nguyên ảnh hiện tại';
+                    editFileName.classList.remove('has-file');
+                }
+
+                const avatarUrl = btn.getAttribute('data-pet-avatar') || '';
+                const preview = document.getElementById('editPetAvatarPreview');
+                const fallback = document.getElementById('editPetAvatarFallback');
+                if (avatarUrl) {
+                    preview.src = avatarUrl;
+                    preview.classList.remove('d-none');
+                    fallback.classList.add('d-none');
+                } else {
+                    preview.src = '';
+                    preview.classList.add('d-none');
+                    fallback.classList.remove('d-none');
+                }
+            });
+        });
+    </script>
 </section>
 </body>
 </html>

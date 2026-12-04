@@ -1,6 +1,7 @@
 package com.pawcare.customer.controller;
 
 import com.pawcare.common.exception.BusinessRuleException;
+import com.pawcare.common.storage.LocalFileStorageService;
 import com.pawcare.customer.dto.CustomerDetailDto;
 import com.pawcare.customer.dto.CustomerForm;
 import com.pawcare.customer.dto.CustomerPetForm;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -39,15 +41,18 @@ public class CustomerController {
     private final CustomerService customerService;
     private final ActiveOrganizationResolver activeOrganizationResolver;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final LocalFileStorageService fileStorageService;
 
     public CustomerController(
             CustomerService customerService,
             ActiveOrganizationResolver activeOrganizationResolver,
-            OrganizationAccessGuard organizationAccessGuard
+            OrganizationAccessGuard organizationAccessGuard,
+            LocalFileStorageService fileStorageService
     ) {
         this.customerService = customerService;
         this.activeOrganizationResolver = activeOrganizationResolver;
         this.organizationAccessGuard = organizationAccessGuard;
+        this.fileStorageService = fileStorageService;
     }
 
     @GetMapping
@@ -302,6 +307,7 @@ public class CustomerController {
             HttpSession session,
             @Valid @ModelAttribute("petForm") CustomerPetForm petForm,
             BindingResult bindingResult,
+            @RequestParam(name = "avatarFile", required = false) MultipartFile avatarFile,
             RedirectAttributes redirectAttributes
     ) {
         Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
@@ -318,12 +324,104 @@ public class CustomerController {
         }
 
         try {
-            customerService.addPetForCustomer(currentUser.getUserId(), shop.organizationId(), id, petForm);
+            String avatarUrl = storePetAvatarIfPresent(avatarFile);
+            customerService.addPetForCustomer(currentUser.getUserId(), shop.organizationId(), id, petForm, avatarUrl);
             redirectAttributes.addFlashAttribute("successMessage", "Đã thêm thú cưng cho khách hàng.");
         } catch (BusinessRuleException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/shop/customers/" + id;
+    }
+
+    @PostMapping("/{id}/pets/{petId}/edit")
+    public String updateCustomerPet(
+            @PathVariable Long id,
+            @PathVariable Long petId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            @Valid @ModelAttribute CustomerPetForm petForm,
+            BindingResult bindingResult,
+            @RequestParam(name = "avatarFile", required = false) MultipartFile avatarFile,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        if (bindingResult.hasErrors()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng kiểm tra lại thông tin thú cưng cần cập nhật.");
+            return "redirect:/shop/customers/" + id;
+        }
+
+        try {
+            String avatarUrl = storePetAvatarIfPresent(avatarFile);
+            customerService.updateCustomerPet(currentUser.getUserId(), shop.organizationId(), id, petId, petForm, avatarUrl);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật thông tin thú cưng.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/customers/" + id;
+    }
+
+    @PostMapping("/{id}/pets/{petId}/archive")
+    public String archiveCustomerPet(
+            @PathVariable Long id,
+            @PathVariable Long petId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        try {
+            customerService.archiveCustomerPet(currentUser.getUserId(), shop.organizationId(), id, petId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã lưu trữ hồ sơ thú cưng.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/customers/" + id;
+    }
+
+    @PostMapping("/{id}/pets/{petId}/restore")
+    public String restoreCustomerPet(
+            @PathVariable Long id,
+            @PathVariable Long petId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<OrganizationContext> shopOpt = resolvePetShopOrRedirect(currentUser.getUserId(), session, redirectAttributes);
+        if (shopOpt.isEmpty()) {
+            return "redirect:/dashboard";
+        }
+        OrganizationContext shop = organizationAccessGuard.requirePermission(
+                currentUser.getUserId(), shopOpt.get().organizationId(), OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        try {
+            customerService.restoreCustomerPet(currentUser.getUserId(), shop.organizationId(), id, petId);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã khôi phục hồ sơ thú cưng.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/shop/customers/" + id;
+    }
+
+    private String storePetAvatarIfPresent(MultipartFile avatarFile) {
+        if (avatarFile != null && !avatarFile.isEmpty()) {
+            return fileStorageService.storeImage(avatarFile, "pets");
+        }
+        return null;
     }
 
     private Optional<OrganizationContext> resolvePetShopOrRedirect(

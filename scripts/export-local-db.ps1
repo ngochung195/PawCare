@@ -60,7 +60,7 @@ $dataDir = Join-Path $OutputRoot "data"
 New-Item -ItemType Directory -Force -Path $schemaDir | Out-Null
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
-# Strict foreign-key topological order (parent -> child, updated through Prompt 11 / V16)
+# Strict foreign-key topological order (parent -> child, updated through Prompt 12 / V17)
 $orderedTables = @(
     @{ Order = "01"; Name = "users" },
     @{ Order = "02"; Name = "organizations" },
@@ -77,14 +77,15 @@ $orderedTables = @(
     @{ Order = "13"; Name = "org_ownership_transfers" },
     @{ Order = "14"; Name = "customers" },
     @{ Order = "15"; Name = "pets" },
-    @{ Order = "16"; Name = "health_records" },
-    @{ Order = "17"; Name = "vaccinations" },
-    @{ Order = "18"; Name = "care_tasks" },
-    @{ Order = "19"; Name = "care_logs" },
-    @{ Order = "20"; Name = "reminders" },
-    @{ Order = "21"; Name = "notifications" },
-    @{ Order = "22"; Name = "expenses" },
-    @{ Order = "23"; Name = "admin_audit_logs" }
+    @{ Order = "16"; Name = "pet_ownerships" },
+    @{ Order = "17"; Name = "health_records" },
+    @{ Order = "18"; Name = "vaccinations" },
+    @{ Order = "19"; Name = "care_tasks" },
+    @{ Order = "20"; Name = "care_logs" },
+    @{ Order = "21"; Name = "reminders" },
+    @{ Order = "22"; Name = "notifications" },
+    @{ Order = "23"; Name = "expenses" },
+    @{ Order = "24"; Name = "admin_audit_logs" }
 )
 
 $env:MYSQL_PWD = $dbPass

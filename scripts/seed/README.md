@@ -12,7 +12,8 @@
 | Phiên bản | File | Phạm vi dữ liệu bổ sung | Phụ thuộc trước đó |
 |---|---|---|---|
 | **v11** (Prompt 11.1) | `scripts/seed/demo-enrichment-v11.sql` | Sửa thiếu `organization_member_roles`; 1 Pet Shop `PS-PETSPA` (*Pet Salon & Spa*); 3 thành viên Pet Shop (tái sử dụng user cũ); 10 Customer (2 liên kết User, 8 độc lập, 9 `ACTIVE` + 1 `INACTIVE`); 6 Shop Pet; 3 Invite Codes (`ACTIVE`/`EXPIRED`/`REVOKED`); 2 Join Requests (`PENDING`/`REJECTED`). | Flyway `V1`–`V16` + dữ liệu User/Household gốc |
-| **v12+** (Từ Prompt 12) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v11` trở đi. | File Seed các Prompt trước |
+| **v12** (Prompt 12) | `scripts/seed/demo-enrichment-v12.sql` | Đảm bảo toàn bộ Pet hiện có đều có `pet_ownerships`; bổ sung 1 Pet thuộc `ORGANIZATION` (`Bánh Mì` – `PS-PETSPA`) và 1 Pet có **lịch sử chuyển chủ** (`Sữa`: `ORGANIZATION PS-PETSPA` → `CUSTOMER Đặng Mỹ Linh`, gồm 1 bản ghi lịch sử đã đóng `end_at` + 1 bản ghi chủ mới đang hoạt động). | Flyway `V17` + `v11` |
+| **v13+** (Từ Prompt 13) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v12` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:

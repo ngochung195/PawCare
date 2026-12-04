@@ -16,6 +16,7 @@ public record CustomerPetDto(
         BigDecimal weightKg,
         String coatColor,
         String notes,
+        String avatarUrl,
         PetStatus status,
         Instant createdAt
 ) {

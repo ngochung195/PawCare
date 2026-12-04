@@ -288,6 +288,92 @@ class CustomerManagementIntegrationTest {
                 .andExpect(content().string(containsString("0912345678")));
     }
 
+    @Test
+    void editsArchivesRestoresCustomerPetAndEnforcesCrossOrgIsolation() throws Exception {
+        OrganizationSummaryDto shopA = createShop(shopAOwner.getId(), "Shop Pet CRUD A");
+        OrganizationSummaryDto shopB = createShop(shopBOwner.getId(), "Shop Pet CRUD B");
+        organizationMemberService.addMember(shopA.id(), shopAStaff.getId(), OrganizationMemberRole.STAFF);
+
+        CustomerForm cf = new CustomerForm();
+        cf.setFullName("Trần Gia Hân");
+        cf.setPhone("0933444555");
+        CustomerDetailDto customer = customerService.createCustomer(shopAOwner.getId(), shopA.id(), cf);
+
+        CustomerPetForm addForm = new CustomerPetForm();
+        addForm.setName("Sóc");
+        addForm.setSpecies(PetSpecies.RABBIT);
+        addForm.setBreed("Holland Lop");
+        addForm.setGender(PetGender.MALE);
+        addForm.setWeightKg(new BigDecimal("1.6"));
+        CustomerPetDto added = customerService.addPetForCustomer(
+                shopAOwner.getId(), shopA.id(), customer.id(), addForm, "/uploads/pets/soc.png"
+        );
+        assertThat(added.avatarUrl()).isEqualTo("/uploads/pets/soc.png");
+
+        // Update pet fields & avatar
+        CustomerPetForm editForm = new CustomerPetForm();
+        editForm.setName("Sóc Nâu");
+        editForm.setSpecies(PetSpecies.RABBIT);
+        editForm.setBreed("Mini Lop");
+        editForm.setGender(PetGender.MALE);
+        editForm.setWeightKg(new BigDecimal("1.8"));
+        editForm.setNotes("Thích ăn cà rốt");
+        CustomerPetDto updated = customerService.updateCustomerPet(
+                shopAOwner.getId(), shopA.id(), customer.id(), added.id(), editForm, "/uploads/pets/soc-new.png"
+        );
+        assertThat(updated.name()).isEqualTo("Sóc Nâu");
+        assertThat(updated.breed()).isEqualTo("Mini Lop");
+        assertThat(updated.weightKg()).isEqualByComparingTo("1.8");
+        assertThat(updated.avatarUrl()).isEqualTo("/uploads/pets/soc-new.png");
+
+        // Cross-org isolation: Shop B owner cannot edit or archive Shop A's pet
+        assertThatThrownBy(() -> customerService.updateCustomerPet(
+                shopBOwner.getId(), shopB.id(), customer.id(), added.id(), editForm, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> customerService.archiveCustomerPet(
+                shopBOwner.getId(), shopB.id(), customer.id(), added.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // Archive -> cannot edit while archived -> restore
+        CustomerPetDto archived = customerService.archiveCustomerPet(
+                shopAOwner.getId(), shopA.id(), customer.id(), added.id()
+        );
+        assertThat(archived.status()).isEqualTo(com.pawcare.pet.entity.PetStatus.ARCHIVED);
+
+        assertThatThrownBy(() -> customerService.updateCustomerPet(
+                shopAOwner.getId(), shopA.id(), customer.id(), added.id(), editForm, null))
+                .isInstanceOf(BusinessRuleException.class);
+
+        CustomerPetDto restored = customerService.restoreCustomerPet(
+                shopAOwner.getId(), shopA.id(), customer.id(), added.id()
+        );
+        assertThat(restored.status()).isEqualTo(com.pawcare.pet.entity.PetStatus.ACTIVE);
+
+        // Controller: SHOP_STAFF without PET_MANAGE gets 403 on edit & archive
+        mockMvc.perform(post("/shop/customers/" + customer.id() + "/pets/" + added.id() + "/archive")
+                        .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
+                        .with(csrf())
+                        .with(user(new CustomUserDetails(shopAStaff))))
+                .andExpect(status().isForbidden());
+
+        // Controller: Shop A owner can edit & archive via POST
+        mockMvc.perform(post("/shop/customers/" + customer.id() + "/pets/" + added.id() + "/edit")
+                        .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
+                        .with(csrf())
+                        .with(user(new CustomUserDetails(shopAOwner)))
+                        .param("name", "Sóc Xinh")
+                        .param("species", "RABBIT")
+                        .param("gender", "MALE"))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(get("/shop/customers/" + customer.id())
+                        .sessionAttr(ActiveOrganizationResolver.SESSION_KEY, shopA.id())
+                        .with(user(new CustomUserDetails(shopAOwner))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sóc Xinh")))
+                .andExpect(content().string(containsString("/uploads/pets/soc-new.png")));
+    }
+
     private OrganizationSummaryDto createShop(Long ownerId, String name) {
         CreateOrganizationRequest req = new CreateOrganizationRequest();
         req.setName(name);

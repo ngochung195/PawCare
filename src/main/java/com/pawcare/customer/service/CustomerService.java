@@ -15,8 +15,10 @@ import com.pawcare.organization.entity.OrganizationType;
 import com.pawcare.organization.repository.OrganizationRepository;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.entity.PetGender;
+import com.pawcare.pet.entity.PetOwnerType;
 import com.pawcare.pet.entity.PetStatus;
 import com.pawcare.pet.repository.PetRepository;
+import com.pawcare.pet.service.PetOwnershipService;
 import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.security.OrganizationAccessGuard;
 import com.pawcare.user.entity.User;
@@ -25,6 +27,7 @@ import com.pawcare.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +39,7 @@ public class CustomerService {
     private final CustomerRepository customerRepository;
     private final OrganizationRepository organizationRepository;
     private final PetRepository petRepository;
+    private final PetOwnershipService petOwnershipService;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
 
@@ -43,12 +47,14 @@ public class CustomerService {
             CustomerRepository customerRepository,
             OrganizationRepository organizationRepository,
             PetRepository petRepository,
+            PetOwnershipService petOwnershipService,
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
         this.customerRepository = customerRepository;
         this.organizationRepository = organizationRepository;
         this.petRepository = petRepository;
+        this.petOwnershipService = petOwnershipService;
         this.userRepository = userRepository;
         this.organizationAccessGuard = organizationAccessGuard;
     }
@@ -227,6 +233,17 @@ public class CustomerService {
             Long customerId,
             CustomerPetForm form
     ) {
+        return addPetForCustomer(userId, organizationId, customerId, form, null);
+    }
+
+    @Transactional
+    public CustomerPetDto addPetForCustomer(
+            Long userId,
+            Long organizationId,
+            Long customerId,
+            CustomerPetForm form,
+            String avatarUrl
+    ) {
         organizationAccessGuard.requirePermission(
                 userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
         );
@@ -247,10 +264,104 @@ public class CustomerService {
         pet.setWeightKg(form.getWeightKg());
         pet.setCoatColor(form.getCoatColor());
         pet.setNotes(form.getNotes());
+        if (avatarUrl != null && !avatarUrl.isBlank()) {
+            pet.setAvatarUrl(avatarUrl.trim());
+        }
         pet.setStatus(PetStatus.ACTIVE);
 
         Pet saved = petRepository.saveAndFlush(pet);
+        petOwnershipService.assignInitialOwnership(saved, PetOwnerType.CUSTOMER, null, customer, null);
         return toCustomerPetDto(saved);
+    }
+
+    @Transactional
+    public CustomerPetDto updateCustomerPet(
+            Long userId,
+            Long organizationId,
+            Long customerId,
+            Long petId,
+            CustomerPetForm form,
+            String newAvatarUrl
+    ) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        requireCustomerInOrganization(organizationId, customerId);
+        Pet pet = requireCustomerPet(organizationId, customerId, petId);
+        if (pet.getStatus() == PetStatus.ARCHIVED) {
+            throw new BusinessRuleException("Thú cưng đang ở trạng thái lưu trữ. Hãy khôi phục trước khi chỉnh sửa.");
+        }
+
+        pet.setName(form.getName());
+        pet.setSpecies(form.getSpecies());
+        pet.setBreed(form.getBreed());
+        pet.setGender(form.getGender() == null ? PetGender.UNKNOWN : form.getGender());
+        pet.setWeightKg(form.getWeightKg());
+        pet.setCoatColor(form.getCoatColor());
+        pet.setNotes(form.getNotes());
+        if (newAvatarUrl != null && !newAvatarUrl.isBlank()) {
+            pet.setAvatarUrl(newAvatarUrl.trim());
+        }
+
+        Pet saved = petRepository.saveAndFlush(pet);
+        return toCustomerPetDto(saved);
+    }
+
+    @Transactional
+    public CustomerPetDto archiveCustomerPet(
+            Long userId,
+            Long organizationId,
+            Long customerId,
+            Long petId
+    ) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        requireCustomerInOrganization(organizationId, customerId);
+        Pet pet = requireCustomerPet(organizationId, customerId, petId);
+        if (pet.getStatus() == PetStatus.ARCHIVED) {
+            throw new BusinessRuleException("Thú cưng này đã ở trạng thái lưu trữ.");
+        }
+
+        pet.setStatus(PetStatus.ARCHIVED);
+        pet.setArchivedAt(Instant.now());
+        Pet saved = petRepository.saveAndFlush(pet);
+        return toCustomerPetDto(saved);
+    }
+
+    @Transactional
+    public CustomerPetDto restoreCustomerPet(
+            Long userId,
+            Long organizationId,
+            Long customerId,
+            Long petId
+    ) {
+        organizationAccessGuard.requirePermission(
+                userId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.PET_MANAGE
+        );
+
+        requireCustomerInOrganization(organizationId, customerId);
+        Pet pet = requireCustomerPet(organizationId, customerId, petId);
+        if (pet.getStatus() == PetStatus.ACTIVE) {
+            throw new BusinessRuleException("Thú cưng này hiện đang hoạt động.");
+        }
+
+        pet.setStatus(PetStatus.ACTIVE);
+        pet.setArchivedAt(null);
+        Pet saved = petRepository.saveAndFlush(pet);
+        return toCustomerPetDto(saved);
+    }
+
+    private Pet requireCustomerPet(Long organizationId, Long customerId, Long petId) {
+        if (petId == null || petId <= 0) {
+            throw new ResourceNotFoundException("Không tìm thấy hồ sơ thú cưng.");
+        }
+        return petRepository.findByIdAndOrganizationIdAndCustomerId(petId, organizationId, customerId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy thú cưng thuộc khách hàng này trong cửa hàng hiện tại."
+                ));
     }
 
     private Customer requireCustomerInOrganization(Long organizationId, Long customerId) {
@@ -308,6 +419,7 @@ public class CustomerService {
                 p.getWeightKg(),
                 p.getCoatColor(),
                 p.getNotes(),
+                p.getAvatarUrl(),
                 p.getStatus(),
                 p.getCreatedAt()
         );

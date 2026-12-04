@@ -9,10 +9,12 @@ import com.pawcare.pet.dto.PetForm;
 import com.pawcare.pet.dto.PetSummaryDto;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.entity.PetGender;
+import com.pawcare.pet.entity.PetOwnerType;
 import com.pawcare.pet.entity.PetSpecies;
 import com.pawcare.pet.entity.PetStatus;
 import com.pawcare.pet.repository.PetRepository;
 import com.pawcare.security.HouseholdAccessGuard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,10 +27,21 @@ public class PetService {
 
     private final PetRepository petRepository;
     private final HouseholdAccessGuard accessGuard;
+    private final PetOwnershipService petOwnershipService;
 
-    public PetService(PetRepository petRepository, HouseholdAccessGuard accessGuard) {
+    @Autowired
+    public PetService(
+            PetRepository petRepository,
+            HouseholdAccessGuard accessGuard,
+            PetOwnershipService petOwnershipService
+    ) {
         this.petRepository = petRepository;
         this.accessGuard = accessGuard;
+        this.petOwnershipService = petOwnershipService;
+    }
+
+    public PetService(PetRepository petRepository, HouseholdAccessGuard accessGuard) {
+        this(petRepository, accessGuard, null);
     }
 
     public List<PetSummaryDto> listPets(
@@ -73,6 +86,9 @@ public class PetService {
         pet.setStatus(PetStatus.ACTIVE);
 
         Pet saved = petRepository.save(pet);
+        if (petOwnershipService != null && saved.getId() != null) {
+            petOwnershipService.assignInitialOwnership(saved, PetOwnerType.HOUSEHOLD, owner.getHousehold(), null, null);
+        }
         return PetDetailDto.from(saved, true);
     }
 
