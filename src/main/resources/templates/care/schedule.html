@@ -51,7 +51,11 @@
             <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
                 <div class="flex-grow-1" style="min-width: 0;">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="paw-badge tabular-nums" th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                        <span class="paw-badge tabular-nums">
+                            <span th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                            <span th:if="${task.scheduledEndAt != null}" th:text="' → ' + ${task.scheduledEndTimeFormatted()}"></span>
+                            <span th:if="${task.durationMinutes != null}" th:text="' (' + ${task.durationMinutes} + 'p)'"></span>
+                        </span>
                         <span class="paw-badge paw-badge-muted" th:text="${task.petName}">Milo</span>
                         <span class="paw-badge paw-badge-muted" th:text="${task.taskType.displayName}">Cho ăn</span>
                         <span class="paw-badge"
@@ -65,8 +69,9 @@
                     </h2>
 
                     <p th:if="${task.description != null and !#strings.isEmpty(task.description)}"
-                       class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary);"
-                       th:text="${#strings.abbreviate(task.description, 160)}">Mô tả</p>
+                       class="mb-2" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
+                        <strong>Chú ý:</strong> <span th:text="${#strings.abbreviate(task.description, 160)}">Chú ý</span>
+                    </p>
 
                     <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
                         <span>Ngày đến hạn: <strong class="tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</strong></span>

@@ -6,13 +6,14 @@ import com.pawcare.care.entity.TaskPriority;
 import com.pawcare.health.validation.ValidDateOrder;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @ValidDateOrder(
         startField = "startDate",
@@ -24,11 +25,19 @@ public class CareTaskForm {
     @NotNull(message = "Vui lòng chọn thú cưng.")
     private Long petId;
 
-    @NotBlank(message = "Tên công việc không được để trống.")
+    /**
+     * Multi-task catalog selection (Prompt 22.2.3).
+     * Backend resolves names, durations, and end time exclusively from database catalogs.
+     */
+    private List<Long> catalogIds = new ArrayList<>();
+
+    /**
+     * Legacy transitional field for pre-22.2.4 forms/tests when catalogIds is empty.
+     * Ignored whenever catalogIds is provided.
+     */
     @Size(max = 150, message = "Tên công việc không vượt quá 150 ký tự.")
     private String title;
 
-    @NotNull(message = "Vui lòng chọn loại công việc chăm sóc.")
     private CareTaskType taskType = CareTaskType.FEEDING;
 
     @Size(max = 2000, message = "Mô tả không vượt quá 2000 ký tự.")
@@ -63,6 +72,14 @@ public class CareTaskForm {
 
     public void setPetId(Long petId) {
         this.petId = petId;
+    }
+
+    public List<Long> getCatalogIds() {
+        return catalogIds;
+    }
+
+    public void setCatalogIds(List<Long> catalogIds) {
+        this.catalogIds = catalogIds != null ? new ArrayList<>(catalogIds) : new ArrayList<>();
     }
 
     public String getTitle() {

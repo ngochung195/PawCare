@@ -147,6 +147,9 @@
 
   // Loading button feedback + prevent duplicate submissions
   document.addEventListener('submit', (event) => {
+    if (event.defaultPrevented) {
+      return;
+    }
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) {
       return;

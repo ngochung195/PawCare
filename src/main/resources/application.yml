@@ -50,3 +50,10 @@ pawcare:
     upload-dir: ${UPLOAD_DIR:uploads}
     private-dir: ${PRIVATE_UPLOAD_DIR:uploads-private}
     max-photo-size-bytes: ${MAX_PHOTO_SIZE_BYTES:5242880}
+  care:
+    schedule:
+      open-time: ${CARE_SCHEDULE_OPEN_TIME:06:00}
+      close-time: ${CARE_SCHEDULE_CLOSE_TIME:22:00}
+      slot-minutes: ${CARE_SCHEDULE_SLOT_MINUTES:15}
+      allow-outside-operating-hours: ${CARE_SCHEDULE_ALLOW_OUTSIDE_HOURS:false}
+      conflict-lookahead-days: ${CARE_SCHEDULE_CONFLICT_LOOKAHEAD_DAYS:90}

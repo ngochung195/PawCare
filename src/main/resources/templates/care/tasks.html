@@ -82,7 +82,11 @@
                     </h2>
 
                     <div class="d-flex flex-wrap gap-3" style="font-size: var(--text-xs); color: var(--color-text-secondary);">
-                        <span>Giờ: <strong class="tabular-nums" th:text="${task.scheduledTimeFormatted()}">08:00</strong></span>
+                        <span>Khung giờ: <strong class="tabular-nums">
+                            <span th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                            <span th:if="${task.scheduledEndAt != null}" th:text="' → ' + ${task.scheduledEndTimeFormatted()}"></span>
+                            <span th:if="${task.durationMinutes != null}" th:text="' (' + ${task.durationMinutes} + ' phút)'"></span>
+                        </strong></span>
                         <span>Lần kế tiếp: <strong class="tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</strong></span>
                         <span>Lặp: <strong th:text="${task.recurrenceLabel()}">Hàng ngày</strong></span>
                         <span>Phụ trách: <strong th:text="${task.assignedToName != null ? task.assignedToName : 'Chưa phân công'}">Chưa phân công</strong></span>

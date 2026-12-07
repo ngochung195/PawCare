@@ -64,6 +64,11 @@ public class CareTaskCatalog extends BaseAuditEntity {
     @Column(name = "status", nullable = false, length = 20)
     private CatalogItemStatus status = CatalogItemStatus.ACTIVE;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "audience_scope", nullable = false, length = 20)
+    private CatalogAudienceScope audienceScope = CatalogAudienceScope.PET_SHOP;
+
     public static String normalizeCode(String rawCode) {
         if (rawCode == null) {
             return "";
@@ -87,6 +92,9 @@ public class CareTaskCatalog extends BaseAuditEntity {
         }
         if (this.status == null) {
             this.status = CatalogItemStatus.ACTIVE;
+        }
+        if (this.audienceScope == null) {
+            this.audienceScope = CatalogAudienceScope.PET_SHOP;
         }
     }
 
@@ -164,5 +172,13 @@ public class CareTaskCatalog extends BaseAuditEntity {
 
     public void setStatus(CatalogItemStatus status) {
         this.status = status;
+    }
+
+    public CatalogAudienceScope getAudienceScope() {
+        return audienceScope;
+    }
+
+    public void setAudienceScope(CatalogAudienceScope audienceScope) {
+        this.audienceScope = audienceScope;
     }
 }

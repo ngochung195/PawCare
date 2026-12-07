@@ -3,7 +3,9 @@ package com.pawcare.household.repository;
 import com.pawcare.household.entity.HouseholdMember;
 import com.pawcare.household.entity.HouseholdStatus;
 import com.pawcare.household.entity.MemberStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,17 @@ import java.util.Optional;
 public interface HouseholdMemberRepository extends JpaRepository<HouseholdMember, Long> {
 
     Optional<HouseholdMember> findByHouseholdIdAndUserId(Long householdId, Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT hm FROM HouseholdMember hm
+            WHERE hm.household.id = :householdId
+              AND hm.user.id = :userId
+            """)
+    Optional<HouseholdMember> findByHouseholdIdAndUserIdForUpdate(
+            @Param("householdId") Long householdId,
+            @Param("userId") Long userId
+    );
 
     @Query("""
             SELECT hm FROM HouseholdMember hm

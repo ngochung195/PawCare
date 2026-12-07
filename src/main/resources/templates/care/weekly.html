@@ -67,8 +67,10 @@
                        class="p-2 rounded-3 border text-decoration-none d-block"
                        style="background-color: var(--color-surface-subtle); color: var(--color-text-primary);">
                         <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                            <span class="fw-bold tabular-nums" style="font-size: var(--text-xs); color: var(--color-primary-text);"
-                                  th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                            <span class="fw-bold tabular-nums" style="font-size: var(--text-xs); color: var(--color-primary-text);">
+                                <span th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                                <span th:if="${task.durationMinutes != null}" th:text="' (' + ${task.durationMinutes} + 'p)'"></span>
+                            </span>
                             <span class="paw-badge paw-badge-muted" style="padding: 0.15rem 0.55rem;"
                                   th:text="${task.petName}">Milo</span>
                         </div>

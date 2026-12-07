@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section aria-labelledby="journal-detail-heading">
+    <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
+
+    <!-- Navigation Bar -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <a th:href="@{/care/logs}" class="d-inline-flex align-items-center gap-1 fw-semibold"
+           style="font-size: var(--text-sm);">
+            &larr; Quay lại Nhật ký chăm sóc
+        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/pets/{id}(id=${journal.petId})}" class="paw-btn paw-btn-secondary paw-btn-sm">
+                Hồ sơ thú cưng
+            </a>
+            <a th:if="${journal.careTaskId != null}"
+               th:href="@{/care/tasks/{id}(id=${journal.careTaskId})}"
+               class="paw-btn paw-btn-secondary paw-btn-sm">
+                Xem lịch chăm sóc gốc
+            </a>
+        </div>
+    </div>
+
+    <!-- 1. Overview Card -->
+    <article class="paw-card mb-4">
+        <div class="pb-3 mb-4 border-bottom">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="paw-badge"
+                      th:classappend="${journal.status.name() == 'COMPLETED'} ? ' paw-badge-success' : ' paw-badge-warning'"
+                      th:text="${journal.statusDisplayName}">Đã hoàn thành</span>
+                <span class="paw-badge paw-badge-muted" th:text="${journal.petName}">Milo</span>
+                <span class="paw-badge paw-badge-muted" th:text="${journal.taskTypeSnapshot.displayName}">Tắm</span>
+                <span class="paw-badge paw-badge-muted">Chỉ đọc · Lịch sử bất biến</span>
+            </div>
+            <h2 id="journal-detail-heading" class="h3 mb-1" th:text="${journal.taskTitleSnapshot}">Tắm thú cưng, Sấy khô</h2>
+            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+                Ghi nhận nhật ký lúc <strong class="tabular-nums" th:text="${journal.performedAtFormatted()}">01/12/2026 08:05</strong>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Ngày thực hiện</div>
+                    <div class="fw-bold tabular-nums" th:text="${journal.occurrenceDateFormatted()}">01/12/2026</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Người thực hiện</div>
+                    <div class="fw-bold" th:text="${journal.performedByName != null ? journal.performedByName : 'Không rõ'}">Thành viên</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Khung giờ ghi nhận</div>
+                    <div class="fw-bold tabular-nums"
+                         th:text="${journal.actualWindowFormatted() != null ? journal.actualWindowFormatted() : 'Không ghi nhận'}">08:00 → 08:45</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="paw-stat-chip">
+                    <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Thời lượng</div>
+                    <div class="fw-bold tabular-nums"
+                         th:if="${journal.durationMinutesSnapshot != null}"
+                         th:text="${journal.durationMinutesSnapshot + ' phút (dự kiến)'}">45 phút</div>
+                    <div class="fw-bold tabular-nums"
+                         th:if="${journal.durationMinutesSnapshot == null and journal.actualDurationMinutes != null}"
+                         th:text="${journal.actualDurationMinutes + ' phút (thực tế)'}">45 phút</div>
+                    <div class="fw-bold"
+                         th:if="${journal.durationMinutesSnapshot == null and journal.actualDurationMinutes == null}">Không ghi nhận</div>
+                    <div class="tabular-nums"
+                         style="font-size: var(--text-xs); color: var(--color-primary-text);"
+                         th:if="${journal.durationMinutesSnapshot != null and journal.actualDurationMinutes != null}"
+                         th:text="'Thực tế: ' + ${journal.actualDurationMinutes} + ' phút'">Thực tế: 40 phút</div>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${journal.notes != null and !#strings.isEmpty(journal.notes)}" class="mt-3">
+            <h3 class="h6 mb-2">Ghi chú tổng quan</h3>
+            <div class="p-3 rounded-3 border" style="background-color: var(--color-surface-subtle); white-space: pre-line; line-height: 1.7;"
+                 th:text="${journal.notes}">Ghi chú</div>
+        </div>
+    </article>
+
+    <!-- 2. Care Items Snapshot Card -->
+    <section class="paw-card mb-4"
+             th:if="${(journal.items != null and !#lists.isEmpty(journal.items)) or journal.itemsSummarySnapshot != null}"
+             aria-labelledby="journal-items-heading">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h3 id="journal-items-heading" class="h5 mb-0">Hạng mục chăm sóc đã thực hiện</h3>
+            <span class="paw-badge paw-badge-muted">Lưu theo bản ghi snapshot</span>
+        </div>
+
+        <div th:if="${journal.items != null and !#lists.isEmpty(journal.items)}" class="d-flex flex-column gap-2">
+            <div th:each="item : ${journal.items}"
+                 class="p-3 rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2"
+                 style="background-color: var(--color-bg, #FAF8F5);">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="paw-badge paw-badge-muted tabular-nums" th:text="'#' + ${item.sortOrder}">#1</span>
+                    <strong style="font-size: var(--text-sm);" th:text="${item.itemNameSnapshot}">Tắm thú cưng</strong>
+                </div>
+                <span class="paw-badge paw-badge-muted tabular-nums"
+                      th:text="${item.durationMinutesSnapshot + ' phút'}">45 phút</span>
+            </div>
+        </div>
+
+        <div th:if="${(journal.items == null or #lists.isEmpty(journal.items)) and journal.itemsSummarySnapshot != null}"
+             class="small" style="color: var(--color-text-secondary);"
+             th:text="${journal.itemsSummarySnapshot}">Tóm tắt hạng mục</div>
+    </section>
+
+    <!-- 3. Executed Checklist Card (Shown only when steps exist; gentle note for legacy records) -->
+    <section class="paw-card mb-4"
+             th:if="${journal.steps != null and !#lists.isEmpty(journal.steps)}"
+             aria-labelledby="journal-steps-heading">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h3 id="journal-steps-heading" class="h5 mb-0">Checklist các bước đã thực hiện</h3>
+            <span th:if="${journal.stepsSummarySnapshot != null}"
+                  class="paw-badge paw-badge-muted"
+                  th:text="${journal.stepsSummarySnapshot}">Hoàn thành 2/3 bước</span>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            <div th:each="s : ${journal.steps}" class="paw-exec-step-row"
+                 th:classappend="${s.status.name() == 'COMPLETED'} ? ' is-completed' : (${s.status.name() == 'SKIPPED'} ? ' is-skipped' : '')">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                    <span class="paw-badge paw-badge-muted tabular-nums" th:text="'Bước ' + ${s.stepOrder}">Bước 1</span>
+                    <span class="paw-badge"
+                          th:classappend="${s.status.name() == 'COMPLETED'} ? ' paw-badge-success' : (${s.status.name() == 'SKIPPED'} ? ' paw-badge-muted' : ' paw-badge-warning')"
+                          th:text="${s.statusDisplayName}">Đã hoàn thành</span>
+                    <span th:if="${s.adHoc}" class="paw-badge paw-badge-muted">Phát sinh</span>
+                    <span th:if="${!s.adHoc and s.itemNameSnapshot != null}"
+                          class="paw-badge paw-badge-muted" th:text="${s.itemNameSnapshot}">Tắm</span>
+                </div>
+                <div class="fw-semibold" style="font-size: var(--text-sm);" th:text="${s.titleSnapshot}">Tiêu đề bước</div>
+                <div th:if="${s.instructionsSnapshot != null}" class="small"
+                     style="color: var(--color-text-secondary);" th:text="${s.instructionsSnapshot}">Hướng dẫn</div>
+                <div th:if="${s.notes != null}" class="small fst-italic" style="color: #92400E;"
+                     th:text="'Ghi chú: ' + ${s.notes}">Ghi chú</div>
+                <div th:if="${s.performedByName != null}" class="small" style="color: var(--color-text-secondary);">
+                    Thực hiện: <strong th:text="${s.performedByName}">Thành viên</strong>
+                    <span th:if="${s.performedAtFormatted != null}" class="tabular-nums"
+                          th:text="' · ' + ${s.performedAtFormatted}">01/12/2026 08:10</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Before / After / Other Photo Gallery Card -->
+    <section class="paw-card mb-4" aria-labelledby="journal-photos-heading">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h3 id="journal-photos-heading" class="h5 mb-0">Thư viện ảnh Trước &amp; Sau chăm sóc</h3>
+            <span class="paw-badge paw-badge-muted tabular-nums"
+                  th:text="${journal.totalPhotos()} + ' ảnh minh chứng'">0 ảnh minh chứng</span>
+        </div>
+
+        <!-- Gentle empty state when legacy or no-photo log -->
+        <div th:if="${journal.totalPhotos() == 0}" class="p-4 rounded-3 text-center small"
+             style="background-color: var(--color-bg, #FAF8F5); border: 1px solid var(--color-border); color: var(--color-text-secondary);">
+            Lượt chăm sóc này không có ảnh minh chứng đính kèm.
+        </div>
+
+        <div th:if="${journal.totalPhotos() > 0}" class="row g-3">
+            <!-- BEFORE Column -->
+            <div class="col-12 col-md-6">
+                <div class="paw-photo-zone h-100">
+                    <div class="small fw-semibold mb-2">Ảnh trước khi chăm sóc (BEFORE)</div>
+                    <div th:if="${#lists.isEmpty(journal.beforePhotos)}" class="small text-muted">
+                        Không có ảnh trước khi chăm sóc.
+                    </div>
+                    <div th:if="${!#lists.isEmpty(journal.beforePhotos)}" class="paw-photo-grid">
+                        <div class="paw-photo-card" th:each="p : ${journal.beforePhotos}">
+                            <button type="button"
+                                    class="paw-photo-thumb-btn journal-gallery-trigger"
+                                    th:attr="data-photo-url=${p.contentUrl},
+                                             data-photo-caption=${'BEFORE — ' + (p.caption != null ? p.caption : p.originalFilename)},
+                                             data-photo-meta=${'Tải bởi ' + p.uploadedByName + (p.uploadedAtFormatted != null ? ' lúc ' + p.uploadedAtFormatted : '')}">
+                                <img th:src="${p.contentUrl}" th:alt="${p.caption != null ? p.caption : 'Ảnh trước khi chăm sóc'}" loading="lazy">
+                            </button>
+                            <div class="paw-photo-meta">
+                                <div class="fw-semibold text-truncate" style="color: var(--color-text-primary);"
+                                     th:text="${p.caption != null ? p.caption : p.originalFilename}">before.png</div>
+                                <div th:text="${p.uploadedByName + (p.uploadedAtFormatted != null ? ' · ' + p.uploadedAtFormatted : '')}">Thành viên</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AFTER Column -->
+            <div class="col-12 col-md-6">
+                <div class="paw-photo-zone h-100">
+                    <div class="small fw-semibold mb-2">Ảnh sau khi chăm sóc (AFTER)</div>
+                    <div th:if="${#lists.isEmpty(journal.afterPhotos)}" class="small text-muted">
+                        Không có ảnh sau khi chăm sóc.
+                    </div>
+                    <div th:if="${!#lists.isEmpty(journal.afterPhotos)}" class="paw-photo-grid">
+                        <div class="paw-photo-card" th:each="p : ${journal.afterPhotos}">
+                            <button type="button"
+                                    class="paw-photo-thumb-btn journal-gallery-trigger"
+                                    th:attr="data-photo-url=${p.contentUrl},
+                                             data-photo-caption=${'AFTER — ' + (p.caption != null ? p.caption : p.originalFilename)},
+                                             data-photo-meta=${'Tải bởi ' + p.uploadedByName + (p.uploadedAtFormatted != null ? ' lúc ' + p.uploadedAtFormatted : '')}">
+                                <img th:src="${p.contentUrl}" th:alt="${p.caption != null ? p.caption : 'Ảnh sau khi chăm sóc'}" loading="lazy">
+                            </button>
+                            <div class="paw-photo-meta">
+                                <div class="fw-semibold text-truncate" style="color: var(--color-text-primary);"
+                                     th:text="${p.caption != null ? p.caption : p.originalFilename}">after.png</div>
+                                <div th:text="${p.uploadedByName + (p.uploadedAtFormatted != null ? ' · ' + p.uploadedAtFormatted : '')}">Thành viên</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OTHER Row (only rendered when present) -->
+            <div class="col-12" th:if="${!#lists.isEmpty(journal.otherPhotos)}">
+                <div class="paw-photo-zone">
+                    <div class="small fw-semibold mb-2">Ảnh bổ sung (OTHER)</div>
+                    <div class="paw-photo-grid">
+                        <div class="paw-photo-card" th:each="p : ${journal.otherPhotos}">
+                            <button type="button"
+                                    class="paw-photo-thumb-btn journal-gallery-trigger"
+                                    th:attr="data-photo-url=${p.contentUrl},
+                                             data-photo-caption=${'OTHER — ' + (p.caption != null ? p.caption : p.originalFilename)},
+                                             data-photo-meta=${'Tải bởi ' + p.uploadedByName + (p.uploadedAtFormatted != null ? ' lúc ' + p.uploadedAtFormatted : '')}">
+                                <img th:src="${p.contentUrl}" th:alt="${p.caption != null ? p.caption : 'Ảnh bổ sung'}" loading="lazy">
+                            </button>
+                            <div class="paw-photo-meta">
+                                <div class="fw-semibold text-truncate" style="color: var(--color-text-primary);"
+                                     th:text="${p.caption != null ? p.caption : p.originalFilename}">other.png</div>
+                                <div th:text="${p.uploadedByName + (p.uploadedAtFormatted != null ? ' · ' + p.uploadedAtFormatted : '')}">Thành viên</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Accessible Gallery Lightbox Modal with Prev / Next Navigation -->
+    <div class="modal fade" id="journalGalleryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content" style="border-radius: var(--radius-lg); overflow: hidden;">
+                <div class="modal-header border-bottom">
+                    <div>
+                        <h4 id="journalGalleryCaption" class="modal-title h6 mb-0">Ảnh minh chứng</h4>
+                        <div id="journalGalleryMeta" class="small text-muted"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-2 text-center bg-dark">
+                    <img id="journalGalleryImg" src="" alt="Ảnh minh chứng"
+                         style="max-width: 100%; max-height: 70vh; object-fit: contain;">
+                </div>
+                <div class="modal-footer justify-content-between border-top">
+                    <button type="button" id="journalGalleryPrev" class="paw-btn paw-btn-secondary paw-btn-sm">&larr; Ảnh trước</button>
+                    <span id="journalGalleryCounter" class="small tabular-nums text-muted">1 / 1</span>
+                    <button type="button" id="journalGalleryNext" class="paw-btn paw-btn-secondary paw-btn-sm">Ảnh sau &rarr;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const triggers = Array.from(document.querySelectorAll('.journal-gallery-trigger'));
+            if (triggers.length === 0) return;
+
+            const modalEl = document.getElementById('journalGalleryModal');
+            const imgEl = document.getElementById('journalGalleryImg');
+            const capEl = document.getElementById('journalGalleryCaption');
+            const metaEl = document.getElementById('journalGalleryMeta');
+            const counterEl = document.getElementById('journalGalleryCounter');
+            const prevBtn = document.getElementById('journalGalleryPrev');
+            const nextBtn = document.getElementById('journalGalleryNext');
+
+            let currentIndex = 0;
+
+            function showAt(idx) {
+                currentIndex = (idx + triggers.length) % triggers.length;
+                const el = triggers[currentIndex];
+                if (imgEl) {
+                    imgEl.src = el.getAttribute('data-photo-url') || '';
+                    imgEl.alt = el.getAttribute('data-photo-caption') || 'Ảnh minh chứng';
+                }
+                if (capEl) capEl.textContent = el.getAttribute('data-photo-caption') || '';
+                if (metaEl) metaEl.textContent = el.getAttribute('data-photo-meta') || '';
+                if (counterEl) counterEl.textContent = (currentIndex + 1) + ' / ' + triggers.length;
+                if (prevBtn) prevBtn.disabled = triggers.length <= 1;
+                if (nextBtn) nextBtn.disabled = triggers.length <= 1;
+            }
+
+            triggers.forEach((btn, idx) => {
+                btn.addEventListener('click', function () {
+                    showAt(idx);
+                    if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+                        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    }
+                });
+            });
+
+            if (prevBtn) prevBtn.addEventListener('click', () => showAt(currentIndex - 1));
+            if (nextBtn) nextBtn.addEventListener('click', () => showAt(currentIndex + 1));
+
+            document.addEventListener('keydown', function (e) {
+                if (!modalEl || !modalEl.classList.contains('show')) return;
+                if (e.key === 'ArrowLeft') showAt(currentIndex - 1);
+                if (e.key === 'ArrowRight') showAt(currentIndex + 1);
+            });
+        });
+    </script>
+</section>
+</body>
+</html>

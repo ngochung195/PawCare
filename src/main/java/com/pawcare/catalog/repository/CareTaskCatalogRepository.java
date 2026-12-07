@@ -19,6 +19,10 @@ public interface CareTaskCatalogRepository extends JpaRepository<CareTaskCatalog
                     OR (:scope = 'SYSTEM' AND c.organization IS NULL)
                     OR (:scope = 'ORGANIZATION' AND c.organization.id = :organizationId)
                   )
+              AND c.audienceScope IN (
+                    com.pawcare.catalog.entity.CatalogAudienceScope.PET_SHOP,
+                    com.pawcare.catalog.entity.CatalogAudienceScope.BOTH
+                  )
               AND (:status IS NULL OR c.status = :status)
               AND (
                     :keyword IS NULL
@@ -42,6 +46,10 @@ public interface CareTaskCatalogRepository extends JpaRepository<CareTaskCatalog
             LEFT JOIN FETCH c.parentCatalog p
             WHERE c.id = :id
               AND (c.organization IS NULL OR c.organization.id = :organizationId)
+              AND c.audienceScope IN (
+                    com.pawcare.catalog.entity.CatalogAudienceScope.PET_SHOP,
+                    com.pawcare.catalog.entity.CatalogAudienceScope.BOTH
+                  )
             """)
     Optional<CareTaskCatalog> findVisibleByIdForOrganization(
             @Param("id") Long id,
@@ -77,4 +85,18 @@ public interface CareTaskCatalogRepository extends JpaRepository<CareTaskCatalog
     boolean existsByParentCatalogId(Long parentCatalogId);
 
     boolean existsByOrganizationIdAndParentCatalogId(Long organizationId, Long parentCatalogId);
+
+    @Query("""
+            SELECT c FROM CareTaskCatalog c
+            WHERE c.organization IS NULL
+              AND c.status = com.pawcare.catalog.entity.CatalogItemStatus.ACTIVE
+              AND c.audienceScope IN (
+                    com.pawcare.catalog.entity.CatalogAudienceScope.HOUSEHOLD,
+                    com.pawcare.catalog.entity.CatalogAudienceScope.BOTH
+                  )
+            ORDER BY CASE WHEN c.audienceScope = com.pawcare.catalog.entity.CatalogAudienceScope.HOUSEHOLD THEN 0 ELSE 1 END,
+                     c.code ASC,
+                     c.id ASC
+            """)
+    List<CareTaskCatalog> findActiveHouseholdCatalogs();
 }

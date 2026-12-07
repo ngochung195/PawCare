@@ -2,7 +2,12 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
 <body>
-<section aria-labelledby="task-detail-heading">
+<section aria-labelledby="task-detail-heading"
+         id="careTaskExecutionRoot"
+         th:attr="data-task-id=${task.id},
+                  data-editable=${task.isPending() and !household.isLocked()},
+                  data-csrf-token=${_csrf != null ? _csrf.token : ''},
+                  data-csrf-header=${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
     <div th:replace="~{care/_header :: careHeader(${household}, ${activeCareTab})}"></div>
 
     <div class="mb-3">
@@ -13,7 +18,7 @@
     </div>
 
     <div class="row g-4">
-        <!-- Main Task Info & Completion -->
+        <!-- Main Column: Task Info, Checklist, Photos, CareLog History -->
         <div class="col-12 col-lg-8">
             <article class="paw-card mb-4">
                 <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 pb-3 mb-4 border-bottom">
@@ -60,8 +65,13 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="paw-stat-chip">
-                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Giờ thực hiện</div>
-                            <div class="fw-bold tabular-nums" th:text="${task.scheduledTimeFormatted()}">08:00</div>
+                            <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Khung giờ &amp; thời lượng</div>
+                            <div class="fw-bold tabular-nums">
+                                <span th:text="${task.scheduledTimeFormatted()}">08:00</span>
+                                <span th:if="${task.scheduledEndAt != null}" th:text="' → ' + ${task.scheduledEndTimeFormatted()}"> → 08:30</span>
+                            </div>
+                            <div class="tabular-nums" style="font-size: var(--text-xs); color: var(--color-primary-text);"
+                                 th:text="${(task.durationMinutes != null ? task.durationMinutes : 30) + ' phút'}">30 phút</div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
@@ -78,12 +88,149 @@
                     </div>
                 </div>
 
+                <div th:if="${task.items != null and !#lists.isEmpty(task.items)}" class="mb-4">
+                    <h3 class="h6 mb-2">Danh sách công việc trong lịch</h3>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span th:each="item : ${task.items}" class="paw-badge paw-badge-muted tabular-nums">
+                            <span th:text="${item.itemNameSnapshot}">Tắm</span>
+                            &middot;
+                            <span th:text="${item.durationMinutesSnapshot + ' phút'}">45 phút</span>
+                        </span>
+                    </div>
+                </div>
+
                 <div th:if="${task.description != null and !#strings.isEmpty(task.description)}">
-                    <h3 class="h6 mb-2">Mô tả &amp; hướng dẫn</h3>
+                    <h3 class="h6 mb-2">Chú ý (không bắt buộc)</h3>
                     <div class="p-3 rounded-3 border" style="background-color: var(--color-surface-subtle); white-space: pre-line; line-height: 1.7;"
-                         th:text="${task.description}">Mô tả</div>
+                         th:text="${task.description}">Chú ý</div>
                 </div>
             </article>
+
+            <!-- Checklist Execution Card -->
+            <section class="paw-card mb-4" aria-labelledby="checklist-heading">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <h3 id="checklist-heading" class="h5 mb-0">Checklist các bước thực hiện</h3>
+                    <span id="checklistProgressText" class="paw-badge paw-badge-muted tabular-nums"
+                          th:text="'Hoàn thành ' + ${checklist.completedSteps} + '/' + ${checklist.totalSteps} + ' bước'">
+                        Hoàn thành 0/0 bước
+                    </span>
+                </div>
+                <div class="paw-progress-track mb-3" aria-hidden="true">
+                    <div id="checklistProgressBar" class="paw-progress-fill" style="width: 0%;"></div>
+                </div>
+
+                <div id="checklistFeedback" class="d-none" role="status" aria-live="polite"></div>
+
+                <div id="checklistStepsContainer" class="d-flex flex-column gap-2 mb-3">
+                    <!-- Server-rendered initial state (enhanced dynamically by care-task-execution.js) -->
+                    <div th:if="${#lists.isEmpty(checklist.steps)}" class="p-3 rounded-3 text-center small"
+                         style="background-color: var(--color-surface-subtle); border: 1px solid var(--color-border); color: var(--color-text-secondary);">
+                        Chưa có bước checklist nào cho lượt này.
+                    </div>
+                    <div th:each="s : ${checklist.steps}" class="paw-exec-step-row"
+                         th:classappend="${s.status.name() == 'COMPLETED'} ? ' is-completed' : (${s.status.name() == 'SKIPPED'} ? ' is-skipped' : '')">
+                        <div class="fw-semibold" style="font-size: var(--text-sm);"
+                             th:text="'Bước ' + ${s.stepOrder} + ': ' + ${s.titleSnapshot}">Bước 1</div>
+                    </div>
+                </div>
+
+                <!-- Add Ad-Hoc Step Form (only when PENDING and unlocked) -->
+                <form id="addAdHocStepForm"
+                      th:if="${task.isPending() and !household.isLocked()}"
+                      class="p-3 rounded-3 border"
+                      style="background-color: var(--color-bg, #FAF8F5);">
+                    <div class="small fw-semibold mb-2">Thêm bước phát sinh</div>
+                    <div class="row g-2">
+                        <div class="col-12 col-md-6">
+                            <input id="adHocStepTitle" type="text" class="paw-input" maxlength="150"
+                                   placeholder="Ví dụ: Kiểm tra vùng da sau tai..." aria-label="Tiêu đề bước phát sinh">
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <input id="adHocStepInstructions" type="text" class="paw-input" maxlength="1000"
+                                   placeholder="Hướng dẫn ngắn (tùy chọn)" aria-label="Hướng dẫn bước phát sinh">
+                        </div>
+                        <div class="col-12 col-md-2 d-grid">
+                            <button id="addAdHocStepBtn" type="submit" class="paw-btn paw-btn-secondary paw-btn-sm">
+                                + Thêm
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Before / After / Other Photo Evidence Card -->
+            <section class="paw-card mb-4" aria-labelledby="photos-heading">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h3 id="photos-heading" class="h5 mb-0">Ảnh minh chứng Trước / Sau</h3>
+                    <span class="small" style="color: var(--color-text-secondary);">Không bắt buộc · Hỗ trợ JPEG, PNG, WebP</span>
+                </div>
+
+                <div id="photoUploadFeedback" class="d-none" role="status" aria-live="polite"></div>
+
+                <!-- Upload Form (Mobile camera ready) -->
+                <form id="careTaskPhotoUploadForm"
+                      th:if="${task.isPending() and !household.isLocked()}"
+                      class="p-3 rounded-3 border mb-3"
+                      style="background-color: var(--color-bg, #FAF8F5);">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-4">
+                            <label for="photoImageType" class="paw-label">Loại ảnh</label>
+                            <select id="photoImageType" class="paw-select">
+                                <option value="BEFORE">Ảnh trước khi chăm sóc</option>
+                                <option value="AFTER">Ảnh sau khi chăm sóc</option>
+                                <option value="OTHER">Ảnh bổ sung</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-8">
+                            <label for="photoFileInput" class="paw-label">Chụp hoặc chọn ảnh</label>
+                            <input id="photoFileInput"
+                                   type="file"
+                                   class="paw-input"
+                                   accept="image/jpeg,image/png,image/webp"
+                                   capture="environment">
+                        </div>
+                        <div class="col-12 col-sm-8">
+                            <label for="photoCaptionInput" class="paw-label">Chú thích ngắn (tùy chọn)</label>
+                            <input id="photoCaptionInput" type="text" class="paw-input" maxlength="255"
+                                   placeholder="Ví dụ: Lông sau khi sấy khô gọn gàng...">
+                        </div>
+                        <div class="col-12 col-sm-4 d-grid">
+                            <button id="uploadPhotoBtn" type="submit" class="paw-btn paw-btn-primary">
+                                Tải ảnh lên
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Preview before upload -->
+                    <div id="photoPreviewWrap" class="d-none mt-3 p-2 rounded-3 border bg-white d-flex align-items-center gap-3">
+                        <img id="photoPreviewImg" src="" alt="Xem trước ảnh" style="width: 72px; height: 54px; object-fit: cover; border-radius: 6px;">
+                        <div class="small text-truncate" id="photoPreviewName"></div>
+                    </div>
+
+                    <!-- Upload Progress Bar -->
+                    <div id="photoUploadProgressWrap" class="d-none mt-2">
+                        <div class="paw-progress-track">
+                            <div id="photoUploadProgressBar" class="paw-progress-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- 3 Photo Zones -->
+                <div class="d-flex flex-column gap-3">
+                    <div class="paw-photo-zone">
+                        <div class="small fw-semibold mb-2">Ảnh trước khi chăm sóc (BEFORE)</div>
+                        <div id="photoGridBefore" class="small text-muted">Đang tải...</div>
+                    </div>
+                    <div class="paw-photo-zone">
+                        <div class="small fw-semibold mb-2">Ảnh sau khi chăm sóc (AFTER)</div>
+                        <div id="photoGridAfter" class="small text-muted">Đang tải...</div>
+                    </div>
+                    <div class="paw-photo-zone">
+                        <div class="small fw-semibold mb-2">Ảnh bổ sung (OTHER)</div>
+                        <div id="photoGridOther" class="small text-muted">Đang tải...</div>
+                    </div>
+                </div>
+            </section>
 
             <!-- Care Log History for this Task -->
             <div class="paw-card">
@@ -112,9 +259,26 @@
                                 Thực hiện bởi <span th:text="${log.performedByName}">Thành viên</span>
                                 lúc <span class="tabular-nums" th:text="${log.performedAtFormatted()}">01/12/2026 08:05</span>
                             </div>
+                            <div th:if="${log.stepsSummarySnapshot != null}" class="small mb-1" style="color: var(--color-primary-text);"
+                                 th:text="${log.stepsSummarySnapshot}">Hoàn thành 3/3 bước</div>
                             <p th:if="${log.notes != null and !#strings.isEmpty(log.notes)}"
-                               class="mb-0" style="font-size: var(--text-sm); color: var(--color-text-secondary); white-space: pre-line;"
+                               class="mb-1" style="font-size: var(--text-sm); color: var(--color-text-secondary); white-space: pre-line;"
                                th:text="${log.notes}">Ghi chú</p>
+                            <div th:if="${log.photos != null and !#lists.isEmpty(log.photos)}" class="paw-log-photo-strip">
+                                <button type="button"
+                                        th:each="p : ${log.photos}"
+                                        class="paw-log-photo-mini"
+                                        th:attr="data-lightbox-url=${p.contentUrl}, data-lightbox-caption=${p.imageTypeDisplayName + (p.caption != null ? ' — ' + p.caption : '')}">
+                                    <img th:src="${p.contentUrl}" th:alt="${p.imageTypeDisplayName}" loading="lazy">
+                                    <span class="paw-log-photo-tag" th:text="${p.imageType.name()}">BEFORE</span>
+                                </button>
+                            </div>
+                            <div class="mt-2">
+                                <a th:href="@{/care/logs/{logId}(logId=${log.id})}"
+                                   class="small fw-semibold" style="color: var(--color-primary-text);">
+                                    Xem chi tiết nhật ký &rarr;
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -127,18 +291,20 @@
             <div class="paw-card mb-4" th:if="${task.isPending() and !household.isLocked()}">
                 <h3 class="h5 mb-2">Ghi nhận thực hiện</h3>
                 <p class="mb-3" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
-                    Mỗi lần xác nhận sẽ tạo một bản ghi nhật ký mới (không ghi đè lịch sử cũ) cho ngày
+                    Mỗi lần xác nhận sẽ tạo một bản ghi nhật ký mới (kèm kết quả checklist và ảnh đã tải) cho ngày
                     <strong class="tabular-nums" th:text="${task.nextOccurrenceDateFormatted()}">01/12/2026</strong>.
                 </p>
 
-                <form th:action="@{/care/tasks/{id}/complete(id=${task.id})}" th:object="${completeForm}" method="post" class="mb-3">
+                <form id="completeCareTaskForm"
+                      th:action="@{/care/tasks/{id}/complete(id=${task.id})}"
+                      th:object="${completeForm}" method="post" class="mb-3">
                     <input type="hidden" th:field="*{occurrenceDate}">
                     <div class="mb-3">
                         <label for="completeNotes" class="paw-label">Ghi chú thực hiện (tùy chọn)</label>
                         <textarea id="completeNotes" th:field="*{notes}" rows="3" class="paw-textarea"
                                   maxlength="1000" placeholder="Ví dụ: Bé ăn hết phần, uống đủ nước..."></textarea>
                     </div>
-                    <button type="submit" class="paw-btn paw-btn-primary w-100">
+                    <button id="completeCareTaskBtn" type="submit" class="paw-btn paw-btn-primary w-100">
                         Xác nhận hoàn thành
                     </button>
                 </form>
@@ -173,6 +339,23 @@
             </div>
         </div>
     </div>
+
+    <!-- Accessible Lightbox Modal -->
+    <div class="modal fade" id="pawPhotoLightboxModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content" style="border-radius: var(--radius-lg); overflow: hidden;">
+                <div class="modal-header border-bottom">
+                    <h4 id="pawPhotoLightboxCaption" class="modal-title h6 mb-0">Ảnh minh chứng</h4>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-2 text-center bg-dark">
+                    <img id="pawPhotoLightboxImg" src="" alt="Ảnh minh chứng" style="max-width: 100%; max-height: 75vh; object-fit: contain;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/care-task-execution.js}"></script>
 </section>
 </body>
 </html>

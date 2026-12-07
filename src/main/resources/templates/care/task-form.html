@@ -18,11 +18,14 @@
             Tạo lịch chăm sóc mới
         </h2>
         <p class="mb-4" style="font-size: var(--text-sm); color: var(--color-text-secondary);">
-            Thiết lập công việc một lần hoặc lặp định kỳ (hàng ngày, hàng tuần, hàng tháng hoặc mỗi N ngày). Hệ thống chỉ sinh lần thực hiện kế tiếp khi bạn hoàn thành.
+            Chọn công việc cần làm, sau đó chọn người phụ trách hoặc khung giờ trống theo thời gian thực để tránh trùng lịch.
         </p>
 
-        <form th:action="${isEdit} ? @{/care/tasks/{id}/edit(id=${taskId})} : @{/care/tasks}"
-              th:object="${taskForm}" method="post" novalidate>
+        <form id="careTaskForm"
+              th:action="${isEdit} ? @{/care/tasks/{id}/edit(id=${taskId})} : @{/care/tasks}"
+              th:object="${taskForm}"
+              th:attr="data-is-edit=${isEdit}, data-task-id=${taskId != null ? taskId : ''}, data-availability-url=@{/care/api/availability}"
+              method="post" novalidate>
 
             <div th:if="${#fields.hasGlobalErrors()}" class="paw-alert paw-alert-danger mb-4" role="alert">
                 <div class="paw-alert-body">
@@ -30,112 +33,320 @@
                 </div>
             </div>
 
-            <div class="row g-3">
-                <div class="col-12 col-md-6">
-                    <label for="petId" class="paw-label">Thú cưng <span class="text-danger">*</span></label>
-                    <select id="petId" th:field="*{petId}" class="paw-select"
-                            th:classappend="${#fields.hasErrors('petId')} ? ' is-invalid'">
-                        <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}">Milo</option>
-                    </select>
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('petId')}" th:errors="*{petId}"></div>
-                </div>
+            <!-- Preserve legacy snapshot fields on edit if user keeps old legacy items -->
+            <input th:if="${isEdit and preservedSnapshotItems != null and !#lists.isEmpty(preservedSnapshotItems)}"
+                   type="hidden" th:field="*{title}">
+            <input th:if="${isEdit and preservedSnapshotItems != null and !#lists.isEmpty(preservedSnapshotItems)}"
+                   type="hidden" th:field="*{taskType}">
 
-                <div class="col-12 col-md-6">
-                    <label for="taskType" class="paw-label">Loại công việc <span class="text-danger">*</span></label>
-                    <select id="taskType" th:field="*{taskType}" class="paw-select"
-                            th:classappend="${#fields.hasErrors('taskType')} ? ' is-invalid'">
-                        <option th:each="opt : ${taskTypeOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Cho ăn</option>
-                    </select>
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('taskType')}" th:errors="*{taskType}"></div>
-                </div>
+            <!-- Desktop 2-column / Mobile-first 1-column layout -->
+            <div class="row g-4">
+                <!-- Left Column: Pet, Checklist, Recurrence, Notes -->
+                <div class="col-12 col-lg-7">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="petId" class="paw-label">Thú cưng <span class="text-danger">*</span></label>
+                            <select id="petId" th:field="*{petId}" class="paw-select"
+                                    th:classappend="${#fields.hasErrors('petId')} ? ' is-invalid'">
+                                <option th:each="p : ${pets}" th:value="${p.id}" th:text="${p.name}">Milo</option>
+                            </select>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('petId')}" th:errors="*{petId}"></div>
+                        </div>
 
-                <div class="col-12">
-                    <label for="title" class="paw-label">Tên công việc <span class="text-danger">*</span></label>
-                    <input id="title" type="text" th:field="*{title}" class="paw-input"
-                           th:classappend="${#fields.hasErrors('title')} ? ' is-invalid'"
-                           maxlength="150" placeholder="Ví dụ: Cho ăn hạt buổi sáng, Đi dạo công viên chiều...">
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></div>
-                </div>
+                        <div class="col-12 col-md-6">
+                            <label for="priority" class="paw-label">Mức độ ưu tiên <span class="text-danger">*</span></label>
+                            <select id="priority" th:field="*{priority}" class="paw-select"
+                                    th:classappend="${#fields.hasErrors('priority')} ? ' is-invalid'">
+                                <option th:each="opt : ${priorityOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Trung bình</option>
+                            </select>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('priority')}" th:errors="*{priority}"></div>
+                        </div>
 
-                <div class="col-12 col-md-6">
-                    <label for="priority" class="paw-label">Mức độ ưu tiên <span class="text-danger">*</span></label>
-                    <select id="priority" th:field="*{priority}" class="paw-select"
-                            th:classappend="${#fields.hasErrors('priority')} ? ' is-invalid'">
-                        <option th:each="opt : ${priorityOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Trung bình</option>
-                    </select>
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('priority')}" th:errors="*{priority}"></div>
-                </div>
+                        <!-- Multi-Task Checklist Section -->
+                        <div class="col-12 mt-2">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                <span class="paw-label mb-0 text-uppercase" style="letter-spacing: 0.03em;">
+                                    Công việc cần thực hiện <span class="text-danger">*</span>
+                                </span>
+                                <span class="small" style="color: var(--color-text-secondary);">
+                                    Có thể chọn nhiều công việc trong cùng một lịch
+                                </span>
+                            </div>
 
-                <div class="col-12 col-md-6">
-                    <label for="assignedToUserId" class="paw-label">Người phụ trách (tùy chọn)</label>
-                    <select id="assignedToUserId" th:field="*{assignedToUserId}" class="paw-select">
-                        <option value="">Chưa phân công (ai cũng có thể thực hiện)</option>
-                        <option th:each="m : ${household.members}"
-                                th:if="${household.isOwner() or m.userId == household.currentUserId}"
-                                th:value="${m.userId}"
-                                th:text="${m.fullName}">Thành viên</option>
-                    </select>
-                    <div class="paw-field-hint" th:if="${!household.isOwner()}">
-                        Thành viên thường có thể tự nhận việc hoặc để trống để Chủ hộ phân công.
+                            <!-- Preserved legacy or deactivated catalog snapshot items when editing -->
+                            <div th:if="${isEdit and preservedSnapshotItems != null and !#lists.isEmpty(preservedSnapshotItems)}"
+                                 class="p-3 rounded-3 mb-3 small"
+                                 style="background-color: #FFFBF4; border: 1px dashed #F59E0B;">
+                                <div class="fw-semibold mb-1" style="color: #92400E;">
+                                    Công việc đã lưu từ lịch cũ (được bảo toàn nếu bạn không chọn lại danh mục mới):
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <span th:each="oldItem : ${preservedSnapshotItems}"
+                                          class="paw-badge paw-badge-warning tabular-nums preserved-snapshot-chip"
+                                          th:attr="data-name=${oldItem.itemNameSnapshot}, data-minutes=${oldItem.durationMinutesSnapshot}">
+                                        <span th:text="${oldItem.itemNameSnapshot}">Công việc cũ</span>
+                                        &middot;
+                                        <span th:text="${oldItem.durationMinutesSnapshot + ' phút'}">30 phút</span>
+                                        <span th:if="${oldItem.catalogId != null}"> (Danh mục đã ngừng sử dụng)</span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Empty state if catalog is unavailable -->
+                            <div th:if="${householdCatalogs == null or #lists.isEmpty(householdCatalogs)}"
+                                 class="p-4 rounded-3 text-center small"
+                                 style="background-color: var(--color-surface-subtle); border: 1px solid var(--color-border); color: var(--color-text-secondary);">
+                                Chưa có danh mục công việc khả dụng cho Hộ gia đình.
+                            </div>
+
+                            <!-- Group 1: Chăm sóc hàng ngày (HH-*) -->
+                            <div th:if="${dailyCatalogs != null and !#lists.isEmpty(dailyCatalogs)}" class="mb-3">
+                                <div class="small fw-semibold mb-2" style="color: var(--color-text-secondary);">
+                                    Chăm sóc hàng ngày
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-12 col-sm-6" th:each="cat : ${dailyCatalogs}">
+                                        <label class="paw-checklist-card w-100"
+                                               th:classappend="${taskForm.catalogIds != null and taskForm.catalogIds.contains(cat.id)} ? ' is-selected'">
+                                            <input type="checkbox"
+                                                   class="paw-checklist-checkbox hh-catalog-cb"
+                                                   name="catalogIds"
+                                                   th:value="${cat.id}"
+                                                   th:checked="${taskForm.catalogIds != null and taskForm.catalogIds.contains(cat.id)}"
+                                                   th:attr="data-name=${cat.name}, data-minutes=${cat.defaultDurationMinutes}, aria-label=${cat.name + ' (' + cat.defaultDurationMinutes + ' phút)'}">
+                                            <span class="flex-grow-1" style="min-width: 0;">
+                                                <span class="d-flex align-items-center justify-content-between gap-2">
+                                                    <strong style="color: var(--color-text-primary); font-size: var(--text-sm);" th:text="${cat.name}">Cho ăn</strong>
+                                                    <span class="paw-badge paw-badge-muted tabular-nums text-nowrap"
+                                                          th:text="${cat.defaultDurationMinutes + ' phút'}">15 phút</span>
+                                                </span>
+                                                <span th:if="${cat.description != null}" class="d-block small mt-1"
+                                                      style="color: var(--color-text-secondary); line-height: 1.4;"
+                                                      th:text="${cat.description}">Mô tả</span>
+                                                <span class="paw-checklist-selected-pill mt-1">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <polyline points="20 6 9 17 4 12"/>
+                                                    </svg>
+                                                    <span>Đã chọn</span>
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Group 2: Vệ sinh & làm đẹp (SYS-*) -->
+                            <div th:if="${groomingCatalogs != null and !#lists.isEmpty(groomingCatalogs)}" class="mb-2">
+                                <div class="small fw-semibold mb-2" style="color: var(--color-text-secondary);">
+                                    Vệ sinh &amp; chăm sóc lông, móng
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-12 col-sm-6" th:each="cat : ${groomingCatalogs}">
+                                        <label class="paw-checklist-card w-100"
+                                               th:classappend="${taskForm.catalogIds != null and taskForm.catalogIds.contains(cat.id)} ? ' is-selected'">
+                                            <input type="checkbox"
+                                                   class="paw-checklist-checkbox hh-catalog-cb"
+                                                   name="catalogIds"
+                                                   th:value="${cat.id}"
+                                                   th:checked="${taskForm.catalogIds != null and taskForm.catalogIds.contains(cat.id)}"
+                                                   th:attr="data-name=${cat.name}, data-minutes=${cat.defaultDurationMinutes}, aria-label=${cat.name + ' (' + cat.defaultDurationMinutes + ' phút)'}">
+                                            <span class="flex-grow-1" style="min-width: 0;">
+                                                <span class="d-flex align-items-center justify-content-between gap-2">
+                                                    <strong style="color: var(--color-text-primary); font-size: var(--text-sm);" th:text="${cat.name}">Tắm</strong>
+                                                    <span class="paw-badge paw-badge-muted tabular-nums text-nowrap"
+                                                          th:text="${cat.defaultDurationMinutes + ' phút'}">45 phút</span>
+                                                </span>
+                                                <span th:if="${cat.description != null}" class="d-block small mt-1"
+                                                      style="color: var(--color-text-secondary); line-height: 1.4;"
+                                                      th:text="${cat.description}">Mô tả</span>
+                                                <span class="paw-checklist-selected-pill mt-1">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <polyline points="20 6 9 17 4 12"/>
+                                                    </svg>
+                                                    <span>Đã chọn</span>
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="checklistClientError" class="paw-field-error d-none mt-1" role="alert">
+                                Vui lòng chọn ít nhất một công việc chăm sóc.
+                            </div>
+                        </div>
+
+                        <!-- Recurrence Settings -->
+                        <div class="col-12 col-md-6">
+                            <label for="recurrenceType" class="paw-label">Lịch lặp lại <span class="text-danger">*</span></label>
+                            <select id="recurrenceType" th:field="*{recurrenceType}" class="paw-select"
+                                    th:classappend="${#fields.hasErrors('recurrenceType')} ? ' is-invalid'">
+                                <option th:each="opt : ${recurrenceOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Một lần</option>
+                            </select>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('recurrenceType')}" th:errors="*{recurrenceType}"></div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="recurrenceInterval" class="paw-label">Chu kỳ lặp (N ngày / tuần / tháng)</label>
+                            <input id="recurrenceInterval" type="number" min="1" max="365" th:field="*{recurrenceInterval}" class="paw-input"
+                                   th:classappend="${#fields.hasErrors('recurrenceInterval')} ? ' is-invalid'">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('recurrenceInterval')}" th:errors="*{recurrenceInterval}"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="endDate" class="paw-label">Ngày kết thúc lặp (tùy chọn)</label>
+                            <input id="endDate" type="date" th:field="*{endDate}" class="paw-input"
+                                   th:classappend="${#fields.hasErrors('endDate')} ? ' is-invalid'">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('endDate')}" th:errors="*{endDate}"></div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label for="description" class="paw-label">Chú ý (không bắt buộc)</label>
+                            <textarea id="description" th:field="*{description}" rows="3" class="paw-textarea"
+                                      th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                                      maxlength="2000"
+                                      placeholder="Ví dụ: 80g hạt trộn 1 thìa pate, dùng nước ấm, chú ý vùng tai nhạy cảm..."></textarea>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="col-12 col-md-4">
-                    <label for="startDate" class="paw-label">Ngày bắt đầu <span class="text-danger">*</span></label>
-                    <input id="startDate" type="date" th:field="*{startDate}" class="paw-input"
-                           th:classappend="${#fields.hasErrors('startDate')} ? ' is-invalid'">
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></div>
-                </div>
+                <!-- Right Column: Smart Assignee & Time Slot Availability Panel -->
+                <div class="col-12 col-lg-5">
+                    <div class="paw-availability-panel">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                            <h3 class="h6 mb-0">Người phụ trách &amp; Thời gian</h3>
+                            <span class="paw-badge paw-badge-muted">Kiểm tra trùng lịch</span>
+                        </div>
 
-                <div class="col-12 col-md-4">
-                    <label for="scheduledTime" class="paw-label">Giờ thực hiện <span class="text-danger">*</span></label>
-                    <input id="scheduledTime" type="time" th:field="*{scheduledTime}" class="paw-input"
-                           th:classappend="${#fields.hasErrors('scheduledTime')} ? ' is-invalid'">
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('scheduledTime')}" th:errors="*{scheduledTime}"></div>
-                </div>
+                        <!-- Mode Switcher (A: Assignee First / B: Time First) -->
+                        <div class="paw-mode-switcher mb-3" role="tablist" aria-label="Chế độ chọn lịch chăm sóc">
+                            <button type="button"
+                                    id="modeTabAssigneeFirst"
+                                    class="paw-mode-tab is-active"
+                                    role="tab"
+                                    aria-selected="true">
+                                Chọn người trước
+                            </button>
+                            <button type="button"
+                                    id="modeTabTimeFirst"
+                                    class="paw-mode-tab"
+                                    role="tab"
+                                    aria-selected="false">
+                                Chọn giờ trước
+                            </button>
+                        </div>
 
-                <div class="col-12 col-md-4">
-                    <label for="endDate" class="paw-label">Ngày kết thúc lặp (tùy chọn)</label>
-                    <input id="endDate" type="date" th:field="*{endDate}" class="paw-input"
-                           th:classappend="${#fields.hasErrors('endDate')} ? ' is-invalid'">
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('endDate')}" th:errors="*{endDate}"></div>
-                </div>
+                        <!-- Shared Date Input -->
+                        <div class="mb-3">
+                            <label for="startDate" class="paw-label">Ngày thực hiện <span class="text-danger">*</span></label>
+                            <input id="startDate" type="date" th:field="*{startDate}" class="paw-input"
+                                   th:classappend="${#fields.hasErrors('startDate')} ? ' is-invalid'">
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></div>
+                        </div>
 
-                <div class="col-12 col-md-6">
-                    <label for="recurrenceType" class="paw-label">Lịch lặp lại <span class="text-danger">*</span></label>
-                    <select id="recurrenceType" th:field="*{recurrenceType}" class="paw-select"
-                            th:classappend="${#fields.hasErrors('recurrenceType')} ? ' is-invalid'">
-                        <option th:each="opt : ${recurrenceOptions}" th:value="${opt.name()}" th:text="${opt.displayName}">Một lần</option>
-                    </select>
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('recurrenceType')}" th:errors="*{recurrenceType}"></div>
-                </div>
+                        <!-- Mode A Input: Assignee Selector (shared single source of truth) -->
+                        <div id="assigneePickerGroup" class="mb-3">
+                            <label for="assignedToUserId" class="paw-label">Người phụ trách <span class="text-danger">*</span></label>
+                            <select id="assignedToUserId" th:field="*{assignedToUserId}" class="paw-select">
+                                <option value="">-- Chọn thành viên phụ trách --</option>
+                                <option th:each="m : ${household.members}"
+                                        th:if="${household.isOwner() or m.userId == household.currentUserId}"
+                                        th:value="${m.userId}"
+                                        th:text="${m.fullName}">Thành viên</option>
+                            </select>
+                            <div class="paw-field-hint" th:if="${!household.isOwner()}">
+                                Thành viên thường chỉ có thể tự nhận lịch chăm sóc cho bản thân.
+                            </div>
+                        </div>
 
-                <div class="col-12 col-md-6">
-                    <label for="recurrenceInterval" class="paw-label">Chu kỳ lặp (N ngày / tuần / tháng)</label>
-                    <input id="recurrenceInterval" type="number" min="1" max="365" th:field="*{recurrenceInterval}" class="paw-input"
-                           th:classappend="${#fields.hasErrors('recurrenceInterval')} ? ' is-invalid'">
-                    <div class="paw-field-hint">Mặc định là 1 (ví dụ: mỗi 1 ngày, mỗi 2 tuần hoặc mỗi 3 ngày).</div>
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('recurrenceInterval')}" th:errors="*{recurrenceInterval}"></div>
-                </div>
+                        <!-- Mode B Input: Start Time Input (shared single source of truth) -->
+                        <div id="timeInputPickerGroup" class="mb-3 d-none">
+                            <label for="scheduledTime" class="paw-label">Giờ bắt đầu <span class="text-danger">*</span></label>
+                            <input id="scheduledTime" type="time" th:field="*{scheduledTime}" class="paw-input"
+                                   th:classappend="${#fields.hasErrors('scheduledTime')} ? ' is-invalid'">
+                            <div class="paw-field-hint">Hệ thống sẽ kiểm tra toàn bộ thành viên trong khung giờ dự kiến.</div>
+                            <div class="paw-field-error" th:if="${#fields.hasErrors('scheduledTime')}" th:errors="*{scheduledTime}"></div>
+                        </div>
 
-                <div class="col-12">
-                    <label for="description" class="paw-label">Mô tả &amp; hướng dẫn (tùy chọn)</label>
-                    <textarea id="description" th:field="*{description}" rows="4" class="paw-textarea"
-                              th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
-                              maxlength="2000"
-                              placeholder="Ví dụ: 80g hạt trộn 1 thìa pate, hoặc ghi chú liều dùng theo chỉ định bác sĩ thú y..."></textarea>
-                    <div class="paw-field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                        <!-- Invalidated Selection Warning Banner -->
+                        <div id="availabilityInvalidatedBanner"
+                             class="p-3 rounded-3 small mb-2 d-none"
+                             role="status"
+                             aria-live="polite"
+                             style="background-color: #FFFBEB; border: 1px solid #FCD34D; color: #92400E;">
+                        </div>
+
+                        <!-- Live Loading / Empty / Error State Box -->
+                        <div id="availabilityStateBox" class="d-none" role="status" aria-live="polite"></div>
+
+                        <!-- Busy Intervals Summary (Mode A) -->
+                        <div id="availabilityBusySummary" class="mb-3 d-none">
+                            <div class="small fw-semibold mb-1" style="color: var(--color-text-secondary);">
+                                Khoảng thời gian đang bận trong ngày:
+                            </div>
+                            <div id="availabilityBusySummaryList" class="d-flex flex-wrap gap-1"></div>
+                        </div>
+
+                        <!-- Mode A Output: 15-minute Time Slot Grid -->
+                        <div id="availabilitySlotSection" class="d-none">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                <span class="small fw-semibold" style="color: var(--color-text-primary);">
+                                    Chọn giờ bắt đầu (mỗi ô 15 phút)
+                                </span>
+                            </div>
+                            <div class="paw-slot-legend mb-2">
+                                <span><span class="paw-legend-dot" style="background: #FFFFFF; border: 1px solid #D1D5DB;"></span>Khả dụng</span>
+                                <span><span class="paw-legend-dot" style="background: #FF7900;"></span>Đang chọn</span>
+                                <span><span class="paw-legend-dot" style="background: #F3F4F6; border: 1px solid #D1D5DB;"></span>Đang bận / Ngoài giờ</span>
+                            </div>
+                            <div id="availabilitySlotGrid" class="paw-slot-grid" role="group" aria-label="Bảng khung giờ khả dụng"></div>
+                        </div>
+
+                        <!-- Mode B Output: Member Availability Cards -->
+                        <div id="availabilityMemberSection" class="d-none">
+                            <div class="small fw-semibold mb-2" style="color: var(--color-text-primary);">
+                                Chọn người phụ trách khả dụng
+                            </div>
+                            <div id="availabilityMemberList" class="paw-member-list" role="group" aria-label="Danh sách thành viên khả dụng"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
-                <button type="submit" class="paw-btn paw-btn-primary"
+            <!-- Sticky Summary Bar (never obscures inputs or submit buttons on Mobile) -->
+            <div class="paw-sticky-summary mt-4" aria-live="polite">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <div class="small" style="color: var(--color-text-secondary);">
+                            Đã chọn: <strong id="summaryCount" class="tabular-nums" style="color: var(--color-text-primary);">0 công việc</strong>
+                            &middot;
+                            Tổng thời lượng dự kiến: <strong id="summaryDuration" class="tabular-nums" style="color: var(--color-primary-text);">0 phút</strong>
+                            <span id="summaryWindowWrap" class="d-none">
+                                &middot;
+                                Dự kiến: <strong id="summaryWindow" class="tabular-nums" style="color: var(--color-text-primary);">08:00 → 08:00</strong>
+                            </span>
+                        </div>
+                        <div id="summaryNames" class="small text-muted text-truncate" style="max-width: 620px;">
+                            Chưa chọn công việc nào.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="smartFormValidationError" class="paw-field-error d-none mt-3" role="alert"></div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                <button id="submitCareTaskBtn" type="submit" class="paw-btn paw-btn-primary"
                         th:text="${isEdit} ? 'Lưu thay đổi' : 'Tạo lịch chăm sóc'">Tạo lịch chăm sóc</button>
                 <a th:href="${isEdit} ? @{/care/tasks/{id}(id=${taskId})} : @{/care/tasks}"
                    class="paw-btn paw-btn-secondary">Hủy bỏ</a>
             </div>
         </form>
     </div>
+
+    <script th:src="@{/js/care-availability-picker.js}"></script>
 </section>
 </body>
 </html>

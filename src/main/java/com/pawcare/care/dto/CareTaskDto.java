@@ -1,14 +1,18 @@
 package com.pawcare.care.dto;
 
 import com.pawcare.care.entity.CareTask;
+import com.pawcare.care.entity.CareTaskItem;
 import com.pawcare.care.entity.CareTaskStatus;
 import com.pawcare.care.entity.CareTaskType;
 import com.pawcare.care.entity.RecurrenceType;
 import com.pawcare.care.entity.TaskPriority;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Objects;
 
 public record CareTaskDto(
         Long id,
@@ -25,17 +29,28 @@ public record CareTaskDto(
         LocalDate endDate,
         LocalDate nextOccurrenceDate,
         LocalTime scheduledTime,
+        Integer durationMinutes,
+        LocalDateTime scheduledStartAt,
+        LocalDateTime scheduledEndAt,
         Long assignedToId,
         String assignedToName,
         CareTaskStatus status,
         Long createdById,
         String createdByName,
-        boolean canManage
+        boolean canManage,
+        List<CareTaskItemDto> items
 ) {
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     public static CareTaskDto from(CareTask task, boolean canManage) {
+        return from(task, canManage, List.of());
+    }
+
+    public static CareTaskDto from(CareTask task, boolean canManage, List<CareTaskItem> taskItems) {
+        List<CareTaskItemDto> itemDtos = taskItems == null
+                ? List.of()
+                : taskItems.stream().map(CareTaskItemDto::from).toList();
         return new CareTaskDto(
                 task.getId(),
                 task.getHousehold().getId(),
@@ -51,18 +66,24 @@ public record CareTaskDto(
                 task.getEndDate(),
                 task.getNextOccurrenceDate(),
                 task.getScheduledTime(),
+                task.getDurationMinutes(),
+                task.getScheduledStartAt(),
+                task.getScheduledEndAt(),
                 task.getAssignedTo() != null ? task.getAssignedTo().getId() : null,
                 task.getAssignedTo() != null ? task.getAssignedTo().getFullName() : null,
                 task.getStatus(),
                 task.getCreatedBy().getId(),
                 task.getCreatedBy().getFullName(),
-                canManage
+                canManage,
+                itemDtos
         );
     }
 
     public CareTaskForm toForm() {
         CareTaskForm form = new CareTaskForm();
         form.setPetId(petId);
+        form.setCatalogIds(items == null ? List.of()
+                : items.stream().map(CareTaskItemDto::catalogId).filter(Objects::nonNull).toList());
         form.setTitle(title);
         form.setTaskType(taskType);
         form.setDescription(description);
@@ -86,6 +107,10 @@ public record CareTaskDto(
 
     public String scheduledTimeFormatted() {
         return scheduledTime == null ? "" : TIME_FMT.format(scheduledTime);
+    }
+
+    public String scheduledEndTimeFormatted() {
+        return scheduledEndAt == null ? "" : TIME_FMT.format(scheduledEndAt.toLocalTime());
     }
 
     public String nextOccurrenceDateFormatted() {

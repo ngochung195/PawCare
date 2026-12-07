@@ -46,28 +46,49 @@ public class RecurrenceCalculator {
         if (task.getStatus() != CareTaskStatus.PENDING || task.getNextOccurrenceDate() == null) {
             return false;
         }
-        LocalDate anchor = task.getNextOccurrenceDate();
-        if (targetDate.isBefore(anchor)) {
+        return occursOnDate(
+                task.getRecurrenceType(),
+                task.getRecurrenceInterval(),
+                task.getNextOccurrenceDate(),
+                task.getEndDate(),
+                targetDate
+        );
+    }
+
+    public boolean occursOnDate(
+            RecurrenceType recurrenceType,
+            int recurrenceInterval,
+            LocalDate anchorDate,
+            LocalDate endDate,
+            LocalDate targetDate
+    ) {
+        if (recurrenceType == null || anchorDate == null || targetDate == null) {
             return false;
         }
-        if (task.getEndDate() != null && targetDate.isAfter(task.getEndDate())) {
+        if (targetDate.isBefore(anchorDate)) {
+            return false;
+        }
+        if (endDate != null && targetDate.isAfter(endDate)) {
             return false;
         }
 
-        int interval = Math.max(1, task.getRecurrenceInterval());
-        return switch (task.getRecurrenceType()) {
-            case NONE -> targetDate.equals(anchor);
-            case DAILY, CUSTOM_DAYS -> ChronoUnit.DAYS.between(anchor, targetDate) % interval == 0;
+        int interval = Math.max(1, recurrenceInterval);
+        return switch (recurrenceType) {
+            case NONE -> targetDate.equals(anchorDate);
+            case DAILY, CUSTOM_DAYS -> ChronoUnit.DAYS.between(anchorDate, targetDate) % interval == 0;
             case WEEKLY -> {
-                long daysBetween = ChronoUnit.DAYS.between(anchor, targetDate);
+                long daysBetween = ChronoUnit.DAYS.between(anchorDate, targetDate);
                 yield daysBetween % (7L * interval) == 0;
             }
             case MONTHLY -> {
-                LocalDate cursor = anchor;
-                int guard = 0;
-                while (cursor.isBefore(targetDate) && guard < 120) {
-                    cursor = cursor.plusMonths(interval);
-                    guard++;
+                if (targetDate.equals(anchorDate)) {
+                    yield true;
+                }
+                int step = 1;
+                LocalDate cursor = anchorDate.plusMonths((long) step * interval);
+                while (cursor.isBefore(targetDate) && step < 240) {
+                    step++;
+                    cursor = anchorDate.plusMonths((long) step * interval);
                 }
                 yield cursor.equals(targetDate);
             }

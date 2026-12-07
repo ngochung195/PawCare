@@ -63,6 +63,17 @@ public class CareTaskCatalogService {
                 .toList();
     }
 
+    /**
+     * Lists active System Catalog items explicitly allowed for Household Care Schedule
+     * (organization_id IS NULL, status = ACTIVE, audience_scope IN ('HOUSEHOLD', 'BOTH')).
+     */
+    public List<CatalogItemDto> listActiveHouseholdCatalogs() {
+        return catalogRepository.findActiveHouseholdCatalogs()
+                .stream()
+                .map(CatalogItemDto::from)
+                .toList();
+    }
+
     public CatalogItemDto getCatalogDetail(Long actorUserId, Long organizationId, Long catalogId) {
         organizationAccessGuard.requirePermission(
                 actorUserId, organizationId, OrganizationType.PET_SHOP, PermissionMatrix.CATALOG_VIEW

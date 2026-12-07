@@ -4,6 +4,7 @@ import com.pawcare.common.entity.BaseAuditEntity;
 import com.pawcare.household.entity.Household;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.user.entity.User;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,12 +15,20 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "care_tasks")
@@ -72,6 +81,23 @@ public class CareTask extends BaseAuditEntity {
 
     @Column(name = "scheduled_time", nullable = false)
     private LocalTime scheduledTime;
+
+    @Column(name = "duration_minutes", nullable = false)
+    private Integer durationMinutes = 30;
+
+    @Column(name = "scheduled_start_at")
+    private LocalDateTime scheduledStartAt;
+
+    @Column(name = "scheduled_end_at")
+    private LocalDateTime scheduledEndAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
+    @OneToMany(mappedBy = "careTask", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OrderBy("sortOrder ASC, id ASC")
+    private List<CareTaskItem> items = new ArrayList<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_to")
@@ -212,5 +238,69 @@ public class CareTask extends BaseAuditEntity {
 
     public void setCreatedBy(User createdBy) {
         this.createdBy = createdBy;
+    }
+
+    public Integer getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public void setDurationMinutes(Integer durationMinutes) {
+        this.durationMinutes = durationMinutes;
+    }
+
+    public LocalDateTime getScheduledStartAt() {
+        return scheduledStartAt;
+    }
+
+    public void setScheduledStartAt(LocalDateTime scheduledStartAt) {
+        this.scheduledStartAt = scheduledStartAt;
+    }
+
+    public LocalDateTime getScheduledEndAt() {
+        return scheduledEndAt;
+    }
+
+    public void setScheduledEndAt(LocalDateTime scheduledEndAt) {
+        this.scheduledEndAt = scheduledEndAt;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+
+    public List<CareTaskItem> getItems() {
+        return items;
+    }
+
+    public void replaceItems(List<CareTaskItem> newItems) {
+        this.items.clear();
+        if (newItems != null) {
+            for (CareTaskItem item : newItems) {
+                item.setCareTask(this);
+                this.items.add(item);
+            }
+        }
+    }
+
+    @PrePersist
+    @PreUpdate
+    private void syncDefaultsAndWindow() {
+        if (this.durationMinutes == null || this.durationMinutes <= 0) {
+            this.durationMinutes = 30;
+        }
+        if (this.version == null) {
+            this.version = 0L;
+        }
+        LocalDate anchorDate = this.nextOccurrenceDate != null ? this.nextOccurrenceDate : this.startDate;
+        if (this.scheduledStartAt == null && anchorDate != null && this.scheduledTime != null) {
+            this.scheduledStartAt = LocalDateTime.of(anchorDate, this.scheduledTime);
+        }
+        if (this.scheduledStartAt != null && this.scheduledEndAt == null) {
+            this.scheduledEndAt = this.scheduledStartAt.plusMinutes(this.durationMinutes);
+        }
     }
 }

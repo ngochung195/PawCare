@@ -63,5 +63,43 @@ public interface CareTaskRepository extends JpaRepository<CareTask, Long> {
             @Param("rangeEnd") LocalDate rangeEnd,
             @Param("petId") Long petId
     );
+    @Query("""
+            SELECT ct FROM CareTask ct
+            JOIN FETCH ct.pet p
+            JOIN FETCH ct.assignedTo at
+            WHERE ct.household.id = :householdId
+              AND ct.status = com.pawcare.care.entity.CareTaskStatus.PENDING
+              AND ct.assignedTo IS NOT NULL
+              AND (:assignedToUserId IS NULL OR at.id = :assignedToUserId)
+              AND ct.nextOccurrenceDate IS NOT NULL
+              AND ct.nextOccurrenceDate <= :rangeEnd
+              AND (ct.endDate IS NULL OR ct.endDate >= :rangeStart)
+              AND (:excludeTaskId IS NULL OR ct.id <> :excludeTaskId)
+            ORDER BY ct.nextOccurrenceDate ASC, ct.scheduledTime ASC, ct.id ASC
+            """)
+    List<CareTask> findPendingAssignedTasksForAvailability(
+            @Param("householdId") Long householdId,
+            @Param("assignedToUserId") Long assignedToUserId,
+            @Param("rangeStart") LocalDate rangeStart,
+            @Param("rangeEnd") LocalDate rangeEnd,
+            @Param("excludeTaskId") Long excludeTaskId
+    );
+
+    @Query("""
+            SELECT ct FROM CareTask ct
+            JOIN FETCH ct.pet p
+            WHERE ct.household.id = :householdId
+              AND ct.status = com.pawcare.care.entity.CareTaskStatus.PENDING
+              AND ct.assignedTo.id = :assignedToUserId
+              AND ct.nextOccurrenceDate IS NOT NULL
+              AND (:excludeTaskId IS NULL OR ct.id <> :excludeTaskId)
+            ORDER BY ct.nextOccurrenceDate ASC, ct.scheduledTime ASC, ct.id ASC
+            """)
+    List<CareTask> findPendingAssignedTasksForConflictCheck(
+            @Param("householdId") Long householdId,
+            @Param("assignedToUserId") Long assignedToUserId,
+            @Param("excludeTaskId") Long excludeTaskId
+    );
+
     long countByHouseholdId(Long householdId);
 }

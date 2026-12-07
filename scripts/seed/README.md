@@ -2,7 +2,7 @@
 
 ## 1. Kiến trúc dữ liệu & Cơ chế lưu trữ chính thức
 - **Database:** MySQL 8.0 (Local & Render/Aiven Production; ưu tiên viết SQL chuẩn ANSI để dễ tương thích nếu chuyển sang PostgreSQL).
-- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V27`).
+- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V28`).
 - **Incremental Seed Data (chỉ lưu Local, đã loại trừ trong `.gitignore` – không commit lên Git):** Thư mục `scripts/seed/`, đặt tên theo thứ tự `demo-enrichment-v<prompt>.sql`. Trên Git chỉ theo dõi tài liệu `README.md` và các script runner (`.ps1`).
 - **Runner chính thức:** `scripts/run-demo-enrichment.ps1` — tự động chạy tất cả file `scripts/seed/demo-enrichment-*.sql` theo thứ tự tên file.
 - **Backup / Import toàn bộ Local DB (không commit lên Git):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (lưu tại `local-db/pawcare-db/`, đã loại trừ trong `.gitignore`).
@@ -23,7 +23,14 @@
 | **v20** (Prompt 20) | `scripts/seed/demo-enrichment-v20.sql` | Sao chép snapshot bước thực hiện (`care_step_instances`) cho các lịch hẹn kế thừa từ `v18` & `v17`: đủ 4 trạng thái (`COMPLETED`, `IN_PROGRESS`, `PENDING`, `SKIPPED` có duyệt quản lý) cùng 1 bước phát sinh `is_ad_hoc = TRUE` (*Gỡ rối lông vùng sau tai*). | Flyway `V26` + `v17`, `v18`, `v19` |
 | **v21** (Prompt 21) | `scripts/seed/demo-enrichment-v21.sql` | Bổ sung 3 bản ghi ảnh chăm sóc (`care_photos`, `storage_provider = 'LOCAL'`, loại `BEFORE` và `AFTER`) gắn với lịch hẹn `COMPLETED` & `IN_PROGRESS` kế thừa từ `v18` và bước từ `v20`. | Flyway `V27` + `v18`, `v20` |
 | **v22** (Prompt 22) | `scripts/seed/demo-enrichment-v22.sql` | Không tạo bảng mới; bổ sung thêm 1 lượt chăm sóc lịch sử `COMPLETED` (7 ngày trước) cho cùng Pet của khách `0903100001` (gồm task `SYS-BATH`, nhân viên `NV-002`, 7 bước hoàn thành và ảnh `BEFORE`/`AFTER`) để kiểm thử đa lượt trong **Pet Care History** & **Care Journal**. | `v18`, `v20`, `v21` |
-| **v23+** (Từ Prompt 23) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v22` trở đi. | File Seed các Prompt trước |
+| **V28** (Prompt 22.2.2) | `V28__upgrade_household_care_schedule_multi_items.sql` (Flyway) | Bổ sung `audience_scope` trên `care_task_catalog` (6 System Catalog sang `BOTH`, giữ `SYS-GROOM` và 5 Shop Catalog ở `PET_SHOP`); thêm 4 System Catalog chuẩn Household (`HH-FEED`, `HH-WALK`, `HH-CLEAN`, `HH-MED`) kèm bước mặc định; mở rộng `care_tasks` (`duration_minutes`, `scheduled_start_at`, `scheduled_end_at`, `version`), tạo `care_task_items`, mở rộng `care_logs`, backfill an toàn toàn bộ lịch cũ. | Flyway `V27` + `v22` |
+| **v22_3** (Prompt 22.2.3) | `scripts/seed/demo-enrichment-v22_3.sql` | Bổ sung 2 lịch chăm sóc Household đa công việc (một lịch 3 công việc `Tắm + Chải lông + Cắt móng` 85 phút lặp hàng tuần và một lịch 2 công việc `Cho ăn + Đi dạo` 45 phút lặp hàng ngày) cùng 5 bản ghi `care_task_items` snapshot. | Flyway `V28` + `v22` |
+| **v22_5** (Prompt 22.2.5) | `scripts/seed/demo-enrichment-v22_5.sql` | Hoàn thiện đủ bộ mẫu 1 / 2 / 3 công việc cho Household của tài khoản đang hoạt động (`ngochung195@gmail.com`): bổ sung lịch 1 công việc (`HH-MED` 10 phút) và lịch 2 công việc (`HH-CLEAN + HH-FEED` 35 phút) kèm 3 dòng `care_task_items`. | Flyway `V28` + `v22_3` |
+| **v22_6** (Prompt 22.3.5) | `scripts/seed/demo-enrichment-v22_6.sql` | Bổ sung 12 lịch chăm sóc & 24 `care_task_items` trong `CozyHouse` (`ngochung195@gmail.com` + `quochuy2006@gmail.com`, 2 thú cưng `Kẹo` & `Mimi`) phục vụ kiểm thử Smart Time Slot Picker: Thành viên A nhiều khoảng trống (`08:00–09:00`, `11:00–12:00`, `15:00–16:00`), Thành viên B bận liên tục (`08:00–10:00`, `10:30–12:00`, `13:00–15:00`), đủ trạng thái `COMPLETED`/`MISSED`/`CANCELLED`, và lịch lặp `DAILY`/`WEEKLY`/`CUSTOM_DAYS`. | Flyway `V28` + `v22_5` |
+| **V29** (Prompt 22.4.2) | `V29__create_care_task_steps_and_photos.sql` (Flyway) | Tạo bảng `care_task_steps` (snapshot bước checklist theo `care_task_id` & `occurrence_date`, liên kết `care_log_id`), bảng `care_task_photos` (metadata ảnh `BEFORE`/`AFTER`/`OTHER` riêng tư theo `household_id`), bổ sung `steps_summary_snapshot` trên `care_logs`, backfill an toàn bước mặc định cho các `care_tasks` `PENDING` hiện có. | Flyway `V28` + `v22_6` |
+| **v22_7** (Prompt 22.4.6) | `scripts/seed/demo-enrichment-v22_7.sql` | Bổ sung dữ liệu demo Checklist & Ảnh minh chứng trên `CozyHouse`: trên lịch `PENDING` (`KB1-A1`) có đủ bước `COMPLETED`/`SKIPPED`/`PENDING` + 1 bước phát sinh + 2 ảnh `BEFORE`/`OTHER`; thêm 1 lịch `COMPLETED` kèm `CareLog`, 3 bước đã khóa và 2 ảnh `BEFORE`/`AFTER` trỏ tới file PNG thật tại `uploads-private/seed-v22_7/`. | Flyway `V29` + `v22_6` |
+| **v22_8** (Prompt 22.5.5) | `scripts/seed/demo-enrichment-v22_8.sql` | Bổ sung 3 kịch bản mẫu Care Journal trên `CozyHouse`: (1) Nhật ký đa hạng mục cho `Mimi` có **2 thành viên cùng phối hợp** (*Ngọc Hưng* & *Quốc Huy*), đủ bước `COMPLETED`/`SKIPPED`/phát sinh và đủ 3 loại ảnh `BEFORE`/`AFTER`/`OTHER`; (2) Nhật ký lịch sử kiểu cũ không có checklist & không ảnh; (3) Nhật ký `MISSED` không ảnh cho `Kẹo`. | Flyway `V29` + `v22_7` |
+| **v23+** (Từ Prompt 23+) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v22_8` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:
@@ -49,9 +56,19 @@ Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:
    powershell -ExecutionPolicy Bypass -File .\scripts\run-demo-enrichment.ps1 -SeedFile demo-enrichment-v12.sql
    ```
 
-## 5. Quy tắc đồng bộ lên Render / Production
+## 5. Quy tắc đồng bộ lên Render / Production & Cấu hình Storage
 **Tuyệt đối không tự ý ghi dữ liệu lên Render trong lúc phát triển Local.** Khi cần đồng bộ:
 1. Kiểm tra dữ liệu hiện có trên Render và so sánh với Seed mới.
 2. Backup Database Production trước khi thay đổi.
 3. Trình bày kế hoạch đồng bộ và chờ xác nhận từ chủ dự án.
 4. Sau khi được xác nhận, thiết lập biến môi trường tạm trong phiên terminal (`TARGET_DB_HOST`, `TARGET_DB_PORT`, `TARGET_DB_NAME`, `TARGET_DB_USERNAME`, `TARGET_DB_PASSWORD`, `TARGET_DB_SSL_MODE=REQUIRED`) và chạy với `-UseTargetEnv`.
+
+### Cấu hình Storage trên Production (Render)
+- `STORAGE_PROVIDER=LOCAL` (hoặc nhà cung cấp cloud khi mở rộng).
+- Gắn **Render Persistent Disk** (ví dụ mount tại `/var/data/pawcare`) và thiết lập:
+  - `UPLOAD_DIR=/var/data/pawcare/uploads`
+  - `PRIVATE_UPLOAD_DIR=/var/data/pawcare/uploads-private`
+  - `MAX_PHOTO_SIZE_BYTES=5242880`
+  - `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE=5MB`
+  - `SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE=6MB`
+- Không commit thư mục `uploads-private/`, `.env`, `local.env` hay `scripts/seed/*.sql` lên Git.

@@ -21,6 +21,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(
@@ -76,6 +77,21 @@ public class CareLog extends BaseAuditEntity {
 
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
+
+    @Column(name = "duration_minutes_snapshot")
+    private Integer durationMinutesSnapshot;
+
+    @Column(name = "actual_start_at")
+    private LocalDateTime actualStartAt;
+
+    @Column(name = "actual_end_at")
+    private LocalDateTime actualEndAt;
+
+    @Column(name = "items_summary_snapshot", length = 500)
+    private String itemsSummarySnapshot;
+
+    @Column(name = "steps_summary_snapshot", length = 500)
+    private String stepsSummarySnapshot;
 
     public Long getId() {
         return id;
@@ -171,5 +187,45 @@ public class CareLog extends BaseAuditEntity {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public Integer getDurationMinutesSnapshot() {
+        return durationMinutesSnapshot;
+    }
+
+    public void setDurationMinutesSnapshot(Integer durationMinutesSnapshot) {
+        this.durationMinutesSnapshot = durationMinutesSnapshot;
+    }
+
+    public LocalDateTime getActualStartAt() {
+        return actualStartAt;
+    }
+
+    public void setActualStartAt(LocalDateTime actualStartAt) {
+        this.actualStartAt = actualStartAt;
+    }
+
+    public LocalDateTime getActualEndAt() {
+        return actualEndAt;
+    }
+
+    public void setActualEndAt(LocalDateTime actualEndAt) {
+        this.actualEndAt = actualEndAt;
+    }
+
+    public String getItemsSummarySnapshot() {
+        return itemsSummarySnapshot;
+    }
+
+    public void setItemsSummarySnapshot(String itemsSummarySnapshot) {
+        this.itemsSummarySnapshot = itemsSummarySnapshot;
+    }
+
+    public String getStepsSummarySnapshot() {
+        return stepsSummarySnapshot;
+    }
+
+    public void setStepsSummarySnapshot(String stepsSummarySnapshot) {
+        this.stepsSummarySnapshot = stepsSummarySnapshot;
     }
 }

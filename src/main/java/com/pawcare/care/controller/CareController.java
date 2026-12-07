@@ -1,16 +1,25 @@
 package com.pawcare.care.controller;
 
 import com.pawcare.care.dto.CareLogDto;
+import com.pawcare.care.dto.CareTaskChecklistResponse;
 import com.pawcare.care.dto.CareTaskDto;
 import com.pawcare.care.dto.CareTaskForm;
+import com.pawcare.care.dto.CareTaskItemDto;
+import com.pawcare.care.dto.CareTaskPhotoDto;
 import com.pawcare.care.dto.CompleteTaskForm;
+import com.pawcare.care.dto.HouseholdJournalDetailDto;
+import com.pawcare.care.dto.HouseholdJournalEntryDto;
 import com.pawcare.care.dto.WeeklyDayScheduleDto;
 import com.pawcare.care.entity.CareTaskStatus;
 import com.pawcare.care.entity.CareTaskType;
 import com.pawcare.care.entity.RecurrenceType;
 import com.pawcare.care.entity.TaskPriority;
 import com.pawcare.care.service.CareLogService;
+import com.pawcare.care.service.CareTaskPhotoService;
 import com.pawcare.care.service.CareTaskService;
+import com.pawcare.care.service.CareTaskStepService;
+import com.pawcare.catalog.dto.CatalogItemDto;
+import com.pawcare.catalog.service.CareTaskCatalogService;
 import com.pawcare.common.exception.AccessDeniedHouseholdException;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.household.dto.HouseholdDetailDto;
@@ -20,9 +29,15 @@ import com.pawcare.pet.entity.PetStatus;
 import com.pawcare.pet.service.PetService;
 import com.pawcare.security.ActiveHouseholdResolver;
 import com.pawcare.security.CustomUserDetails;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -39,6 +54,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/care")
@@ -46,6 +63,9 @@ public class CareController {
 
     private final CareTaskService careTaskService;
     private final CareLogService careLogService;
+    private final CareTaskStepService careTaskStepService;
+    private final CareTaskPhotoService careTaskPhotoService;
+    private final CareTaskCatalogService catalogService;
     private final HouseholdService householdService;
     private final PetService petService;
     private final ActiveHouseholdResolver activeHouseholdResolver;
@@ -53,12 +73,18 @@ public class CareController {
     public CareController(
             CareTaskService careTaskService,
             CareLogService careLogService,
+            CareTaskStepService careTaskStepService,
+            CareTaskPhotoService careTaskPhotoService,
+            CareTaskCatalogService catalogService,
             HouseholdService householdService,
             PetService petService,
             ActiveHouseholdResolver activeHouseholdResolver
     ) {
         this.careTaskService = careTaskService;
         this.careLogService = careLogService;
+        this.careTaskStepService = careTaskStepService;
+        this.careTaskPhotoService = careTaskPhotoService;
+        this.catalogService = catalogService;
         this.householdService = householdService;
         this.petService = petService;
         this.activeHouseholdResolver = activeHouseholdResolver;
@@ -211,7 +237,7 @@ public class CareController {
             form.setPetId(pets.get(0).id());
         }
 
-        populateTaskFormModel(model, household, pets, form, false, null);
+        populateTaskFormModel(model, household, pets, form, false, null, List.of());
         return "care/task-form";
     }
 
@@ -234,7 +260,7 @@ public class CareController {
         List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), householdId, PetStatus.ACTIVE, null, null);
 
         if (bindingResult.hasErrors()) {
-            populateTaskFormModel(model, household, pets, taskForm, false, null);
+            populateTaskFormModel(model, household, pets, taskForm, false, null, List.of());
             return "care/task-form";
         }
 
@@ -243,8 +269,19 @@ public class CareController {
             redirectAttributes.addFlashAttribute("successMessage", "Đã tạo lịch chăm sóc thành công.");
             return "redirect:/care/tasks/" + created.id();
         } catch (BusinessRuleException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-            return "redirect:/care/tasks";
+            model.addAttribute("errorMessage", ex.getMessage());
+            populateTaskFormModel(model, household, pets, taskForm, false, null, List.of());
+            return "care/task-form";
+        } catch (PessimisticLockingFailureException | PessimisticLockException | LockTimeoutException ex) {
+            model.addAttribute("errorMessage",
+                    "Hệ thống đang xử lý một thao tác phân công khác cho người phụ trách này. Vui lòng thử lại sau giây lát.");
+            populateTaskFormModel(model, household, pets, taskForm, false, null, List.of());
+            return "care/task-form";
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
+            model.addAttribute("errorMessage",
+                    "Dữ liệu lịch chăm sóc vừa thay đổi bởi thao tác khác. Vui lòng kiểm tra lại và thử lại.");
+            populateTaskFormModel(model, household, pets, taskForm, false, null, List.of());
+            return "care/task-form";
         }
     }
 
@@ -257,6 +294,12 @@ public class CareController {
         CareTaskDto task = careTaskService.getTaskDetail(currentUser.getUserId(), id);
         HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), task.householdId());
         List<CareLogDto> logs = careLogService.listLogsForTask(currentUser.getUserId(), id);
+        CareTaskChecklistResponse checklist = careTaskStepService.getChecklist(
+                currentUser.getUserId(), task.householdId(), id
+        );
+        List<CareTaskPhotoDto> photos = careTaskPhotoService.listPhotosForTask(
+                currentUser.getUserId(), task.householdId(), id
+        );
 
         CompleteTaskForm completeForm = new CompleteTaskForm();
         completeForm.setOccurrenceDate(task.nextOccurrenceDate());
@@ -264,6 +307,8 @@ public class CareController {
         model.addAttribute("pageTitle", task.title() + " – Lịch chăm sóc – PawCare");
         model.addAttribute("household", household);
         model.addAttribute("task", task);
+        model.addAttribute("checklist", checklist);
+        model.addAttribute("photos", photos);
         model.addAttribute("logs", logs);
         model.addAttribute("completeForm", completeForm);
         model.addAttribute("activeCareTab", "tasks");
@@ -290,7 +335,7 @@ public class CareController {
         HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), task.householdId());
         List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), task.householdId(), PetStatus.ACTIVE, null, null);
 
-        populateTaskFormModel(model, household, pets, task.toForm(), true, id);
+        populateTaskFormModel(model, household, pets, task.toForm(), true, id, task.items());
         return "care/task-form";
     }
 
@@ -311,17 +356,35 @@ public class CareController {
         if (bindingResult.hasErrors()) {
             HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), existing.householdId());
             List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), existing.householdId(), PetStatus.ACTIVE, null, null);
-            populateTaskFormModel(model, household, pets, taskForm, true, id);
+            populateTaskFormModel(model, household, pets, taskForm, true, id, existing.items());
             return "care/task-form";
         }
 
         try {
             careTaskService.updateTask(currentUser.getUserId(), id, taskForm);
             redirectAttributes.addFlashAttribute("successMessage", "Cập nhật lịch chăm sóc thành công.");
+            return "redirect:/care/tasks/" + id;
         } catch (BusinessRuleException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), existing.householdId());
+            List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), existing.householdId(), PetStatus.ACTIVE, null, null);
+            model.addAttribute("errorMessage", ex.getMessage());
+            populateTaskFormModel(model, household, pets, taskForm, true, id, existing.items());
+            return "care/task-form";
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
+            HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), existing.householdId());
+            List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), existing.householdId(), PetStatus.ACTIVE, null, null);
+            model.addAttribute("errorMessage",
+                    "Lịch chăm sóc này vừa được thành viên khác cập nhật. Vui lòng tải lại trang và thử lại.");
+            populateTaskFormModel(model, household, pets, taskForm, true, id, existing.items());
+            return "care/task-form";
+        } catch (PessimisticLockingFailureException | PessimisticLockException | LockTimeoutException ex) {
+            HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), existing.householdId());
+            List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), existing.householdId(), PetStatus.ACTIVE, null, null);
+            model.addAttribute("errorMessage",
+                    "Hệ thống đang xử lý một thao tác phân công khác cho người phụ trách này. Vui lòng thử lại sau giây lát.");
+            populateTaskFormModel(model, household, pets, taskForm, true, id, existing.items());
+            return "care/task-form";
         }
-        return "redirect:/care/tasks/" + id;
     }
 
     @PostMapping("/tasks/{id}/assign")
@@ -336,6 +399,12 @@ public class CareController {
             redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật người phụ trách công việc.");
         } catch (BusinessRuleException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Lịch chăm sóc này vừa được thành viên khác cập nhật. Vui lòng tải lại trang và thử lại.");
+        } catch (PessimisticLockingFailureException | PessimisticLockException | LockTimeoutException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Hệ thống đang xử lý một thao tác phân công khác cho người phụ trách này. Vui lòng thử lại sau giây lát.");
         }
         return "redirect:/care/tasks/" + id;
     }
@@ -406,8 +475,14 @@ public class CareController {
             HttpSession session,
             @RequestParam(name = "petId", required = false) Long petId,
             @RequestParam(name = "status", required = false) CareTaskStatus status,
+            @RequestParam(name = "type", required = false) CareTaskType taskType,
+            @RequestParam(name = "performedById", required = false) Long performedById,
             @RequestParam(name = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "onlyWithPhotos", defaultValue = "false") boolean onlyWithPhotos,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size,
             Model model,
             RedirectAttributes redirectAttributes
     ) {
@@ -421,20 +496,85 @@ public class CareController {
         Long householdId = hhOpt.get();
         HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), householdId);
         List<PetSummaryDto> pets = petService.listPets(currentUser.getUserId(), householdId, PetStatus.ACTIVE, null, null);
-        List<CareLogDto> logs = careLogService.searchHouseholdLogs(
-                currentUser.getUserId(), householdId, petId, status, fromDate, toDate
+
+        LocalDate safeFrom = fromDate;
+        LocalDate safeTo = toDate;
+        if (safeFrom != null && safeTo != null && safeFrom.isAfter(safeTo)) {
+            model.addAttribute("warningMessage", "Ngày bắt đầu không được sau ngày kết thúc. Hệ thống đã tự động hoán đổi khoảng thời gian.");
+            LocalDate tmp = safeFrom;
+            safeFrom = safeTo;
+            safeTo = tmp;
+        }
+
+        Page<HouseholdJournalEntryDto> journalPage = careLogService.searchJournalEntriesPage(
+                currentUser.getUserId(),
+                householdId,
+                petId,
+                status,
+                taskType,
+                performedById,
+                safeFrom,
+                safeTo,
+                keyword,
+                onlyWithPhotos,
+                page,
+                size
         );
+        long totalHouseholdLogs = careLogService.countHouseholdLogs(currentUser.getUserId(), householdId);
+        boolean hasActiveFilters = petId != null
+                || status != null
+                || taskType != null
+                || performedById != null
+                || safeFrom != null
+                || safeTo != null
+                || (keyword != null && !keyword.isBlank())
+                || onlyWithPhotos;
 
         model.addAttribute("pageTitle", "Nhật ký chăm sóc – PawCare");
         model.addAttribute("household", household);
         model.addAttribute("pets", pets);
-        model.addAttribute("logs", logs);
+        model.addAttribute("journalPage", journalPage);
+        model.addAttribute("entries", journalPage.getContent());
+        model.addAttribute("totalHouseholdLogs", totalHouseholdLogs);
+        model.addAttribute("hasActiveFilters", hasActiveFilters);
+        model.addAttribute("taskTypeOptions", CareTaskType.values());
         model.addAttribute("selectedPetId", petId);
         model.addAttribute("selectedStatus", status);
-        model.addAttribute("fromDate", fromDate);
-        model.addAttribute("toDate", toDate);
+        model.addAttribute("selectedType", taskType);
+        model.addAttribute("selectedPerformedById", performedById);
+        model.addAttribute("fromDate", safeFrom);
+        model.addAttribute("toDate", safeTo);
+        model.addAttribute("keyword", keyword);
+        model.addAttribute("onlyWithPhotos", onlyWithPhotos);
+        model.addAttribute("pageSize", journalPage.getSize());
         model.addAttribute("activeCareTab", "logs");
         return "care/logs";
+    }
+
+    @GetMapping("/logs/{logId}")
+    public String viewCareLogDetail(
+            @PathVariable Long logId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            HttpSession session,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+        Optional<Long> hhOpt = activeHouseholdResolver.resolveActiveHouseholdId(currentUser.getUserId(), session);
+        if (hhOpt.isEmpty()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Hãy tạo hoặc tham gia một hộ gia đình trước khi xem chi tiết nhật ký chăm sóc.");
+            return "redirect:/households";
+        }
+
+        Long householdId = hhOpt.get();
+        HouseholdDetailDto household = householdService.getHouseholdDetail(currentUser.getUserId(), householdId);
+        HouseholdJournalDetailDto journal = careLogService.getJournalDetail(currentUser.getUserId(), householdId, logId);
+
+        model.addAttribute("pageTitle", journal.taskTitleSnapshot() + " – Nhật ký chăm sóc – PawCare");
+        model.addAttribute("household", household);
+        model.addAttribute("journal", journal);
+        model.addAttribute("activeCareTab", "logs");
+        return "care/log-detail";
     }
 
     private String resolveReturnRedirect(Long taskId, String returnTo) {
@@ -453,14 +593,35 @@ public class CareController {
             List<PetSummaryDto> pets,
             CareTaskForm form,
             boolean isEdit,
-            Long taskId
+            Long taskId,
+            List<CareTaskItemDto> existingItems
     ) {
+        List<CatalogItemDto> householdCatalogs = catalogService.listActiveHouseholdCatalogs();
+        List<CatalogItemDto> dailyCatalogs = householdCatalogs.stream()
+                .filter(c -> c.code() != null && c.code().startsWith("HH-"))
+                .toList();
+        List<CatalogItemDto> groomingCatalogs = householdCatalogs.stream()
+                .filter(c -> c.code() == null || !c.code().startsWith("HH-"))
+                .toList();
+
+        Set<Long> activeCatalogIds = householdCatalogs.stream()
+                .map(CatalogItemDto::id)
+                .collect(Collectors.toSet());
+        List<CareTaskItemDto> preservedSnapshotItems = existingItems == null ? List.of()
+                : existingItems.stream()
+                .filter(i -> i.catalogId() == null || !activeCatalogIds.contains(i.catalogId()))
+                .toList();
+
         model.addAttribute("pageTitle", isEdit ? "Chỉnh sửa lịch chăm sóc – PawCare" : "Tạo lịch chăm sóc mới – PawCare");
         model.addAttribute("household", household);
         model.addAttribute("pets", pets);
         model.addAttribute("taskForm", form);
         model.addAttribute("isEdit", isEdit);
         model.addAttribute("taskId", taskId);
+        model.addAttribute("householdCatalogs", householdCatalogs);
+        model.addAttribute("dailyCatalogs", dailyCatalogs);
+        model.addAttribute("groomingCatalogs", groomingCatalogs);
+        model.addAttribute("preservedSnapshotItems", preservedSnapshotItems);
         model.addAttribute("taskTypeOptions", CareTaskType.values());
         model.addAttribute("priorityOptions", TaskPriority.values());
         model.addAttribute("recurrenceOptions", RecurrenceType.values());
