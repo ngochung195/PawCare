@@ -1,6 +1,8 @@
 package com.pawcare.admin.dto;
 
 import com.pawcare.household.entity.HouseholdStatus;
+import com.pawcare.organization.entity.OrganizationType;
+import com.pawcare.pet.entity.OrganizationPetRelationType;
 import com.pawcare.pet.entity.PetGender;
 import com.pawcare.pet.entity.PetSpecies;
 import com.pawcare.pet.entity.PetStatus;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 public record AdminPetDetailDto(
         Long id,
@@ -28,12 +31,26 @@ public record AdminPetDetailDto(
         Instant archivedAt,
         Long householdId,
         String householdName,
-        HouseholdStatus householdStatus
+        HouseholdStatus householdStatus,
+        String ownerSummary,
+        Long managingOrganizationId,
+        String managingOrganizationName,
+        OrganizationType managingOrganizationType,
+        List<ServicingOrgItem> servicingOrganizations
 ) {
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    public record ServicingOrgItem(
+            Long organizationId,
+            String organizationCode,
+            String organizationName,
+            OrganizationType organizationType,
+            OrganizationPetRelationType relationType
+    ) {
+    }
 
     public String createdAtFormatted() {
         return createdAt == null ? "—" : DATE_TIME_FORMATTER.format(createdAt);

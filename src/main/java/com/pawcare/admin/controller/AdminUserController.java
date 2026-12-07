@@ -122,6 +122,63 @@ public class AdminUserController {
         return "redirect:/admin/users/" + id;
     }
 
+    @PostMapping("/create")
+    public String createUser(
+            @AuthenticationPrincipal CustomUserDetails currentAdmin,
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam(name = "phone", required = false) String phone,
+            @RequestParam("password") String password,
+            @RequestParam(name = "role", defaultValue = "USER") SystemRole role,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+            var created = adminUserService.createUser(currentAdmin.getUserId(), fullName, email, phone, password, role);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã tạo tài khoản " + created.getEmail() + " thành công.");
+            return "redirect:/admin/users/" + created.getId();
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/admin/users";
+        }
+    }
+
+    @PostMapping("/{id}/update")
+    public String updateUser(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentAdmin,
+            @RequestParam("fullName") String fullName,
+            @RequestParam(name = "email", required = false) String email,
+            @RequestParam(name = "phone", required = false) String phone,
+            @RequestParam(name = "newPassword", required = false) String newPassword,
+            @RequestParam(name = "role", required = false) SystemRole role,
+            @RequestParam(name = "status", required = false) UserStatus status,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+            adminUserService.updateUserProfile(currentAdmin.getUserId(), id, fullName, email, phone, newPassword, role, status);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật đầy đủ thông tin người dùng thành công.");
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/users/" + id;
+    }
+
+    @PostMapping("/{id}/delete")
+    public String deleteUser(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentAdmin,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+            adminUserService.deleteUser(currentAdmin.getUserId(), id);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã xóa tài khoản người dùng thành công.");
+            return "redirect:/admin/users";
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/admin/users/" + id;
+        }
+    }
+
     private String resolveRedirect(Long id, String returnTo) {
         if ("detail".equals(returnTo)) {
             return "redirect:/admin/users/" + id;

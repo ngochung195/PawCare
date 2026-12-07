@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Chi tiết dịch vụ hệ thống',
+          content=~{::section}
+      )}">
+<body>
+<section>
+    <div class="admin-page-header">
+        <div>
+            <div class="mb-2">
+                <a th:href="@{/admin/catalog}" class="small fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);">&larr; Quay lại danh mục hệ thống</a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="admin-page-title mb-0" th:text="${catalog.name}">Tắm thú cưng</h1>
+                <span class="admin-badge admin-badge-muted tabular-nums" th:text="${catalog.code}">SYS-BATH</span>
+                <span th:if="${catalog.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">Đang kích hoạt</span>
+                <span th:if="${catalog.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted">Vô hiệu hóa</span>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <form th:action="@{/admin/catalog/{id}/toggle-status(id=${catalog.id})}" method="post">
+                <button type="submit" class="admin-btn"
+                        th:classappend="${catalog.status.name() == 'ACTIVE'} ? ' admin-btn-danger-outline' : ' admin-btn-primary'"
+                        th:text="${catalog.status.name() == 'ACTIVE' ? 'Vô hiệu hóa dịch vụ' : 'Kích hoạt dịch vụ'}">Vô hiệu hóa</button>
+            </form>
+            <form th:action="@{/admin/catalog/{id}/delete(id=${catalog.id})}" method="post">
+                <button type="submit" class="admin-btn admin-btn-danger-outline"
+                        onclick="return confirm('Xác nhận xóa vĩnh viễn dịch vụ hệ thống này?');">Xóa dịch vụ</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Update Catalog Info -->
+    <form method="post" th:action="@{/admin/catalog/{id}/update(id=${catalog.id})}" class="admin-card mb-4">
+        <h2 class="h6 fw-bold mb-3">Thông tin dịch vụ hệ thống</h2>
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <label class="paw-label">Mã dịch vụ</label>
+                <input type="text" name="code" class="paw-input" required th:value="${catalog.code}">
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="paw-label">Tên dịch vụ</label>
+                <input type="text" name="name" class="paw-input" required th:value="${catalog.name}">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="paw-label">Thời lượng (phút)</label>
+                <input type="number" name="defaultDurationMinutes" class="paw-input" min="5" max="480" th:value="${catalog.defaultDurationMinutes}">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="paw-label">Giá tham khảo (₫)</label>
+                <input type="number" name="basePrice" class="paw-input" min="0" step="1000" th:value="${catalog.basePrice}">
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="paw-label">Phạm vi áp dụng</label>
+                <select name="audienceScope" class="paw-select">
+                    <option th:each="sc : ${scopeOptions}"
+                            th:value="${sc.name()}"
+                            th:text="${sc.name() == 'PET_SHOP' ? 'Cửa hàng thú cưng' : (sc.name() == 'HOUSEHOLD' ? 'Hộ gia đình' : 'Dùng chung cả hai')}"
+                            th:selected="${catalog.audienceScope == sc}"></option>
+                </select>
+            </div>
+            <div class="col-12 col-md-8">
+                <label class="paw-label">Mô tả</label>
+                <input type="text" name="description" class="paw-input" th:value="${catalog.description}" placeholder="Mô tả ngắn gọn quy trình dịch vụ...">
+            </div>
+            <div class="col-12 d-flex justify-content-end">
+                <button type="submit" class="admin-btn admin-btn-primary">Lưu thay đổi</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Step Templates -->
+    <div class="admin-card mb-4">
+        <h2 class="h6 fw-bold mb-3">Danh sách bước thực hiện mẫu (<span th:text="${#lists.size(catalog.steps)}">0</span> bước)</h2>
+
+        <div th:if="${#lists.isEmpty(catalog.steps)}" class="p-3 text-center small text-muted border rounded mb-3">
+            Chưa có bước mẫu nào cho dịch vụ này.
+        </div>
+
+        <div class="d-flex flex-column gap-2 mb-4" th:if="${!#lists.isEmpty(catalog.steps)}">
+            <div class="p-3 rounded border" style="background: #fff;" th:each="s, stat : ${catalog.steps}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-semibold small">
+                            <span class="admin-badge admin-badge-primary me-1 tabular-nums" th:text="'Bước ' + ${s.stepOrder}">Bước 1</span>
+                            <span th:text="${s.title}">Tiêu đề bước</span>
+                            <span class="text-muted ms-2 tabular-nums" th:text="'(' + ${s.estimatedMinutes} + ' phút)'">(5 phút)</span>
+                            <span th:if="${s.requirePhoto}" class="admin-badge admin-badge-warning ms-1">Yêu cầu ảnh</span>
+                        </div>
+                        <div class="small text-muted mt-1" th:if="${s.instructions != null}" th:text="${s.instructions}">Hướng dẫn</div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <form th:action="@{/admin/catalog/{cid}/steps/{sid}/move(cid=${catalog.id},sid=${s.id})}" method="post" th:if="${!stat.first}">
+                            <input type="hidden" name="direction" value="UP">
+                            <button type="submit" class="admin-btn admin-btn-secondary admin-btn-sm" title="Đẩy lên">&uarr;</button>
+                        </form>
+                        <form th:action="@{/admin/catalog/{cid}/steps/{sid}/move(cid=${catalog.id},sid=${s.id})}" method="post" th:if="${!stat.last}">
+                            <input type="hidden" name="direction" value="DOWN">
+                            <button type="submit" class="admin-btn admin-btn-secondary admin-btn-sm" title="Đẩy xuống">&darr;</button>
+                        </form>
+                        <form th:action="@{/admin/catalog/{cid}/steps/{sid}/delete(cid=${catalog.id},sid=${s.id})}" method="post">
+                            <button type="submit" class="admin-btn admin-btn-danger-outline admin-btn-sm"
+                                    onclick="return confirm('Xóa bước mẫu này?');">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+                <details class="mt-2">
+                    <summary class="small fw-semibold" style="cursor: pointer; color: var(--admin-primary);">Chỉnh sửa bước này</summary>
+                    <form method="post" th:action="@{/admin/catalog/{cid}/steps/{sid}/update(cid=${catalog.id},sid=${s.id})}"
+                          class="row g-2 align-items-end mt-2 pt-2 border-top">
+                        <div class="col-12 col-md-4">
+                            <label class="paw-label">Tiêu đề</label>
+                            <input type="text" name="title" class="paw-input" required th:value="${s.title}">
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="paw-label">Hướng dẫn</label>
+                            <input type="text" name="instructions" class="paw-input" th:value="${s.instructions}">
+                        </div>
+                        <div class="col-4 col-md-1">
+                            <label class="paw-label">Phút</label>
+                            <input type="number" name="estimatedMinutes" class="paw-input" min="1" max="120" th:value="${s.estimatedMinutes}">
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label class="d-flex align-items-center gap-2 small mb-2">
+                                <input type="checkbox" name="requirePhoto" value="true" class="form-check-input" th:checked="${s.requirePhoto}">
+                                <span>Yêu cầu ảnh</span>
+                            </label>
+                        </div>
+                        <div class="col-4 col-md-1">
+                            <button type="submit" class="admin-btn admin-btn-primary admin-btn-sm w-100">Lưu</button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </div>
+
+        <!-- Add New Step Template -->
+        <form method="post" th:action="@{/admin/catalog/{id}/steps/add(id=${catalog.id})}" class="row g-3 align-items-end border-top pt-3">
+            <div class="col-12 col-md-4">
+                <label class="paw-label">Tiêu đề bước mới</label>
+                <input type="text" name="title" class="paw-input" required placeholder="VD: Kiểm tra nhiệt độ nước">
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="paw-label">Hướng dẫn</label>
+                <input type="text" name="instructions" class="paw-input" placeholder="Hướng dẫn chi tiết cho nhân viên...">
+            </div>
+            <div class="col-4 col-md-1">
+                <label class="paw-label">Phút</label>
+                <input type="number" name="estimatedMinutes" class="paw-input" value="5" min="1" max="120">
+            </div>
+            <div class="col-4 col-md-2">
+                <label class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" name="requirePhoto" value="true" class="form-check-input">
+                    <span>Yêu cầu ảnh</span>
+                </label>
+            </div>
+            <div class="col-4 col-md-1">
+                <button type="submit" class="admin-btn admin-btn-primary w-100">Thêm</button>
+            </div>
+        </form>
+    </div>
+</section>
+</body>
+</html>

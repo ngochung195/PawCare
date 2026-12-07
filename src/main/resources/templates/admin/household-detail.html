@@ -30,10 +30,41 @@
                 </span>
             </div>
             <p class="admin-page-subtitle mt-1 mb-0">
-                Chế độ giám sát chỉ đọc — không can thiệp quyền Owner/Member và không hiển thị nội dung hồ sơ sức khỏe riêng tư.
+                Quản lý thông tin tổng quan hộ gia đình — không hiển thị nội dung hồ sơ sức khỏe riêng tư.
             </p>
         </div>
+        <form method="post" th:action="@{/admin/households/{id}/delete(id=${household.id})}">
+            <button type="submit" class="admin-btn admin-btn-danger-outline"
+                    onclick="return confirm('Xác nhận xóa vĩnh viễn hộ gia đình này?');">Xóa hộ gia đình</button>
+        </form>
     </div>
+
+    <!-- Edit Household Form -->
+    <form method="post" th:action="@{/admin/households/{id}/update(id=${household.id})}" class="admin-card mb-4">
+        <h2 class="h6 fw-bold mb-3">Chỉnh sửa thông tin hộ gia đình</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="paw-label">Tên hộ gia đình</label>
+                <input type="text" name="name" class="paw-input" required th:value="${household.name}">
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="paw-label">Mô tả</label>
+                <input type="text" name="description" class="paw-input" th:value="${household.description}" placeholder="Mô tả hộ gia đình...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="paw-label">Trạng thái</label>
+                <select name="status" class="paw-select">
+                    <option th:each="st : ${statusOptions}"
+                            th:value="${st.name()}"
+                            th:text="${st.displayName}"
+                            th:selected="${household.status == st}"></option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <button type="submit" class="admin-btn admin-btn-primary w-100">Lưu thay đổi</button>
+            </div>
+        </div>
+    </form>
 
     <!-- Overview KPI Row -->
     <div class="row g-3 mb-4">

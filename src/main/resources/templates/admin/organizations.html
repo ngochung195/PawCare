@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Quản lý tổ chức',
+          content=~{::section}
+      )}">
+<body>
+<section aria-labelledby="admin-orgs-heading">
+    <div class="admin-page-header">
+        <div class="min-w-0">
+            <h1 id="admin-orgs-heading" class="admin-page-title">Quản lý tổ chức</h1>
+            <p class="admin-page-subtitle">
+                Giám sát toàn bộ Hộ gia đình và Cửa hàng thú cưng trên nền tảng PawCare, trạng thái hoạt động, thành viên, thú cưng và lịch hẹn.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto text-nowrap">
+            <div class="admin-badge tabular-nums">
+                Tổng: <span th:text="${orgsPage.totalElements}">0</span> tổ chức
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary text-nowrap"
+                    data-bs-toggle="modal" data-bs-target="#createOrgModal">
+                + Thêm tổ chức
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="get" th:action="@{/admin/organizations}" class="admin-card mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="org-kw" class="paw-label">Tìm kiếm</label>
+                <input id="org-kw" type="text" name="keyword" class="paw-input"
+                       th:value="${keyword}" placeholder="Tên tổ chức, mã, email hoặc chủ sở hữu...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="org-type" class="paw-label">Loại hình</label>
+                <select id="org-type" name="type" class="paw-select">
+                    <option value="">Tất cả loại hình</option>
+                    <option th:each="t : ${typeOptions}"
+                            th:value="${t.name()}"
+                            th:text="${t.displayName}"
+                            th:selected="${selectedType != null and selectedType == t}"></option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="org-status" class="paw-label">Trạng thái</label>
+                <select id="org-status" name="status" class="paw-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option th:each="s : ${statusOptions}"
+                            th:value="${s.name()}"
+                            th:text="${s.name() == 'ACTIVE' ? 'Đang hoạt động' : (s.name() == 'LOCKED' ? 'Đã khóa' : 'Đã lưu trữ')}"
+                            th:selected="${selectedStatus != null and selectedStatus == s}"></option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="admin-btn admin-btn-primary w-100">Lọc</button>
+                <a th:if="${!#strings.isEmpty(keyword) or selectedType != null or selectedStatus != null}"
+                   th:href="@{/admin/organizations}" class="admin-btn admin-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Create Organization Modal -->
+    <div class="modal fade" id="createOrgModal" tabindex="-1" aria-labelledby="createOrgModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--admin-border);">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="createOrgModalLabel">Thêm tổ chức mới (Cửa hàng / Hộ gia đình)</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" th:action="@{/admin/organizations/create}" autocomplete="off">
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label for="new-org-name" class="paw-label">Tên tổ chức <span class="text-danger">*</span></label>
+                            <input id="new-org-name" type="text" name="name" class="paw-input" required placeholder="VD: Pet Spa Quận 1 hoặc Gia đình Minh Anh">
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label for="new-org-type" class="paw-label">Loại hình</label>
+                                <select id="new-org-type" name="type" class="paw-select">
+                                    <option value="PET_SHOP">Cửa hàng thú cưng</option>
+                                    <option value="HOUSEHOLD">Hộ gia đình</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="new-org-phone" class="paw-label">Số điện thoại</label>
+                                <input id="new-org-phone" type="text" name="phone" class="paw-input" placeholder="Tùy chọn...">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="new-org-owner" class="paw-label">Chủ sở hữu <span class="text-danger">*</span></label>
+                            <select id="new-org-owner" name="ownerUserId" class="paw-select" required>
+                                <option th:each="u : ${ownerOptions}"
+                                        th:value="${u.id}"
+                                        th:text="${u.fullName + ' (' + u.email + ')'}"></option>
+                            </select>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label for="new-org-email" class="paw-label">Email liên hệ</label>
+                                <input id="new-org-email" type="email" name="email" class="paw-input" placeholder="Tùy chọn...">
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="new-org-addr" class="paw-label">Địa chỉ</label>
+                                <input id="new-org-addr" type="text" name="address" class="paw-input" placeholder="Tùy chọn...">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="admin-btn admin-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="admin-btn admin-btn-primary">Tạo tổ chức</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Organizations Table -->
+    <div class="admin-card p-0 overflow-hidden">
+        <div th:if="${#lists.isEmpty(organizations)}" class="p-5 text-center small text-muted">
+            Không tìm thấy tổ chức nào phù hợp với điều kiện lọc.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(organizations)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th style="width: 56px;">Mã</th>
+                    <th>Tổ chức</th>
+                    <th>Loại hình</th>
+                    <th>Chủ sở hữu</th>
+                    <th class="text-center">Thành viên</th>
+                    <th class="text-center">Thú cưng</th>
+                    <th class="text-center">Lịch hẹn</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end" style="width: 90px;">Chi tiết</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="o : ${organizations}">
+                    <td class="fw-semibold tabular-nums" th:text="${o.id}">1</td>
+                    <td>
+                        <a th:href="@{/admin/organizations/{id}(id=${o.id})}"
+                           class="fw-semibold text-decoration-none"
+                           style="color: var(--admin-text);"
+                           th:text="${o.name}">Pet Salon &amp; Spa</a>
+                        <div class="small text-muted tabular-nums" th:text="${o.code}">PS-PETSPA</div>
+                    </td>
+                    <td class="small" th:text="${o.type.displayName}">Cửa hàng thú cưng</td>
+                    <td>
+                        <div class="fw-semibold small" th:text="${o.ownerName}">Ngọc Hưng</div>
+                        <div class="small text-muted" th:text="${o.ownerEmail}">owner@gmail.com</div>
+                    </td>
+                    <td class="text-center tabular-nums fw-semibold" th:text="${o.memberCount}">0</td>
+                    <td class="text-center tabular-nums fw-semibold" th:text="${o.petCount}">0</td>
+                    <td class="text-center tabular-nums fw-semibold" th:text="${o.appointmentCount}">0</td>
+                    <td>
+                        <span th:if="${o.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">Đang hoạt động</span>
+                        <span th:if="${o.status.name() == 'LOCKED'}" class="admin-badge admin-badge-danger">Đã khóa</span>
+                        <span th:if="${o.status.name() != 'ACTIVE' and o.status.name() != 'LOCKED'}" class="admin-badge admin-badge-muted" th:text="${o.status.name()}">Lưu trữ</span>
+                    </td>
+                    <td class="text-end">
+                        <a th:href="@{/admin/organizations/{id}(id=${o.id})}"
+                           class="admin-btn admin-btn-secondary admin-btn-sm">Xem</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="admin-pagination-bar" th:if="${orgsPage.totalElements > 0}">
+            <div class="tabular-nums">
+                Trang <strong th:text="${orgsPage.number + 1}">1</strong> / <strong th:text="${orgsPage.totalPages}">1</strong>
+                &middot; Hiển thị <strong th:text="${orgsPage.numberOfElements}">0</strong> / <strong th:text="${orgsPage.totalElements}">0</strong> tổ chức
+            </div>
+            <nav th:if="${orgsPage.totalPages > 1}">
+                <ul class="admin-pagination">
+                    <li>
+                        <a class="admin-page-link" th:classappend="${orgsPage.first} ? ' disabled'"
+                           th:href="@{/admin/organizations(keyword=${keyword},type=${selectedType},status=${selectedStatus},page=${orgsPage.number - 1},size=${orgsPage.size})}">&larr; Trước</a>
+                    </li>
+                    <li>
+                        <a class="admin-page-link" th:classappend="${orgsPage.last} ? ' disabled'"
+                           th:href="@{/admin/organizations(keyword=${keyword},type=${selectedType},status=${selectedStatus},page=${orgsPage.number + 1},size=${orgsPage.size})}">Sau &rarr;</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</section>
+</body>
+</html>

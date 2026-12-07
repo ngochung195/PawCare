@@ -72,4 +72,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             @Param("busyStatuses") Collection<AppointmentStatus> busyStatuses,
             @Param("excludeAppointmentId") Long excludeAppointmentId
     );
+
+    long countByOrganizationId(Long organizationId);
 }

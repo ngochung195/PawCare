@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Chi tiết vai trò',
+          content=~{::section}
+      )}">
+<body>
+<section>
+    <div class="admin-page-header">
+        <div>
+            <div class="mb-2">
+                <a th:href="@{/admin/roles}" class="small fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);">&larr; Quay lại danh sách vai trò</a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="admin-page-title mb-0" th:text="${role.name}">Chủ cửa hàng</h1>
+                <span class="admin-badge admin-badge-muted tabular-nums" th:text="${role.code}">SHOP_OWNER</span>
+                <span class="admin-badge"
+                      th:classappend="${role.scope.name() == 'SYSTEM'} ? ' admin-badge-danger' : ' admin-badge-primary'"
+                      th:text="${role.scope.name() == 'SYSTEM' ? 'Hệ thống' : 'Tổ chức'}">Tổ chức</span>
+                <span th:if="${role.systemProtected}" class="admin-badge admin-badge-warning">Vai trò được bảo vệ</span>
+            </div>
+            <p class="admin-page-subtitle mt-1 mb-0" th:text="${role.description != null ? role.description : 'Quản lý danh sách quyền được gán cho vai trò này.'}"></p>
+        </div>
+
+        <form th:if="${!role.systemProtected and role.assignedMemberCount == 0}"
+              th:action="@{/admin/roles/{id}/delete(id=${role.id})}" method="post">
+            <button type="submit" class="admin-btn admin-btn-danger-outline"
+                    onclick="return confirm('Xác nhận xóa vai trò này?');">Xóa vai trò</button>
+        </form>
+    </div>
+
+    <div class="admin-card mb-4 small" th:if="${role.systemProtected or role.assignedMemberCount > 0}">
+        <span class="fw-semibold" th:if="${role.systemProtected}">Vai trò này được hệ thống bảo vệ nên không thể xóa. </span>
+        <span class="text-muted" th:if="${role.assignedMemberCount > 0}"
+              th:text="'Hiện đang có ' + ${role.assignedMemberCount} + ' thành viên được gán vai trò này (không thể xóa khi còn người dùng).'"></span>
+    </div>
+
+    <!-- Edit Role Info Form -->
+    <form method="post" th:action="@{/admin/roles/{id}/update(id=${role.id})}" class="admin-card mb-4">
+        <h2 class="h6 fw-bold mb-3">Chỉnh sửa thông tin vai trò</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="paw-label">Tên vai trò</label>
+                <input type="text" name="name" class="paw-input" required th:value="${role.name}">
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="paw-label">Mô tả</label>
+                <input type="text" name="description" class="paw-input" th:value="${role.description}" placeholder="Mô tả vai trò...">
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="admin-btn admin-btn-primary w-100">Lưu thông tin</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Permission Assignment Form -->
+    <form method="post" th:action="@{/admin/roles/{id}/permissions(id=${role.id})}" class="admin-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h6 fw-bold mb-0">Gán quyền cho vai trò</h2>
+            <button type="submit" class="admin-btn admin-btn-primary">Lưu danh sách quyền</button>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-md-6" th:each="entry : ${groupedPermissions}">
+                <div class="p-3 rounded border h-100" style="background: #fff;">
+                    <div class="small fw-bold mb-2" style="color: var(--admin-primary-text);" th:text="${entry.key.name()}">MODULE</div>
+                    <div class="d-flex flex-column gap-2">
+                        <label class="d-flex align-items-start gap-2" th:each="p : ${entry.value}">
+                            <input type="checkbox" name="permissionCodes" class="form-check-input mt-1"
+                                   th:value="${p.code}"
+                                   th:checked="${role.assignedPermissionCodes.contains(p.code)}">
+                            <span>
+                                <strong class="d-block" style="font-size: 0.92rem; color: var(--admin-text);" th:text="${p.name}">Tên quyền</strong>
+                                <span class="text-muted tabular-nums d-block" style="font-size: 0.75rem;" th:text="${p.code}">CODE</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</section>
+</body>
+</html>

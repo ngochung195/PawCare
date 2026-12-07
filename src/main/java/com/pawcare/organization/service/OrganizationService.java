@@ -182,6 +182,12 @@ public class OrganizationService {
             org.setTimezone(timezone.trim());
         }
         Organization saved = organizationRepository.save(org);
+        if (saved.getType() == OrganizationType.HOUSEHOLD) {
+            householdRepository.findByOrganizationId(saved.getId()).ifPresent(hh -> {
+                hh.setName(saved.getName());
+                householdRepository.save(hh);
+            });
+        }
 
         if (auditLogService != null) {
             auditLogService.recordEvent(
@@ -217,6 +223,12 @@ public class OrganizationService {
         Map<String, Object> before = snapshotOrganization(org);
         org.setStatus(newStatus);
         Organization saved = organizationRepository.save(org);
+        if (saved.getType() == OrganizationType.HOUSEHOLD) {
+            householdRepository.findByOrganizationId(saved.getId()).ifPresent(hh -> {
+                hh.setStatus(newStatus == OrganizationStatus.LOCKED ? HouseholdStatus.LOCKED : HouseholdStatus.ACTIVE);
+                householdRepository.save(hh);
+            });
+        }
 
         if (auditLogService != null) {
             String desc = "Thay đổi trạng thái tổ chức " + saved.getName() + " sang " + newStatus.name()

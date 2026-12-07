@@ -99,4 +99,23 @@ public interface CareTaskCatalogRepository extends JpaRepository<CareTaskCatalog
                      c.id ASC
             """)
     List<CareTaskCatalog> findActiveHouseholdCatalogs();
+
+    @Query("""
+            SELECT c FROM CareTaskCatalog c
+            WHERE c.organization IS NULL
+              AND (:audienceScope IS NULL OR c.audienceScope = :audienceScope)
+              AND (:status IS NULL OR c.status = :status)
+              AND (
+                    :keyword IS NULL
+                    OR LOWER(c.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(c.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(COALESCE(c.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                  )
+            ORDER BY c.id ASC
+            """)
+    List<CareTaskCatalog> searchSystemCatalogs(
+            @Param("audienceScope") com.pawcare.catalog.entity.CatalogAudienceScope audienceScope,
+            @Param("status") CatalogItemStatus status,
+            @Param("keyword") String keyword
+    );
 }

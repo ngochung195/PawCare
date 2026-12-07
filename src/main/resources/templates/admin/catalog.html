@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Danh mục hệ thống',
+          content=~{::section}
+      )}">
+<body>
+<section aria-labelledby="admin-catalog-heading">
+    <div class="admin-page-header">
+        <div class="min-w-0">
+            <h1 id="admin-catalog-heading" class="admin-page-title">Quản lý danh mục dịch vụ hệ thống</h1>
+            <p class="admin-page-subtitle">
+                Quản lý dịch vụ mẫu toàn nền tảng và quy trình bước mẫu (không làm thay đổi lịch hẹn đã tạo trước đó).
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto text-nowrap">
+            <div class="admin-badge tabular-nums">
+                Tổng: <span th:text="${#lists.size(catalogs)}">0</span> dịch vụ
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary text-nowrap"
+                    data-bs-toggle="modal" data-bs-target="#createCatalogModal">
+                + Thêm dịch vụ
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="get" th:action="@{/admin/catalog}" class="admin-card mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="cat-kw" class="paw-label">Tìm kiếm</label>
+                <input id="cat-kw" type="text" name="keyword" class="paw-input" th:value="${keyword}" placeholder="Mã hoặc tên dịch vụ...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cat-scope" class="paw-label">Phạm vi áp dụng</label>
+                <select id="cat-scope" name="audienceScope" class="paw-select">
+                    <option value="">Tất cả phạm vi</option>
+                    <option th:each="sc : ${scopeOptions}"
+                            th:value="${sc.name()}"
+                            th:text="${sc.name() == 'PET_SHOP' ? 'Cửa hàng thú cưng' : (sc.name() == 'HOUSEHOLD' ? 'Hộ gia đình' : 'Dùng chung cả hai')}"
+                            th:selected="${selectedScope != null and selectedScope == sc}"></option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cat-status" class="paw-label">Trạng thái</label>
+                <select id="cat-status" name="status" class="paw-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="st : ${statusOptions}"
+                            th:value="${st.name()}"
+                            th:text="${st.displayName}"
+                            th:selected="${selectedStatus != null and selectedStatus == st}"></option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="admin-btn admin-btn-primary w-100">Lọc</button>
+                <a th:if="${!#strings.isEmpty(keyword) or selectedScope != null or selectedStatus != null}"
+                   th:href="@{/admin/catalog}" class="admin-btn admin-btn-secondary">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Create System Catalog Modal -->
+    <div class="modal fade" id="createCatalogModal" tabindex="-1" aria-labelledby="createCatalogModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--admin-border);">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="createCatalogModalLabel">Thêm dịch vụ hệ thống mới</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" th:action="@{/admin/catalog/create}" autocomplete="off">
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-5">
+                                <label for="new-cat-code" class="paw-label">Mã dịch vụ <span class="text-danger">*</span></label>
+                                <input id="new-cat-code" type="text" name="code" class="paw-input" required placeholder="VD: SYS-SPA">
+                            </div>
+                            <div class="col-12 col-sm-7">
+                                <label for="new-cat-name" class="paw-label">Tên dịch vụ <span class="text-danger">*</span></label>
+                                <input id="new-cat-name" type="text" name="name" class="paw-input" required placeholder="VD: Tắm spa thảo dược">
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <label for="new-cat-dur" class="paw-label">Thời lượng (phút)</label>
+                                <input id="new-cat-dur" type="number" name="defaultDurationMinutes" class="paw-input" value="30" min="5" max="480">
+                            </div>
+                            <div class="col-6">
+                                <label for="new-cat-price" class="paw-label">Giá tham khảo (₫)</label>
+                                <input id="new-cat-price" type="number" name="basePrice" class="paw-input" value="0" min="0" step="1000">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="new-cat-scope" class="paw-label">Phạm vi áp dụng</label>
+                            <select id="new-cat-scope" name="audienceScope" class="paw-select">
+                                <option value="BOTH">Dùng chung cả hai</option>
+                                <option value="PET_SHOP">Cửa hàng thú cưng</option>
+                                <option value="HOUSEHOLD">Hộ gia đình</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="new-cat-desc" class="paw-label">Mô tả</label>
+                            <textarea id="new-cat-desc" name="description" class="paw-input" rows="2" placeholder="Mô tả ngắn gọn quy trình dịch vụ..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="admin-btn admin-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="admin-btn admin-btn-primary">Tạo dịch vụ</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Catalog Table -->
+    <div class="admin-card p-0 overflow-hidden">
+        <div th:if="${#lists.isEmpty(catalogs)}" class="p-5 text-center small text-muted">
+            Chưa có dịch vụ hệ thống nào phù hợp.
+        </div>
+        <div th:if="${!#lists.isEmpty(catalogs)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th class="text-nowrap">Mã</th>
+                    <th>Tên dịch vụ</th>
+                    <th class="text-nowrap">Phạm vi</th>
+                    <th class="text-center text-nowrap">Thời lượng</th>
+                    <th class="text-end text-nowrap">Giá tham khảo</th>
+                    <th class="text-center text-nowrap">Số bước mẫu</th>
+                    <th class="text-nowrap">Trạng thái</th>
+                    <th class="text-end text-nowrap">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${catalogs}">
+                    <td class="fw-semibold tabular-nums" th:text="${c.code}">SYS-BATH</td>
+                    <td>
+                        <a th:href="@{/admin/catalog/{id}(id=${c.id})}" class="fw-semibold text-decoration-none"
+                           style="color: var(--admin-text);" th:text="${c.name}">Tắm thú cưng</a>
+                        <div class="small text-muted" th:if="${c.description != null}" th:text="${c.description}"></div>
+                    </td>
+                    <td class="small"
+                        th:text="${c.audienceScope.name() == 'PET_SHOP' ? 'Cửa hàng' : (c.audienceScope.name() == 'HOUSEHOLD' ? 'Hộ gia đình' : 'Dùng chung')}">Dùng chung</td>
+                    <td class="text-center tabular-nums" th:text="${c.defaultDurationMinutes} + ' phút'">30 phút</td>
+                    <td class="text-end tabular-nums" th:text="${#numbers.formatDecimal(c.basePrice, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0 ₫</td>
+                    <td class="text-center tabular-nums fw-semibold" th:text="${c.stepCount}">0</td>
+                    <td class="text-nowrap">
+                        <span th:if="${c.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success text-nowrap">Đang kích hoạt</span>
+                        <span th:if="${c.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted text-nowrap">Vô hiệu hóa</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a th:href="@{/admin/catalog/{id}(id=${c.id})}" class="admin-btn admin-btn-secondary admin-btn-sm text-nowrap">Quản lý bước</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>

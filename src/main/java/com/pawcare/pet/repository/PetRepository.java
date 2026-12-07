@@ -23,6 +23,15 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     @Query("""
             SELECT p FROM Pet p
+            LEFT JOIN FETCH p.household h
+            LEFT JOIN FETCH p.organization o
+            LEFT JOIN FETCH p.customer c
+            WHERE p.id = :id
+            """)
+    Optional<Pet> findByIdWithAdminDetails(@Param("id") Long id);
+
+    @Query("""
+            SELECT p FROM Pet p
             JOIN FETCH p.household h
             WHERE p.id = :id
             """)
@@ -31,16 +40,18 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     @Query(
             value = """
                     SELECT p FROM Pet p
-                    JOIN FETCH p.household h
+                    LEFT JOIN FETCH p.household h
+                    LEFT JOIN FETCH p.organization o
                     WHERE (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
                       AND (:species IS NULL OR p.species = :species)
                       AND (:householdId IS NULL OR h.id = :householdId)
                     """,
             countQuery = """
                     SELECT COUNT(p) FROM Pet p
+                    LEFT JOIN p.household h
                     WHERE (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
                       AND (:species IS NULL OR p.species = :species)
-                      AND (:householdId IS NULL OR p.household.id = :householdId)
+                      AND (:householdId IS NULL OR h.id = :householdId)
                     """
     )
     Page<Pet> searchAdminPets(
@@ -87,6 +98,10 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     );
 
     long countByStatus(PetStatus status);
+
+    long countByOrganizationId(Long organizationId);
+
+    List<Pet> findByOrganizationIdOrderByIdAsc(Long organizationId);
 
     @Query("""
             SELECT p.species AS species, COUNT(p) AS petCount

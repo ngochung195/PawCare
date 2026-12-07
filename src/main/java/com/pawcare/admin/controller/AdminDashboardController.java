@@ -29,10 +29,12 @@ public class AdminDashboardController {
             Model model
     ) {
         AdminDashboardDto stats = adminDashboardService.getDashboardStats(year);
+        AdminDashboardService.MultiOrgPlatformStats platformStats = adminDashboardService.getMultiOrgPlatformStats();
         int currentYear = LocalDate.now().getYear();
 
         model.addAttribute("pageTitle", "Admin Dashboard – PawCare");
         model.addAttribute("stats", stats);
+        model.addAttribute("platformStats", platformStats);
         model.addAttribute("yearOptions", List.of(currentYear - 2, currentYear - 1, currentYear, currentYear + 1));
         return "admin/dashboard";
     }

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Chi tiết tổ chức',
+          content=~{::section}
+      )}">
+<body>
+<section>
+    <div class="admin-page-header">
+        <div>
+            <div class="mb-2">
+                <a th:href="@{/admin/organizations}" class="small fw-semibold text-decoration-none"
+                   style="color: var(--admin-primary);">&larr; Quay lại danh sách tổ chức</a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="admin-page-title mb-0" th:text="${org.name}">Pet Salon &amp; Spa</h1>
+                <span class="admin-badge admin-badge-muted tabular-nums" th:text="${org.code}">PS-PETSPA</span>
+                <span class="admin-badge admin-badge-primary" th:text="${org.type.displayName}">Cửa hàng thú cưng</span>
+                <span th:if="${org.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success">Đang hoạt động</span>
+                <span th:if="${org.status.name() == 'LOCKED'}" class="admin-badge admin-badge-danger">Đã khóa</span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <form th:if="${org.status.name() == 'ACTIVE'}"
+                  th:action="@{/admin/organizations/{id}/lock(id=${org.id})}" method="post">
+                <button type="submit" class="admin-btn admin-btn-danger-outline"
+                        onclick="return confirm('Xác nhận khóa tổ chức này?');">Khóa tổ chức</button>
+            </form>
+            <form th:if="${org.status.name() == 'LOCKED'}"
+                  th:action="@{/admin/organizations/{id}/unlock(id=${org.id})}" method="post">
+                <button type="submit" class="admin-btn admin-btn-primary">Mở khóa tổ chức</button>
+            </form>
+            <form th:action="@{/admin/organizations/{id}/delete(id=${org.id})}" method="post">
+                <button type="submit" class="admin-btn admin-btn-danger-outline"
+                        onclick="return confirm('Xác nhận xóa vĩnh viễn tổ chức này?');">Xóa tổ chức</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- KPI Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Thành viên hoạt động</div>
+                <div class="h3 fw-bold tabular-nums mb-0 mt-1" th:text="${org.memberCount}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Số lượng thú cưng</div>
+                <div class="h3 fw-bold tabular-nums mb-0 mt-1" th:text="${org.petCount}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Số lượng lịch hẹn</div>
+                <div class="h3 fw-bold tabular-nums mb-0 mt-1" th:text="${org.appointmentCount}">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Ngày thành lập</div>
+                <div class="fw-bold tabular-nums mt-2" th:text="${org.createdAtFormatted()}">01/12/2026</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Household-specific Metrics (CareTask, HealthRecord, Expense) -->
+    <div class="row g-3 mb-4" th:if="${org.type.name() == 'HOUSEHOLD'}">
+        <div class="col-12 col-md-4">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Tổng lịch chăm sóc</div>
+                <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${org.careTaskCount}">0</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Số hồ sơ sức khỏe</div>
+                <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${org.healthRecordCount}">0</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="admin-card py-3">
+                <div class="small text-muted fw-semibold">Tổng chi phí hộ gia đình</div>
+                <div class="h4 fw-bold tabular-nums mb-0 mt-1" style="color: var(--admin-primary-text);" th:text="${org.totalExpenseFormatted()}">0 ₫</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- Info & Edit Form -->
+        <div class="col-12 col-lg-5">
+            <div class="admin-card h-100">
+                <h2 class="h6 fw-bold mb-3">Chỉnh sửa thông tin tổ chức</h2>
+                <div class="small mb-3 pb-2 border-bottom">
+                    <span class="text-muted fw-semibold">Chủ sở hữu: </span>
+                    <a th:if="${org.ownerId != null}" th:href="@{/admin/users/{id}(id=${org.ownerId})}"
+                       class="fw-semibold text-decoration-none" style="color: var(--admin-primary);"
+                       th:text="${org.ownerName}">Ngọc Hưng</a>
+                    <span class="text-muted ms-1" th:text="'(' + ${org.ownerEmail} + ')'"></span>
+                </div>
+                <form method="post" th:action="@{/admin/organizations/{id}/update(id=${org.id})}" class="d-flex flex-column gap-2">
+                    <div>
+                        <label class="paw-label">Tên tổ chức</label>
+                        <input type="text" name="name" class="paw-input" required th:value="${org.name}">
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="paw-label">Số điện thoại</label>
+                            <input type="text" name="phone" class="paw-input" th:value="${org.phone}">
+                        </div>
+                        <div class="col-6">
+                            <label class="paw-label">Email liên hệ</label>
+                            <input type="email" name="email" class="paw-input" th:value="${org.email}">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="paw-label">Địa chỉ</label>
+                        <input type="text" name="address" class="paw-input" th:value="${org.address}">
+                    </div>
+                    <div class="mt-2">
+                        <button type="submit" class="admin-btn admin-btn-primary w-100">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Members -->
+        <div class="col-12 col-lg-7">
+            <div class="admin-card p-0 overflow-hidden h-100">
+                <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold mb-0">Danh sách thành viên</h2>
+                    <span class="admin-badge admin-badge-muted tabular-nums" th:text="${org.memberCount} + ' thành viên'">0</span>
+                </div>
+                <div th:if="${#lists.isEmpty(org.members)}" class="p-4 text-center small text-muted">
+                    Chưa có thành viên hoạt động.
+                </div>
+                <div th:if="${!#lists.isEmpty(org.members)}" class="table-responsive">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Thành viên</th>
+                            <th>Vai trò</th>
+                            <th class="text-end">Ngày tham gia</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${org.members}">
+                            <td>
+                                <a th:href="@{/admin/users/{id}(id=${m.userId})}"
+                                   class="fw-semibold text-decoration-none" style="color: var(--admin-text);"
+                                   th:text="${m.fullName}">Thành viên</a>
+                                <div class="small text-muted" th:text="${m.email}">email</div>
+                            </td>
+                            <td>
+                                <span class="admin-badge" th:text="${m.role.name()}">OWNER</span>
+                            </td>
+                            <td class="text-end small text-muted tabular-nums" th:text="${m.joinedAtFormatted()}">01/12/2026</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pets belonging to this Organization -->
+    <div class="admin-card p-0 overflow-hidden mb-4">
+        <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+            <h2 class="h6 fw-bold mb-0">Danh sách thú cưng trong tổ chức</h2>
+            <span class="admin-badge admin-badge-muted tabular-nums" th:text="${#lists.size(org.pets)} + ' thú cưng'">0 thú cưng</span>
+        </div>
+        <div th:if="${#lists.isEmpty(org.pets)}" class="p-4 text-center small text-muted">
+            Chưa có thú cưng nào thuộc tổ chức này.
+        </div>
+        <div th:if="${!#lists.isEmpty(org.pets)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th style="width: 64px;">Mã</th>
+                    <th>Tên thú cưng</th>
+                    <th>Loài</th>
+                    <th>Giống</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end" style="width: 90px;">Chi tiết</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${org.pets}">
+                    <td class="tabular-nums fw-semibold" th:text="${p.id}">1</td>
+                    <td class="fw-semibold">
+                        <a th:href="@{/admin/pets/{id}(id=${p.id})}" class="text-decoration-none"
+                           style="color: var(--admin-text);" th:text="${p.name}">Kẹo</a>
+                    </td>
+                    <td class="small" th:text="${p.species.displayName}">Chó</td>
+                    <td class="small text-muted" th:text="${p.breed != null ? p.breed : '—'}">Pomeranian</td>
+                    <td>
+                        <span th:if="${p.status.name() == 'ACTIVE'}" class="admin-badge admin-badge-success text-nowrap">Đang chăm sóc</span>
+                        <span th:if="${p.status.name() != 'ACTIVE'}" class="admin-badge admin-badge-muted text-nowrap" th:text="${p.status.displayName}">Đã lưu trữ</span>
+                    </td>
+                    <td class="text-end">
+                        <a th:href="@{/admin/pets/{id}(id=${p.id})}" class="admin-btn admin-btn-secondary admin-btn-sm">Xem</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Organization Audit Logs -->
+    <div class="admin-card p-0 overflow-hidden">
+        <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+            <h2 class="h6 fw-bold mb-0">Lịch sử hoạt động gần đây</h2>
+            <a th:href="@{/admin/audit-logs(organizationId=${org.id})}"
+               class="small fw-semibold text-decoration-none" style="color: var(--admin-primary);">
+                Xem toàn bộ nhật ký &rarr;
+            </a>
+        </div>
+        <div th:if="${#lists.isEmpty(org.recentAuditLogs)}" class="p-4 text-center small text-muted">
+            Chưa có lịch sử hoạt động nào được ghi nhận cho tổ chức này.
+        </div>
+        <div th:if="${!#lists.isEmpty(org.recentAuditLogs)}" class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Người thực hiện</th>
+                    <th>Hành động</th>
+                    <th>Mô tả</th>
+                    <th class="text-end">Chi tiết</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="log : ${org.recentAuditLogs}">
+                    <td class="small text-muted tabular-nums text-nowrap" th:text="${log.createdAtFormatted()}">—</td>
+                    <td class="small fw-semibold" th:text="${log.actorName}">Actor</td>
+                    <td><span class="admin-badge admin-badge-primary text-nowrap" th:text="${log.action.displayName}">Hành động</span></td>
+                    <td class="small text-muted" th:text="${log.description}">Mô tả</td>
+                    <td class="text-end">
+                        <a th:href="@{/admin/audit-logs/{id}(id=${log.id})}" class="admin-btn admin-btn-secondary admin-btn-sm">Xem</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>

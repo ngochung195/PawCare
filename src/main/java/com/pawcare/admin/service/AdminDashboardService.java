@@ -1,8 +1,11 @@
 package com.pawcare.admin.service;
 
 import com.pawcare.admin.dto.AdminDashboardDto;
+import com.pawcare.appointment.repository.AppointmentRepository;
 import com.pawcare.care.repository.CareLogRepository;
 import com.pawcare.care.repository.CareTaskRepository;
+import com.pawcare.customer.repository.CustomerRepository;
+import com.pawcare.employee.repository.EmployeeProfileRepository;
 import com.pawcare.expense.repository.ExpenseRepository;
 import com.pawcare.health.repository.HealthRecordRepository;
 import com.pawcare.health.repository.VaccinationRepository;
@@ -10,12 +13,15 @@ import com.pawcare.household.entity.Household;
 import com.pawcare.household.entity.HouseholdStatus;
 import com.pawcare.household.repository.HouseholdRepository;
 import com.pawcare.notification.repository.ReminderRepository;
+import com.pawcare.organization.entity.OrganizationType;
+import com.pawcare.organization.repository.OrganizationRepository;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.entity.PetStatus;
 import com.pawcare.pet.repository.PetRepository;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.entity.UserStatus;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,6 +47,18 @@ public class AdminDashboardService {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Pageable TOP_FIVE = PageRequest.of(0, 5);
 
+    public record MultiOrgPlatformStats(
+            long totalOrganizations,
+            long totalHouseholds,
+            long totalPetShops,
+            long totalUsers,
+            long totalCustomers,
+            long totalPets,
+            long totalAppointments,
+            long totalEmployees
+    ) {
+    }
+
     private final UserRepository userRepository;
     private final HouseholdRepository householdRepository;
     private final PetRepository petRepository;
@@ -50,7 +68,44 @@ public class AdminDashboardService {
     private final VaccinationRepository vaccinationRepository;
     private final ReminderRepository reminderRepository;
     private final ExpenseRepository expenseRepository;
+    private final OrganizationRepository organizationRepository;
+    private final CustomerRepository customerRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final EmployeeProfileRepository employeeProfileRepository;
     private final Clock clock;
+
+    @Autowired
+    public AdminDashboardService(
+            UserRepository userRepository,
+            HouseholdRepository householdRepository,
+            PetRepository petRepository,
+            CareTaskRepository careTaskRepository,
+            CareLogRepository careLogRepository,
+            HealthRecordRepository healthRecordRepository,
+            VaccinationRepository vaccinationRepository,
+            ReminderRepository reminderRepository,
+            ExpenseRepository expenseRepository,
+            OrganizationRepository organizationRepository,
+            CustomerRepository customerRepository,
+            AppointmentRepository appointmentRepository,
+            EmployeeProfileRepository employeeProfileRepository,
+            Clock clock
+    ) {
+        this.userRepository = userRepository;
+        this.householdRepository = householdRepository;
+        this.petRepository = petRepository;
+        this.careTaskRepository = careTaskRepository;
+        this.careLogRepository = careLogRepository;
+        this.healthRecordRepository = healthRecordRepository;
+        this.vaccinationRepository = vaccinationRepository;
+        this.reminderRepository = reminderRepository;
+        this.expenseRepository = expenseRepository;
+        this.organizationRepository = organizationRepository;
+        this.customerRepository = customerRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.employeeProfileRepository = employeeProfileRepository;
+        this.clock = clock;
+    }
 
     public AdminDashboardService(
             UserRepository userRepository,
@@ -64,16 +119,23 @@ public class AdminDashboardService {
             ExpenseRepository expenseRepository,
             Clock clock
     ) {
-        this.userRepository = userRepository;
-        this.householdRepository = householdRepository;
-        this.petRepository = petRepository;
-        this.careTaskRepository = careTaskRepository;
-        this.careLogRepository = careLogRepository;
-        this.healthRecordRepository = healthRecordRepository;
-        this.vaccinationRepository = vaccinationRepository;
-        this.reminderRepository = reminderRepository;
-        this.expenseRepository = expenseRepository;
-        this.clock = clock;
+        this(userRepository, householdRepository, petRepository, careTaskRepository, careLogRepository,
+                healthRecordRepository, vaccinationRepository, reminderRepository, expenseRepository,
+                null, null, null, null, clock);
+    }
+
+    public MultiOrgPlatformStats getMultiOrgPlatformStats() {
+        long totalOrgs = organizationRepository != null ? organizationRepository.count() : 0L;
+        long totalHh = householdRepository.count();
+        long totalShops = organizationRepository != null ? organizationRepository.countByType(OrganizationType.PET_SHOP) : 0L;
+        long totalUsers = userRepository.count();
+        long totalCustomers = customerRepository != null ? customerRepository.count() : 0L;
+        long totalPets = petRepository.count();
+        long totalAppointments = appointmentRepository != null ? appointmentRepository.count() : 0L;
+        long totalEmployees = employeeProfileRepository != null ? employeeProfileRepository.count() : 0L;
+        return new MultiOrgPlatformStats(
+                totalOrgs, totalHh, totalShops, totalUsers, totalCustomers, totalPets, totalAppointments, totalEmployees
+        );
     }
 
     public AdminDashboardDto getDashboardStats(Integer requestedYear) {

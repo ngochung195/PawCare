@@ -10,16 +10,22 @@ import com.pawcare.household.entity.HouseholdMember;
 import com.pawcare.household.entity.HouseholdStatus;
 import com.pawcare.household.entity.MemberStatus;
 import com.pawcare.household.repository.HouseholdMemberRepository;
+import com.pawcare.organization.entity.MembershipStatus;
+import com.pawcare.organization.entity.OrganizationMember;
+import com.pawcare.organization.repository.OrganizationMemberRepository;
 import com.pawcare.pet.repository.PetRepository;
 import com.pawcare.user.entity.SystemRole;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.entity.UserStatus;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +40,25 @@ public class AdminUserService {
     private final HouseholdMemberRepository householdMemberRepository;
     private final PetRepository petRepository;
     private final AdminAuditLogService auditLogService;
+    private final OrganizationMemberRepository organizationMemberRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    @Autowired
+    public AdminUserService(
+            UserRepository userRepository,
+            HouseholdMemberRepository householdMemberRepository,
+            PetRepository petRepository,
+            AdminAuditLogService auditLogService,
+            OrganizationMemberRepository organizationMemberRepository,
+            PasswordEncoder passwordEncoder
+    ) {
+        this.userRepository = userRepository;
+        this.householdMemberRepository = householdMemberRepository;
+        this.petRepository = petRepository;
+        this.auditLogService = auditLogService;
+        this.organizationMemberRepository = organizationMemberRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     public AdminUserService(
             UserRepository userRepository,
@@ -41,10 +66,7 @@ public class AdminUserService {
             PetRepository petRepository,
             AdminAuditLogService auditLogService
     ) {
-        this.userRepository = userRepository;
-        this.householdMemberRepository = householdMemberRepository;
-        this.petRepository = petRepository;
-        this.auditLogService = auditLogService;
+        this(userRepository, householdMemberRepository, petRepository, auditLogService, null, null);
     }
 
     public Page<AdminUserListItemDto> searchUsers(
@@ -80,7 +102,10 @@ public class AdminUserService {
                 .distinct()
                 .toList();
         long relatedPetsCount = householdIds.isEmpty() ? 0L : petRepository.countByHouseholdIdIn(householdIds);
-        return AdminUserDetailDto.from(user, memberships, relatedPetsCount);
+        List<OrganizationMember> orgMemberships = organizationMemberRepository == null
+                ? List.of()
+                : organizationMemberRepository.findUserOrganizationsByStatus(userId, MembershipStatus.ACTIVE);
+        return AdminUserDetailDto.from(user, memberships, orgMemberships, relatedPetsCount);
     }
 
     @Transactional(noRollbackFor = BusinessRuleException.class)
@@ -168,6 +193,110 @@ public class AdminUserService {
     private User findUserOrThrow(Long userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng."));
+    }
+
+    @Transactional
+    public User createUser(
+            Long currentAdminId,
+            String fullName,
+            String email,
+            String phone,
+            String rawPassword,
+            SystemRole role
+    ) {
+        String cleanName = fullName == null ? "" : fullName.trim().replaceAll("\\s+", " ");
+        String cleanEmail = email == null ? "" : email.trim().toLowerCase();
+        if (cleanName.isBlank() || cleanEmail.isBlank()) {
+            throw new BusinessRuleException("Họ tên và email không được để trống.");
+        }
+        if (rawPassword == null || rawPassword.length() < 6) {
+            throw new BusinessRuleException("Mật khẩu phải có ít nhất 6 ký tự.");
+        }
+        if (userRepository.existsByEmailIgnoreCase(cleanEmail)) {
+            throw new BusinessRuleException("Email \"" + cleanEmail + "\" đã tồn tại trong hệ thống.");
+        }
+        User u = new User();
+        u.setFullName(cleanName);
+        u.setEmail(cleanEmail);
+        u.setPhone(phone == null || phone.isBlank() ? null : phone.trim());
+        u.setPasswordHash(passwordEncoder != null ? passwordEncoder.encode(rawPassword) : rawPassword);
+        u.setRole(role != null ? role : SystemRole.USER);
+        u.setStatus(UserStatus.ACTIVE);
+        User saved = userRepository.saveAndFlush(u);
+        auditLogService.record(currentAdminId, AuditAction.ADMIN_OTHER, "USER", saved.getId(), AuditResult.SUCCESS,
+                "Tạo mới tài khoản người dùng " + saved.getEmail() + ".");
+        return saved;
+    }
+
+    @Transactional
+    public void updateUserProfile(
+            Long currentAdminId,
+            Long targetUserId,
+            String fullName,
+            String email,
+            String phone,
+            String newPassword,
+            SystemRole role,
+            UserStatus status
+    ) {
+        User target = findUserOrThrow(targetUserId);
+        String cleanName = fullName == null ? "" : fullName.trim().replaceAll("\\s+", " ");
+        if (cleanName.isBlank()) {
+            throw new BusinessRuleException("Họ tên người dùng không được để trống.");
+        }
+        if (email != null && !email.isBlank()) {
+            String cleanEmail = email.trim().toLowerCase();
+            if (!cleanEmail.equalsIgnoreCase(target.getEmail()) && userRepository.existsByEmailIgnoreCase(cleanEmail)) {
+                throw new BusinessRuleException("Email \"" + cleanEmail + "\" đã được sử dụng bởi tài khoản khác.");
+            }
+            target.setEmail(cleanEmail);
+        }
+        target.setFullName(cleanName);
+        target.setPhone(phone == null || phone.isBlank() ? null : phone.trim());
+
+        if (newPassword != null && !newPassword.isBlank()) {
+            if (newPassword.length() < 6) {
+                throw new BusinessRuleException("Mật khẩu mới phải có ít nhất 6 ký tự.");
+            }
+            target.setPasswordHash(passwordEncoder != null ? passwordEncoder.encode(newPassword) : newPassword);
+        }
+
+        userRepository.saveAndFlush(target);
+
+        if (role != null && role != target.getRole()) {
+            updateUserRole(targetUserId, currentAdminId, role);
+        }
+        if (status != null && status != target.getStatus()) {
+            updateUserStatus(targetUserId, currentAdminId, status);
+        }
+
+        auditLogService.record(currentAdminId, AuditAction.ADMIN_OTHER, "USER", target.getId(), AuditResult.SUCCESS,
+                "Cập nhật thông tin tài khoản " + target.getEmail() + ".");
+    }
+
+    @Transactional
+    public void deleteUser(Long currentAdminId, Long targetUserId) {
+        if (targetUserId != null && targetUserId.equals(currentAdminId)) {
+            throw new BusinessRuleException("Quản trị viên không thể tự xóa tài khoản của chính mình.");
+        }
+        User target = findUserOrThrow(targetUserId);
+        if (target.getRole() == SystemRole.ADMIN && target.getStatus() == UserStatus.ACTIVE) {
+            long activeAdmins = userRepository.countByRoleAndStatus(SystemRole.ADMIN, UserStatus.ACTIVE);
+            if (activeAdmins <= 1) {
+                throw new BusinessRuleException("Không thể xóa Quản trị viên hoạt động cuối cùng của hệ thống.");
+            }
+        }
+        String email = target.getEmail();
+        try {
+            userRepository.delete(target);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessRuleException(
+                    "Tài khoản " + email + " đang có dữ liệu liên kết (tổ chức, hộ gia đình, lịch chăm sóc hoặc chi phí) nên không thể xóa vĩnh viễn. Vui lòng dùng chức năng Khóa tài khoản."
+            );
+        }
+        auditLogService.record(currentAdminId, AuditAction.ADMIN_OTHER, "USER", targetUserId, AuditResult.SUCCESS,
+                "Xóa tài khoản người dùng " + email + ".");
     }
 
     private Sort resolveSort(String sortKey) {

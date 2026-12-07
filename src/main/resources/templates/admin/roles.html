@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/admin-layout :: layout(
+          pageTitle=${pageTitle},
+          breadcrumbCurrent='Vai trò & quyền hạn',
+          content=~{::section}
+      )}">
+<body>
+<section aria-labelledby="admin-roles-heading">
+    <div class="admin-page-header">
+        <div>
+            <h1 id="admin-roles-heading" class="admin-page-title">Quản lý vai trò &amp; quyền hạn</h1>
+            <p class="admin-page-subtitle">
+                Quản lý vai trò hệ thống, vai trò mẫu cho tổ chức và danh mục quyền. Các vai trò trọng yếu được bảo vệ không thể xóa.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto text-nowrap">
+            <div class="admin-badge tabular-nums">
+                Tổng: <span th:text="${#lists.size(roles)}">0</span> vai trò
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary text-nowrap"
+                    data-bs-toggle="modal" data-bs-target="#createRoleModal">
+                + Tạo vai trò
+            </button>
+        </div>
+    </div>
+
+    <!-- Create Role Modal -->
+    <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--admin-border);">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="createRoleModalLabel">Tạo vai trò mẫu / vai trò hệ thống mới</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" th:action="@{/admin/roles/create}" autocomplete="off">
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-5">
+                                <label for="role-code" class="paw-label">Mã vai trò <span class="text-danger">*</span></label>
+                                <input id="role-code" type="text" name="code" class="paw-input" required placeholder="VD: SHOP_SUPERVISOR">
+                            </div>
+                            <div class="col-12 col-sm-7">
+                                <label for="role-name" class="paw-label">Tên vai trò <span class="text-danger">*</span></label>
+                                <input id="role-name" type="text" name="name" class="paw-input" required placeholder="VD: Giám sát cửa hàng">
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <label for="role-scope" class="paw-label">Phạm vi</label>
+                                <select id="role-scope" name="scope" class="paw-select">
+                                    <option th:each="sc : ${scopeOptions}"
+                                            th:value="${sc.name()}"
+                                            th:text="${sc.name() == 'SYSTEM' ? 'Hệ thống' : 'Tổ chức'}"></option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="role-orgtype" class="paw-label">Loại tổ chức</label>
+                                <select id="role-orgtype" name="orgType" class="paw-select">
+                                    <option value="">Dùng chung</option>
+                                    <option th:each="ot : ${orgTypeOptions}"
+                                            th:value="${ot.name()}"
+                                            th:text="${ot.displayName}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="role-desc" class="paw-label">Mô tả ngắn</label>
+                            <textarea id="role-desc" name="description" class="paw-input" rows="2" placeholder="Mô tả phạm vi nhiệm vụ của vai trò..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="admin-btn admin-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="admin-btn admin-btn-primary">Tạo vai trò</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Roles Table -->
+    <div class="admin-card p-0 overflow-hidden mb-4">
+        <div class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th>Mã vai trò</th>
+                    <th>Tên vai trò</th>
+                    <th class="text-nowrap">Phạm vi</th>
+                    <th>Loại tổ chức</th>
+                    <th class="text-center text-nowrap">Số quyền</th>
+                    <th class="text-center text-nowrap">Đang gán</th>
+                    <th class="text-nowrap">Bảo vệ</th>
+                    <th class="text-end text-nowrap">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${roles}">
+                    <td class="fw-semibold tabular-nums" th:text="${r.code}">SHOP_OWNER</td>
+                    <td>
+                        <div class="fw-semibold" th:text="${r.name}">Chủ cửa hàng</div>
+                        <div class="small text-muted" th:if="${r.organizationName != null}" th:text="'Riêng: ' + ${r.organizationName}"></div>
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="admin-badge text-nowrap"
+                              th:classappend="${r.scope.name() == 'SYSTEM'} ? ' admin-badge-danger' : ' admin-badge-primary'"
+                              th:text="${r.scope.name() == 'SYSTEM' ? 'Hệ thống' : 'Tổ chức'}">Tổ chức</span>
+                    </td>
+                    <td class="small text-muted" th:text="${r.orgType != null ? r.orgType.displayName : 'Tất cả'}">Cửa hàng</td>
+                    <td class="text-center tabular-nums fw-semibold" th:text="${r.permissionCount}">0</td>
+                    <td class="text-center tabular-nums fw-semibold" th:text="${r.assignedMemberCount}">0</td>
+                    <td class="text-nowrap">
+                        <span th:if="${r.systemProtected}" class="admin-badge admin-badge-warning text-nowrap">Được bảo vệ</span>
+                        <span th:if="${!r.systemProtected}" class="small text-muted text-nowrap">Tùy chỉnh</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a th:href="@{/admin/roles/{id}(id=${r.id})}" class="admin-btn admin-btn-secondary admin-btn-sm text-nowrap">Phân quyền</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Permission Catalog Overview -->
+    <div class="admin-card">
+        <h2 class="h6 fw-bold mb-3">Danh mục quyền trong hệ thống</h2>
+        <div class="row g-3">
+            <div class="col-12 col-md-6 col-lg-4" th:each="entry : ${groupedPermissions}">
+                <div class="p-3 rounded border h-100" style="background: #fff;">
+                    <div class="small fw-bold mb-2" style="color: var(--admin-primary-text);" th:text="${entry.key.name()}">MODULE</div>
+                    <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
+                        <li th:each="p : ${entry.value}">
+                            <div class="fw-semibold" style="font-size: 0.9rem; color: var(--admin-text);" th:text="${p.name}">Tên quyền</div>
+                            <div class="text-muted tabular-nums" style="font-size: 0.75rem;" th:text="${p.code}">CODE</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

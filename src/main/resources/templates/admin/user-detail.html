@@ -109,10 +109,101 @@
                     </table>
                 </div>
             </div>
+
+            <!-- Organizations Membership Card (Prompt 24) -->
+            <div class="admin-card p-0 overflow-hidden mt-4">
+                <div class="p-3 p-md-4 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h6 fw-bold mb-0">Tổ chức đang tham gia</h2>
+                    <span class="admin-badge admin-badge-muted tabular-nums"
+                          th:text="${#lists.size(userDetail.organizations)} + ' tổ chức'">0 tổ chức</span>
+                </div>
+                <div th:if="${#lists.isEmpty(userDetail.organizations)}" class="p-4 text-center small text-muted">
+                    Người dùng này chưa tham gia tổ chức nào.
+                </div>
+                <div th:if="${!#lists.isEmpty(userDetail.organizations)}" class="table-responsive">
+                    <table class="admin-table">
+                        <thead>
+                        <tr>
+                            <th>Tổ chức</th>
+                            <th>Loại hình</th>
+                            <th>Vai trò</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Ngày tham gia</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="om : ${userDetail.organizations}">
+                            <td>
+                                <a th:href="@{/admin/organizations/{id}(id=${om.organizationId})}"
+                                   class="fw-semibold text-decoration-none"
+                                   style="color: var(--admin-primary);"
+                                   th:text="${om.organizationName}">Pet Salon &amp; Spa</a>
+                                <div class="small text-muted tabular-nums" th:text="${om.organizationCode}">PS-PETSPA</div>
+                            </td>
+                            <td class="small" th:text="${om.organizationType.displayName}">Cửa hàng thú cưng</td>
+                            <td>
+                                <span class="admin-badge" th:text="${om.memberRole.name()}">OWNER</span>
+                            </td>
+                            <td>
+                                <span class="admin-badge"
+                                      th:classappend="${om.organizationStatus.name() == 'ACTIVE'} ? ' admin-badge-success' : ' admin-badge-danger'"
+                                      th:text="${om.organizationStatus.name() == 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}">Đang hoạt động</span>
+                            </td>
+                            <td class="text-end tabular-nums small text-muted" th:text="${om.joinedAtFormatted()}">01/12/2026</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <!-- Right: Status & Role Management Controls -->
         <div class="col-12 col-lg-4 d-flex flex-column gap-4">
+            <!-- Edit User Profile (Full Info + Role + Status + Optional Password Reset) -->
+            <div class="admin-card">
+                <h2 class="h6 fw-bold mb-3">Chỉnh sửa thông tin người dùng</h2>
+                <form method="post" th:action="@{/admin/users/{id}/update(id=${userDetail.id})}" class="d-flex flex-column gap-2" autocomplete="off">
+                    <div>
+                        <label class="paw-label">Họ và tên</label>
+                        <input type="text" name="fullName" class="paw-input" required th:value="${userDetail.fullName}">
+                    </div>
+                    <div>
+                        <label class="paw-label">Email</label>
+                        <input type="email" name="email" class="paw-input" required th:value="${userDetail.email}">
+                    </div>
+                    <div>
+                        <label class="paw-label">Số điện thoại</label>
+                        <input type="text" name="phone" class="paw-input" th:value="${userDetail.phone}" placeholder="Chưa cập nhật">
+                    </div>
+                    <div class="row g-2" th:if="${userDetail.id != currentAdminId}">
+                        <div class="col-6">
+                            <label class="paw-label">Vai trò hệ thống</label>
+                            <select name="role" class="paw-select">
+                                <option value="USER" th:selected="${userDetail.role.name() == 'USER'}">Người dùng</option>
+                                <option value="ADMIN" th:selected="${userDetail.role.name() == 'ADMIN'}">Quản trị viên</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="paw-label">Trạng thái</label>
+                            <select name="status" class="paw-select">
+                                <option value="ACTIVE" th:selected="${userDetail.status.name() == 'ACTIVE'}">Đang hoạt động</option>
+                                <option value="LOCKED" th:selected="${userDetail.status.name() == 'LOCKED'}">Đã khóa</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="paw-label">Đặt lại mật khẩu mới (tùy chọn)</label>
+                        <input type="password" name="newPassword" class="paw-input" minlength="6" autocomplete="new-password" placeholder="Để trống nếu giữ nguyên">
+                    </div>
+                    <button type="submit" class="admin-btn admin-btn-primary w-100 mt-1">Lưu thay đổi</button>
+                </form>
+                <form th:if="${userDetail.id != currentAdminId}"
+                      method="post" th:action="@{/admin/users/{id}/delete(id=${userDetail.id})}" class="mt-2">
+                    <button type="submit" class="admin-btn admin-btn-danger-outline w-100"
+                            onclick="return confirm('Xác nhận xóa vĩnh viễn tài khoản người dùng này?');">Xóa tài khoản</button>
+                </form>
+            </div>
+
             <!-- Account Status Management -->
             <div class="admin-card">
                 <h2 class="h6 fw-bold mb-2">Quản lý trạng thái tài khoản</h2>

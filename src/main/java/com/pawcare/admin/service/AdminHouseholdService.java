@@ -4,6 +4,7 @@ import com.pawcare.admin.dto.AdminHouseholdDetailDto;
 import com.pawcare.admin.dto.AdminHouseholdListItemDto;
 import com.pawcare.admin.dto.AdminOwnerOptionDto;
 import com.pawcare.care.repository.CareTaskRepository;
+import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.expense.entity.ExpenseStatus;
 import com.pawcare.expense.repository.ExpenseRepository;
@@ -15,9 +16,17 @@ import com.pawcare.household.entity.HouseholdStatus;
 import com.pawcare.household.entity.MemberStatus;
 import com.pawcare.household.repository.HouseholdMemberRepository;
 import com.pawcare.household.repository.HouseholdRepository;
+import com.pawcare.organization.dto.CreateOrganizationRequest;
+import com.pawcare.organization.entity.OrganizationStatus;
+import com.pawcare.organization.entity.OrganizationType;
+import com.pawcare.organization.service.OrganizationService;
 import com.pawcare.pet.entity.Pet;
 import com.pawcare.pet.repository.PetRepository;
 import com.pawcare.user.entity.User;
+import com.pawcare.user.entity.UserStatus;
+import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +53,29 @@ public class AdminHouseholdService {
     private final CareTaskRepository careTaskRepository;
     private final HealthRecordRepository healthRecordRepository;
     private final ExpenseRepository expenseRepository;
+    private final OrganizationService organizationService;
+    private final UserRepository userRepository;
+
+    @Autowired
+    public AdminHouseholdService(
+            HouseholdRepository householdRepository,
+            HouseholdMemberRepository householdMemberRepository,
+            PetRepository petRepository,
+            CareTaskRepository careTaskRepository,
+            HealthRecordRepository healthRecordRepository,
+            ExpenseRepository expenseRepository,
+            OrganizationService organizationService,
+            UserRepository userRepository
+    ) {
+        this.householdRepository = householdRepository;
+        this.householdMemberRepository = householdMemberRepository;
+        this.petRepository = petRepository;
+        this.careTaskRepository = careTaskRepository;
+        this.healthRecordRepository = healthRecordRepository;
+        this.expenseRepository = expenseRepository;
+        this.organizationService = organizationService;
+        this.userRepository = userRepository;
+    }
 
     public AdminHouseholdService(
             HouseholdRepository householdRepository,
@@ -53,12 +85,8 @@ public class AdminHouseholdService {
             HealthRecordRepository healthRecordRepository,
             ExpenseRepository expenseRepository
     ) {
-        this.householdRepository = householdRepository;
-        this.householdMemberRepository = householdMemberRepository;
-        this.petRepository = petRepository;
-        this.careTaskRepository = careTaskRepository;
-        this.healthRecordRepository = healthRecordRepository;
-        this.expenseRepository = expenseRepository;
+        this(householdRepository, householdMemberRepository, petRepository, careTaskRepository,
+                healthRecordRepository, expenseRepository, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -197,6 +225,74 @@ public class AdminHouseholdService {
                 totalExpensesCount,
                 totalExpenseAmount == null ? BigDecimal.ZERO : totalExpenseAmount
         );
+    }
+
+    public List<User> listActiveUsersForOwner() {
+        if (userRepository == null) {
+            return List.of();
+        }
+        return userRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .toList();
+    }
+
+    @Transactional
+    public Long createHousehold(Long ownerUserId, String name, String description) {
+        if (organizationService == null) {
+            throw new BusinessRuleException("Không thể tạo hộ gia đình ở chế độ hiện tại.");
+        }
+        CreateOrganizationRequest req = new CreateOrganizationRequest();
+        req.setName(name);
+        req.setDescription(description);
+        req.setType(OrganizationType.HOUSEHOLD);
+        var summary = organizationService.createOrganization(ownerUserId, req);
+        return summary.householdId();
+    }
+
+    @Transactional
+    public void updateHousehold(Long adminUserId, Long householdId, String name, String description, HouseholdStatus status) {
+        Household hh = householdRepository.findById(householdId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hộ gia đình #" + householdId + "."));
+        String cleanName = name == null ? "" : name.trim().replaceAll("\\s+", " ");
+        if (cleanName.isBlank()) {
+            throw new BusinessRuleException("Tên hộ gia đình không được để trống.");
+        }
+        hh.setName(cleanName);
+        hh.setDescription(description == null || description.isBlank() ? null : description.trim());
+        if (status != null) {
+            hh.setStatus(status);
+        }
+        householdRepository.saveAndFlush(hh);
+
+        if (hh.getOrganization() != null && organizationService != null) {
+            organizationService.updateOrganization(hh.getOrganization().getId(), adminUserId, cleanName, null, null, null, null);
+            if (status != null) {
+                OrganizationStatus orgStatus = (status == HouseholdStatus.LOCKED) ? OrganizationStatus.LOCKED : OrganizationStatus.ACTIVE;
+                if (hh.getOrganization().getStatus() != orgStatus) {
+                    organizationService.updateOrganizationStatus(hh.getOrganization().getId(), adminUserId, orgStatus, "Cập nhật từ quản lý hộ gia đình");
+                }
+            }
+        }
+    }
+
+    @Transactional
+    public void deleteHousehold(Long householdId) {
+        Household hh = householdRepository.findById(householdId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hộ gia đình #" + householdId + "."));
+        long petCount = petRepository.countByHouseholdIdIn(List.of(hh.getId()));
+        if (petCount > 0) {
+            throw new BusinessRuleException(
+                    "Không thể xóa hộ gia đình đang có " + petCount + " thú cưng. Vui lòng chuyển sang trạng thái Đã khóa."
+            );
+        }
+        try {
+            householdRepository.delete(hh);
+            householdRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessRuleException(
+                    "Hộ gia đình \"" + hh.getName() + "\" đang có dữ liệu liên kết nên không thể xóa vĩnh viễn. Vui lòng chuyển sang trạng thái Đã khóa."
+            );
+        }
     }
 
     private Sort resolveSort(String sortKey) {

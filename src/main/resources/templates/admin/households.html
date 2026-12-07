@@ -15,8 +15,14 @@
                 Giám sát toàn bộ Household trên hệ thống, thành viên, thú cưng và trạng thái hoạt động.
             </p>
         </div>
-        <div class="admin-badge tabular-nums">
-            Tổng hộ gia đình: <span th:text="${householdsPage.totalElements}">0</span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="admin-badge tabular-nums">
+                Tổng hộ gia đình: <span th:text="${householdsPage.totalElements}">0</span>
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary"
+                    data-bs-toggle="modal" data-bs-target="#createHouseholdModal">
+                + Thêm hộ gia đình
+            </button>
         </div>
     </div>
 
@@ -70,6 +76,42 @@
             </div>
         </div>
     </form>
+
+    <!-- Create Household Modal -->
+    <div class="modal fade" id="createHouseholdModal" tabindex="-1" aria-labelledby="createHouseholdModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--admin-border);">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="createHouseholdModalLabel">Thêm hộ gia đình mới</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" th:action="@{/admin/households/create}" autocomplete="off">
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label class="paw-label">Tên hộ gia đình <span class="text-danger">*</span></label>
+                            <input type="text" name="name" class="paw-input" required placeholder="VD: Gia đình Minh Anh">
+                        </div>
+                        <div>
+                            <label class="paw-label">Chủ hộ <span class="text-danger">*</span></label>
+                            <select name="ownerUserId" class="paw-select" required>
+                                <option th:each="u : ${activeUserOptions}"
+                                        th:value="${u.id}"
+                                        th:text="${u.fullName + ' (' + u.email + ')'}"></option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="paw-label">Mô tả</label>
+                            <textarea name="description" class="paw-input" rows="2" placeholder="Mô tả ngắn (tùy chọn)..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="admin-btn admin-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="admin-btn admin-btn-primary">Tạo hộ gia đình</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
     <!-- Households Table -->
     <div class="admin-card p-0 overflow-hidden">

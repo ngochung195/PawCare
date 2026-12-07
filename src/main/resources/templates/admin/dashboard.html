@@ -75,6 +75,71 @@
         </div>
     </div>
 
+    <!-- Row 1.5: Multi-Organization Platform Overview (Prompt 24) -->
+    <div class="admin-card mb-3" th:if="${platformStats != null}">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h6 fw-bold mb-0">Tổng quan nền tảng đa tổ chức</h2>
+                <p class="small text-muted mb-0">Thống kê hợp nhất Hộ gia đình, Cửa hàng thú cưng, Khách hàng, Lịch hẹn và Nhân viên.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a th:href="@{/admin/organizations}" class="admin-btn admin-btn-secondary admin-btn-sm">Quản lý tổ chức</a>
+                <a th:href="@{/admin/roles}" class="admin-btn admin-btn-secondary admin-btn-sm">Vai trò &amp; quyền</a>
+                <a th:href="@{/admin/catalog}" class="admin-btn admin-btn-secondary admin-btn-sm">Danh mục hệ thống</a>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng tổ chức</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalOrganizations}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng cửa hàng thú cưng</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" style="color: var(--admin-primary-text);" th:text="${platformStats.totalPetShops}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng khách hàng</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalCustomers}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng lịch hẹn</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalAppointments}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng nhân viên</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalEmployees}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng hộ gia đình</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalHouseholds}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng người dùng</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalUsers}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 rounded border" style="background: #fff;">
+                    <div class="small text-muted fw-semibold">Tổng thú cưng</div>
+                    <div class="h4 fw-bold tabular-nums mb-0 mt-1" th:text="${platformStats.totalPets}">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Row 2: System Operational Metrics -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-lg-3">

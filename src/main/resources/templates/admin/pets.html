@@ -15,8 +15,14 @@
                 Giám sát tổng quan hồ sơ thú cưng trên toàn hệ thống theo loài và hộ gia đình sở hữu.
             </p>
         </div>
-        <div class="admin-badge tabular-nums">
-            Tổng thú cưng: <span th:text="${petsPage.totalElements}">0</span>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto text-nowrap">
+            <div class="admin-badge tabular-nums">
+                Tổng thú cưng: <span th:text="${petsPage.totalElements}">0</span>
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary text-nowrap"
+                    data-bs-toggle="modal" data-bs-target="#createPetModal">
+                + Thêm thú cưng
+            </button>
         </div>
     </div>
 
@@ -70,6 +76,70 @@
             </div>
         </div>
     </form>
+
+    <!-- Create Pet Modal -->
+    <div class="modal fade" id="createPetModal" tabindex="-1" aria-labelledby="createPetModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--admin-border);">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="createPetModalLabel">Thêm thú cưng mới</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" th:action="@{/admin/pets/create}" autocomplete="off">
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="paw-label">Tên thú cưng <span class="text-danger">*</span></label>
+                                <input type="text" name="name" class="paw-input" required placeholder="VD: Bông">
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="paw-label">Loài</label>
+                                <select name="species" class="paw-select">
+                                    <option th:each="sp : ${speciesOptions}" th:value="${sp.name()}" th:text="${sp.displayName}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="paw-label">Giống</label>
+                                <input type="text" name="breed" class="paw-input" placeholder="VD: Poodle">
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="paw-label">Giới tính</label>
+                                <select name="gender" class="paw-select">
+                                    <option th:each="g : ${genderOptions}" th:value="${g.name()}" th:text="${g.displayName}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <label class="paw-label">Cân nặng (kg)</label>
+                                <input type="number" step="0.1" min="0" name="weightKg" class="paw-input" placeholder="VD: 3.5">
+                            </div>
+                            <div class="col-6">
+                                <label class="paw-label">Màu lông</label>
+                                <input type="text" name="coatColor" class="paw-input" placeholder="VD: Trắng kem">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="paw-label">Hộ gia đình <span class="text-danger">*</span></label>
+                            <select name="householdId" class="paw-select" required>
+                                <option th:each="hh : ${householdOptions}" th:value="${hh.id}" th:text="${hh.name}"></option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="paw-label">Mô tả cơ bản</label>
+                            <textarea name="description" class="paw-input" rows="2" placeholder="Ghi chú đặc điểm bên ngoài..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="admin-btn admin-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="admin-btn admin-btn-primary">Thêm thú cưng</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
     <!-- Pets Table -->
     <div class="admin-card p-0 overflow-hidden">

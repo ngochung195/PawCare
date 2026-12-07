@@ -10,8 +10,14 @@
                 Tìm kiếm, lọc, xem chi tiết, khóa/mở khóa tài khoản và quản lý vai trò hệ thống toàn nền tảng.
             </p>
         </div>
-        <div class="admin-badge tabular-nums">
-            Tổng kết quả: <span th:text="${usersPage.totalElements}">0</span>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto text-nowrap">
+            <div class="admin-badge tabular-nums">
+                Tổng kết quả: <span th:text="${usersPage.totalElements}">0</span>
+            </div>
+            <button type="button" class="admin-btn admin-btn-primary text-nowrap"
+                    data-bs-toggle="modal" data-bs-target="#createUserModal">
+                + Thêm người dùng
+            </button>
         </div>
     </div>
 
@@ -59,6 +65,51 @@
             </div>
         </div>
     </form>
+
+    <!-- Create User Modal -->
+    <div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: var(--radius-lg); border: 1px solid var(--admin-border);">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="createUserModalLabel">Thêm người dùng mới</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" th:action="@{/admin/users/create}" autocomplete="off">
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div>
+                            <label for="cu-name" class="paw-label">Họ và tên <span class="text-danger">*</span></label>
+                            <input id="cu-name" type="text" name="fullName" class="paw-input" required placeholder="VD: Nguyễn Văn A">
+                        </div>
+                        <div>
+                            <label for="cu-email" class="paw-label">Email <span class="text-danger">*</span></label>
+                            <input id="cu-email" type="email" name="email" class="paw-input" required autocomplete="off" placeholder="email@example.com">
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label for="cu-phone" class="paw-label">Số điện thoại</label>
+                                <input id="cu-phone" type="text" name="phone" class="paw-input" placeholder="Tùy chọn...">
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="cu-role" class="paw-label">Vai trò hệ thống</label>
+                                <select id="cu-role" name="role" class="paw-select">
+                                    <option value="USER">Người dùng</option>
+                                    <option value="ADMIN">Quản trị viên</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="cu-pass" class="paw-label">Mật khẩu tạm <span class="text-danger">*</span></label>
+                            <input id="cu-pass" type="password" name="password" class="paw-input" required minlength="6" autocomplete="new-password" placeholder="Ít nhất 6 ký tự">
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="admin-btn admin-btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="admin-btn admin-btn-primary">Tạo tài khoản</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
     <!-- Users Table -->
     <div class="admin-card p-0 overflow-hidden">
