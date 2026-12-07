@@ -4,207 +4,204 @@
 
 ## 1. Tổng quan dự án
 
-**PawCare** là nền tảng web quản lý chăm sóc thú cưng theo **Hộ gia đình (Household)** được xây dựng bằng **Java 17, Spring Boot 3.4, Thymeleaf và MySQL 8**. Ứng dụng giúp các thành viên trong cùng một hộ gia đình phối hợp quản lý hồ sơ thú cưng, hồ sơ sức khỏe, lịch tiêm phòng, lịch chăm sóc định kỳ, nhật ký chăm sóc bất biến, nhắc nhở tự động và chi phí hàng tháng với cơ chế tách biệt dữ liệu nghiêm ngặt theo từng Household — đồng thời tích hợp **Admin Console** riêng biệt cho quản trị hệ thống, kiểm toán (Audit Log) và giám sát vận hành.
+**PawCare** là nền tảng web quản lý chăm sóc thú cưng **đa tổ chức (Multi-Organization)** kết hợp hai mô hình vận hành trên cùng một hệ thống:
+1. **Hộ gia đình (`HOUSEHOLD`):** Các thành viên gia đình phối hợp quản lý hồ sơ thú cưng, sức khỏe, tiêm phòng, lịch chăm sóc đa hạng mục thông minh (Smart Time Slot Picker), checklist từng bước, ảnh minh chứng Before/After, nhật ký chăm sóc bất biến (Care Journal), nhắc nhở tự động và chi phí hàng tháng.
+2. **Cửa hàng chăm sóc thú cưng (`PET_SHOP`):** Quản lý khách hàng (có/không có tài khoản), quyền sở hữu thú cưng & liên kết xuyên tổ chức có kiểm soát quyền riêng tư, hồ sơ nhân viên, ca làm việc, danh mục dịch vụ & quy trình mẫu, lịch hẹn đa dịch vụ, phân công nhân viên, thực hiện từng bước kèm ảnh riêng tư và nhật ký hoạt động tổ chức (Audit Log).
+3. **Cổng Quản trị nền tảng (`ADMIN CONSOLE` – `/admin/**`):** Quản lý người dùng, tổ chức (Household & Pet Shop), phân quyền động (Dynamic RBAC), danh mục dịch vụ hệ thống, thú cưng toàn hệ thống, nhật ký kiểm toán đa tổ chức và giám sát vận hành.
 
 ---
 
-## 2. Tính năng chính
+## 2. Công nghệ & Kiến trúc hệ thống
 
-### Nền tảng Người dùng (User Platform)
-- **Xác thực & Tài khoản:** Đăng ký / đăng nhập / đăng xuất theo Session, mã hóa mật khẩu bằng BCrypt, quản lý hồ sơ cá nhân và đổi mật khẩu.
-- **Quản lý Hộ gia đình (Household):** Tạo hộ gia đình, chuyển đổi Household đang hoạt động, mời thành viên qua email, chấp nhận / từ chối / thu hồi lời mời và phân quyền `OWNER` / `MEMBER`.
-- **Hồ sơ Thú cưng:** CRUD đầy đủ cho thú cưng (Chó, Mèo, Chim, Thỏ, Chuột Hamster, Cá, Khác), tải ảnh đại diện có kiểm tra định dạng & dung lượng, lưu trữ mềm, tìm kiếm và lọc theo loài.
-- **Hồ sơ Sức khỏe & Tiêm phòng:** Ghi nhận lịch sử khám bệnh, dị ứng, thuốc men, phẫu thuật và theo dõi mũi tiêm kèm trạng thái mũi nhắc tiếp theo.
-- **Lịch chăm sóc & Nhật ký bất biến:** Tạo công việc định kỳ (hàng ngày, hàng tuần, hàng tháng, một lần), phân công thành viên, đánh dấu hoàn thành và lưu lịch sử chăm sóc bất biến (append-only).
-- **Nhắc nhở tự động & Thông báo:** Background worker (`ReminderDispatchWorker`) chạy theo lịch có cơ chế chống trùng lặp (idempotent) tạo thông báo trong ứng dụng.
-- **Quản lý Chi phí:** Ghi nhận chi phí thú cưng dùng kiểu `BigDecimal`, lọc theo thú cưng / danh mục / khoảng ngày và tổng hợp chi tiêu theo tháng.
-- **User Dashboard:** Tổng quan tập trung cho từng hộ gia đình gồm thú cưng, công việc sắp tới, nhắc nhở quá hạn, hoạt động gần đây và tổng chi phí tháng.
-
-### Cổng Quản trị (Admin Console `/admin/**`, chỉ dành cho `ROLE_ADMIN`)
-- **Admin Dashboard (`/admin`):** 8 chỉ số thống kê trực tiếp từ database, biểu đồ tăng trưởng Người dùng & Hộ gia đình theo tháng, biểu đồ phân bố loài thú cưng và danh sách hoạt động gần đây (không lộ dữ liệu riêng tư).
-- **Quản lý Người dùng (`/admin/users`):** Tìm kiếm, lọc vai trò/trạng thái, sắp xếp, phân trang trực tiếp từ DB, xem chi tiết, khóa/mở khóa tài khoản có **hủy phiên đăng nhập ngay lập tức**, quản lý vai trò và chặn khóa/hạ quyền tài khoản `ADMIN` cuối cùng.
-- **Quản lý Hộ gia đình (`/admin/households`):** Giám sát chỉ đọc toàn hệ thống, thống kê thành viên & thú cưng tối ưu (không N+1), không hiển thị nội dung hồ sơ sức khỏe riêng tư.
-- **Quản lý Thú cưng (`/admin/pets`):** Giám sát chỉ đọc toàn bộ thú cưng theo loài và hộ gia đình, loại trừ tuyệt đối ghi chú riêng của người chăm sóc (`notes`) và Health Records.
-- **Nhật ký hoạt động (`/admin/audit-logs`):** Nhật ký kiểm toán bất biến (không cho sửa/xóa) ghi nhận các hành động quản trị quan trọng (`USER_LOCK`, `USER_UNLOCK`, `USER_ROLE_CHANGE`) kèm cơ chế tự động che (`[REDACTED]`) dữ liệu nhạy cảm.
-- **Giám sát hệ thống (`/admin/monitoring`):** Hiển thị trạng thái ứng dụng, thời gian hoạt động (uptime), tình trạng kết nối CSDL & độ trễ, bộ nhớ JVM Heap/CPU và endpoint JSON được bảo vệ `/admin/monitoring/health`.
-
----
-
-## 3. Công nghệ sử dụng
-
+### Stack công nghệ
 | Tầng | Công nghệ |
 | :--- | :--- |
-| **Backend** | Java 17, Spring Boot 3.4.3, Spring MVC, Spring Data JPA / Hibernate 6.6, Spring Security 6 (Session + `@EnableMethodSecurity`), Jakarta Validation, Spring Scheduling |
-| **Frontend** | Thymeleaf, HTML5, CSS3 (CSS Variables), Vanilla JavaScript, Bootstrap 5.3, Chart.js 4.4, SVG Icons |
-| **Cơ sở dữ liệu & Migration** | MySQL 8.x, Flyway (`V1`–`V9`), HikariCP |
-| **Build, Test & Container** | Maven 3.9+, JUnit 5, Mockito, Spring Security Test, H2 (môi trường test), Docker (multi-stage Eclipse Temurin 17) |
+| **Backend** | Java 17, Spring Boot 3.4.3, Spring MVC, Spring Data JPA / Hibernate 6.6, Spring Security 6 (Session + Dynamic RBAC `@PreAuthorize`), Jakarta Validation, Spring Scheduling |
+| **Frontend** | Thymeleaf, HTML5, CSS3 (CSS Variables), Vanilla JavaScript, Bootstrap 5.3, Chart.js 4.4 |
+| **Database & Migration** | MySQL 8.0 (`utf8mb4`), Flyway (`V1`–`V30`, **39 bảng nghiệp vụ**), HikariCP |
+| **Build, Test & Container** | Maven 3.9+, JUnit 5, Spring Security Test, H2 (`test` profile), Docker (multi-stage Eclipse Temurin 17) |
 
----
-
-## 4. Kiến trúc hệ thống
-
-PawCare áp dụng kiến trúc **Modular Monolith + Layered Architecture** (`Controller -> Service -> Repository -> Entity`):
-
+### Kiến trúc Modular Monolith
 ```text
 src/main/java/com/pawcare/
-├── admin/          # Admin Dashboard, Người dùng, Hộ gia đình, Thú cưng, Audit Log, Giám sát
-├── care/           # Lịch chăm sóc (Care Tasks) & Nhật ký chăm sóc (Care Logs)
-├── common/         # BaseAuditEntity, GlobalExceptionHandler, FileStorageService
+├── admin/          # Admin Dashboard, Users, Organizations, Roles, System Catalog, Pets, Audit Log, Monitoring
+├── appointment/    # Lịch hẹn đa dịch vụ, Appointment Tasks, Staff Assignment, Care Execution & Care Photos
+├── care/           # Lịch chăm sóc Household đa hạng mục, Smart Time Slot, Checklist, Photos & Care Journal
+├── catalog/        # Care Task Catalog (System & Org-custom) & Care Task Step Templates
+├── common/         # BaseAuditEntity, GlobalExceptionHandler, StorageService (Public & Private)
 ├── config/         # SecurityConfig, WebMvcConfig
-├── dashboard/      # Tổng hợp dữ liệu User Dashboard
-├── expense/        # Quản lý chi phí & thống kê theo tháng
+├── customer/       # Khách hàng Pet Shop & yêu cầu ngừng hoạt động
+├── dashboard/      # User Dashboard & Workspace Switcher
+├── employee/       # Hồ sơ nhân viên Pet Shop
+├── expense/        # Quản lý chi phí thú cưng
 ├── health/         # Hồ sơ sức khỏe & Tiêm phòng
-├── household/      # Hộ gia đình, Thành viên, Lời mời, HouseholdContext
-├── notification/   # Nhắc nhở tự động, Dispatch Worker & Thông báo
-├── pet/            # Hồ sơ thú cưng & Phân quyền theo Household
-├── security/       # CustomUserDetails, Auth Handlers, AccountStatusEnforcementFilter
+├── household/      # Hộ gia đình, Thành viên & Lời mời
+├── notification/   # Nhắc nhở tự động, ReminderDispatchWorker & Thông báo
+├── organization/   # Multi-Organization, Invite Codes, Join Requests, Ownership Transfer & Dynamic RBAC
+├── pet/            # Hồ sơ thú cưng, Pet Ownerships & Organization-Pet Privacy Links
+├── security/       # CustomUserDetails, ActiveOrganizationResolver, PermissionGuard, AccountStatusEnforcementFilter
+├── shift/          # Ca làm việc (Work Shifts) & Phân công ca (Shift Assignments)
 └── user/           # Tài khoản người dùng, Đăng ký, Hồ sơ, Đổi mật khẩu
 ```
 
-- **Tách biệt chặt chẽ:** Mọi truy vấn phía Người dùng đều bắt buộc ràng buộc theo `householdId` đã xác thực quyền thành viên. Mọi màn hình Admin sử dụng `admin-layout.html` độc lập và bảo vệ bằng `@PreAuthorize("hasRole('ADMIN')")` ở cả Controller và Service.
+- **Tách biệt Multi-Tenancy:** Mọi truy vấn dữ liệu đều gắn chặt với `organizationId` / `householdId` đang hoạt động và được kiểm tra quyền qua **Dynamic RBAC** (`roles` + `permissions` + `role_permissions` + `organization_member_roles`). Nhân viên Pet Shop chỉ xem được lịch hẹn được phân công (`APPOINTMENT_VIEW_OWN`) trừ khi có `APPOINTMENT_VIEW_ALL`.
 
 ---
 
-## 5. Thiết kế cơ sở dữ liệu
+## 3. Sơ đồ quan hệ dữ liệu tổng quát (ERD)
 
-Quản lý toàn bộ schema bằng **Flyway Migrations** (`src/main/resources/db/migration/`):
+```mermaid
+erDiagram
+    USERS ||--o{ ORGANIZATION_MEMBERS : joins
+    ORGANIZATIONS ||--o{ ORGANIZATION_MEMBERS : has
+    ORGANIZATIONS ||--o| HOUSEHOLDS : links
+    ORGANIZATION_MEMBERS ||--o{ ORGANIZATION_MEMBER_ROLES : assigned
+    ROLES ||--o{ ORGANIZATION_MEMBER_ROLES : grants
+    ROLES ||--o{ ROLE_PERMISSIONS : maps
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : defines
 
-- `V1` — `users` (email duy nhất, `password_hash` BCrypt, `role`, `status`)
-- `V2` — `households`, `household_members`, `household_invitations`
-- `V3` — `pets`
-- `V4` — Chuẩn hóa trạng thái Household (`ARCHIVED` → `LOCKED`)
-- `V5` — `health_records`, `vaccinations`
-- `V6` — `care_tasks`, `care_logs`
-- `V7` — `reminders`, `notifications` (có ràng buộc chống trùng lặp)
-- `V8` — `expenses` (`DECIMAL(14,2)`)
-- `V9` — `admin_audit_logs` (bảng nhật ký kiểm toán bất biến kèm index tìm kiếm)
+    ORGANIZATIONS ||--o{ CUSTOMERS : serves
+    ORGANIZATIONS ||--o{ EMPLOYEE_PROFILES : employs
+    ORGANIZATIONS ||--o{ WORK_SHIFTS : defines
+    WORK_SHIFTS ||--o{ SHIFT_ASSIGNMENTS : schedules
+    EMPLOYEE_PROFILES ||--o{ SHIFT_ASSIGNMENTS : works
 
----
+    PETS ||--o{ PET_OWNERSHIPS : owned_by
+    PETS ||--o{ ORGANIZATION_PET_LINKS : linked_to
+    ORGANIZATIONS ||--o{ ORGANIZATION_PET_LINKS : accesses
 
-## 6. Yêu cầu & Cài đặt
+    ORGANIZATIONS ||--o{ CARE_TASK_CATALOG : customizes
+    CARE_TASK_CATALOG ||--o{ CARE_TASK_STEP_TEMPLATES : defines
 
-### Yêu cầu môi trường
-- **JDK 17+**
-- **Apache Maven 3.9+**
-- **MySQL 8.x**
-- **Git**
+    ORGANIZATIONS ||--o{ APPOINTMENTS : books
+    CUSTOMERS ||--o{ APPOINTMENTS : places
+    PETS ||--o{ APPOINTMENTS : receives
+    APPOINTMENTS ||--o{ APPOINTMENT_TASKS : includes
+    APPOINTMENTS ||--o{ APPOINTMENT_STAFF : assigned
+    APPOINTMENT_TASKS ||--o{ CARE_STEP_INSTANCES : tracks
+    APPOINTMENTS ||--o{ CARE_PHOTOS : attaches
 
-### Các bước cài đặt
-1. Clone mã nguồn:
-   ```bash
-   git clone <your-repository-url>
-   cd PawCare
-   ```
-2. Tạo database MySQL local:
-   ```sql
-   CREATE DATABASE pawcare_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
+    HOUSEHOLDS ||--o{ CARE_TASKS : schedules
+    CARE_TASKS ||--o{ CARE_TASK_ITEMS : contains
+    CARE_TASKS ||--o{ CARE_TASK_STEPS : checklist
+    CARE_TASKS ||--o{ CARE_TASK_PHOTOS : evidences
+    CARE_TASKS ||--o{ CARE_LOGS : logs
 
----
-
-## 7. Cấu hình Local
-
-Sao chép file mẫu `.env.example` thành `.env` (file `.env` đã được loại trừ trong `.gitignore`) và điền thông tin MySQL local của bạn:
-
-```bash
-cp .env.example .env
+    PETS ||--o{ HEALTH_RECORDS : has
+    PETS ||--o{ VACCINATIONS : receives
+    HOUSEHOLDS ||--o{ EXPENSES : tracks
+    HOUSEHOLDS ||--o{ REMINDERS : triggers
+    USERS ||--o{ NOTIFICATIONS : receives
+    ORGANIZATIONS ||--o{ ADMIN_AUDIT_LOGS : audits
 ```
 
-Spring Boot tự động nạp `.env` khi khởi chạy (`spring.config.import: optional:file:.env[.properties]`). Tuyệt đối không commit `.env`, `local.env` hoặc `application-local.*` lên Git.
+---
+
+## 4. Database Migration Guide (Flyway `V1`–`V30`)
+
+Toàn bộ **39 bảng nghiệp vụ** và **System Data** được Flyway quản lý tự động trong `src/main/resources/db/migration/`:
+
+- **`V1`–`V9` (Core Household & Admin):** `users`, `households`, `household_members`, `household_invitations`, `pets`, `health_records`, `vaccinations`, `care_tasks`, `care_logs`, `reminders`, `notifications`, `expenses`, `admin_audit_logs`.
+- **`V10`–`V15` (Multi-Organization & Dynamic RBAC):** `organizations`, `organization_members`, `roles` (6 vai trò bảo vệ), `permissions` (24 quyền), `role_permissions` (81 ánh xạ), `organization_member_roles`, `org_invite_codes`, `org_join_requests`, `org_ownership_transfers`.
+- **`V16`–`V21` (Pet Shop CRM, Ownership, Privacy & HR):** `customers`, `pet_ownerships`, `organization_pet_links`, `employee_profiles`, `work_shifts`, `shift_assignments`, `customer_deactivation_requests`.
+- **`V22`–`V27` (Catalog, Appointments & Execution):** `care_task_catalog` (7 System `SYS-*`), `care_task_step_templates`, `appointments`, `appointment_tasks`, `appointment_staff`, `care_step_instances`, `care_photos`.
+- **`V28`–`V29` (Household Multi-Item Care Schedule & Care Journal):** Mở rộng `care_task_catalog` (`audience_scope` + 4 System `HH-*`), `care_task_items`, `care_task_steps`, `care_task_photos`.
+- **`V30` (Multi-Organization Audit Log):** Mở rộng `admin_audit_logs` thêm `organization_id`, `before_snapshot`, `after_snapshot` và composite indexes.
+
+> **Nguyên tắc bắt buộc:** Không sửa các file migration đã áp dụng (`V1`–`V30`). Khi khởi động trên DB cũ (ví dụ DB Render từ phiên bản trước), Flyway tự động áp dụng tuần tự các migration mới và backfill an toàn mà không làm mất dữ liệu hiện có.
 
 ---
 
-## 8. Biến môi trường (Environment Variables)
+## 5. Cấu hình biến môi trường (Environment Configuration)
 
-Toàn bộ thông tin kết nối và cấu hình nhạy cảm được nạp qua biến môi trường:
+Không commit `.env`, `local.env`, `local-db/`, `scripts/seed/*.sql` hay `uploads-private/` lên GitHub. Sao chép `.env.example` thành `.env` cho máy Local; trên Render nhập trực tiếp trong **Render Environment Variables**:
 
 | Biến môi trường | Bắt buộc | Mặc định | Mô tả |
 | :--- | :---: | :--- | :--- |
-| `DB_URL` | Có | — | Chuỗi kết nối JDBC MySQL (ví dụ: `jdbc:mysql://localhost:3306/pawcare_db?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true`) |
-| `DB_USERNAME` | Có | — | Tên đăng nhập CSDL (chỉ dùng placeholder trong `.env.example`) |
-| `DB_PASSWORD` | Có | — | Mật khẩu CSDL (chỉ dùng placeholder trong `.env.example`) |
-| `SPRING_PROFILES_ACTIVE` | Không | `local` | Profile Spring đang chạy (`local`, `prod`, `test`) |
-| `JPA_DDL_AUTO` | Không | `validate` | Chế độ kiểm tra schema của Hibernate (luôn để `validate` ở production) |
-| `PORT` / `SERVER_PORT` | Không | `8080` | Cổng chạy ứng dụng (`PORT` được ưu tiên trên Render) |
-| `SESSION_COOKIE_SECURE` | Không | `false` (`true` ở `prod`) | Bật `true` khi chạy qua HTTPS/TLS trên production |
-| `UPLOAD_DIR` | Không | `uploads` | Thư mục lưu ảnh đại diện thú cưng tải lên |
+| `DB_URL` | Có | — | JDBC URL MySQL 8 (Production bật `useSSL=true&serverTimezone=Asia/Ho_Chi_Minh`) |
+| `DB_USERNAME` | Có | — | Tài khoản kết nối MySQL |
+| `DB_PASSWORD` | Có | — | Mật khẩu kết nối MySQL |
+| `SPRING_PROFILES_ACTIVE` | Có | `local` (`prod` trong Docker) | Profile hoạt động (`local`, `prod`, `test`) |
+| `JPA_DDL_AUTO` | Không | `validate` | Luôn giữ `validate` ở Production |
+| `PORT` / `SERVER_PORT` | Không | `8080` | Cổng chạy ứng dụng (`PORT` do Render tự cấp) |
+| `SESSION_COOKIE_SECURE` | Không | `false` (`true` ở `prod`) | Bật `true` khi chạy HTTPS trên Render |
+| `STORAGE_PROVIDER` | Không | `LOCAL` | Cơ chế lưu trữ ảnh |
+| `UPLOAD_DIR` | Không | `uploads` (`/app/uploads` trong Docker) | Thư mục lưu ảnh đại diện công khai |
+| `PRIVATE_UPLOAD_DIR` | Không | `uploads-private` (`/app/uploads-private` trong Docker) | Thư mục lưu ảnh chăm sóc riêng tư (Before/After) |
+| `MAX_PHOTO_SIZE_BYTES` | Không | `5242880` | Giới hạn dung lượng tối đa 1 ảnh (5MB) |
+| `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` | Không | `5MB` | Giới hạn multipart 1 file |
+| `SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE` | Không | `6MB` | Giới hạn multipart 1 request |
 
 ---
 
-## 9. Chạy dự án
+## 6. Hướng dẫn phát triển Local (Local Development Guide)
 
-- **Chạy ứng dụng ở máy local:**
-  ```bash
-  mvn spring-boot:run
+1. Yêu cầu: **JDK 17+**, **Maven 3.9+**, **MySQL 8.x**.
+2. Tạo DB: `CREATE DATABASE pawcare_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+3. Tạo `.env` từ `.env.example` và điền thông tin MySQL Local.
+4. Khởi chạy ứng dụng (Flyway tự chạy `V1`–`V30`):
+   ```powershell
+   mvn spring-boot:run
+   ```
+5. (Tùy chọn) Nạp dữ liệu Demo tích lũy trên Local (idempotent, chạy nhiều lần an toàn):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\run-demo-enrichment.ps1
+   ```
+6. Chạy toàn bộ bộ kiểm thử tự động (219 tests trên H2 in-memory):
+   ```powershell
+   mvn clean verify
+   ```
+
+---
+
+## 7. Hướng dẫn triển khai & nâng cấp trên Render (Render Deployment Guide)
+
+Dự án đóng gói bằng `Dockerfile` đa tầng (Maven + Eclipse Temurin 17 JRE, user non-root `pawcare`, sẵn `/app/uploads` & `/app/uploads-private`, múi giờ `Asia/Ho_Chi_Minh`) và `application-prod.yml`.
+
+### Quy trình nâng cấp / triển khai chuẩn (16 bước)
+1. **Backup Database Production** tại nhà cung cấp MySQL trước khi triển khai.
+2. **Kiểm tra GitHub & `.gitignore`:** Bảo đảm không có `.env`, `local-db/`, `scripts/seed/*.sql` hay secret.
+3. **Push mã nguồn hoàn chỉnh** lên nhánh triển khai GitHub.
+4. **Kiểm tra Production Database** đang kết nối sẵn với Render.
+5. **Kiểm tra / bổ sung Environment Variables trên Render** (giữ nguyên biến cũ, bổ sung `PRIVATE_UPLOAD_DIR` nếu dùng Persistent Disk).
+6. **Cấu hình Storage:** Nếu dùng **Render Persistent Disk** (khuyến nghị cho Production lâu dài), mount vào `/var/data/pawcare` và đặt `UPLOAD_DIR=/var/data/pawcare/uploads`, `PRIVATE_UPLOAD_DIR=/var/data/pawcare/uploads-private`. *(Trên gói Free không có Persistent Disk, ảnh lưu tại `/app/uploads` và `/app/uploads-private` sẽ bị xóa khi container restart/redeploy.)*
+7. **Deploy / Manual Deploy** trên Render Dashboard (Docker build tự chạy `mvn clean package -DskipTests -B`).
+8. **Theo dõi Render Logs:** Xác nhận Flyway áp dụng sạch đến `V30` và ứng dụng khởi động trên `$PORT`.
+9. **Kiểm tra Health Check:** `GET /login` (200 OK) và `GET /admin/monitoring/health` (đăng nhập `ROLE_ADMIN`).
+10. **Kiểm tra Đăng nhập / Đăng xuất** và Session cookie bảo mật.
+11. **Kiểm tra Household:** Dashboard, Thú cưng, Lịch chăm sóc đa hạng mục, Checklist & Care Journal.
+12. **Kiểm tra Pet Shop:** Chuyển Workspace, Khách hàng, Nhân viên, Ca làm việc, Lịch hẹn, Thực hiện bước & Audit Log.
+13. **Kiểm tra Admin Console:** `/admin`, Người dùng, Tổ chức, Vai trò & phân quyền, Danh mục hệ thống, Nhật ký hoạt động.
+14. **Kiểm tra tải & xem ảnh** (avatar & ảnh Before/After riêng tư).
+15. **Kiểm tra dữ liệu & tách biệt Multi-Tenancy.**
+16. **Xác nhận hệ thống ổn định** và lưu mốc phiên bản.
+
+### Rollback / Restore khi có sự cố
+- **Rollback mã nguồn:** Dùng tính năng **Rollback** trên Render Dashboard về bản deploy ổn định trước đó.
+- **Restore Database:** Khôi phục từ bản snapshot/backup của nhà cung cấp MySQL chụp ở Bước 1.
+
+---
+
+## 8. Backup & Restore Guide (Local)
+
+Xem chi tiết tại [scripts/README.md](scripts/README.md) và [scripts/seed/README.md](scripts/seed/README.md):
+- **Sao lưu Local DB (đủ 39 bảng, tự động lưu snapshot timestamp bản cũ tại `local-db/backups/`):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\export-local-db.ps1
   ```
-- Truy cập trình duyệt tại `http://localhost:8080/`.
-- Flyway sẽ tự động chạy các migration `V1`–`V9` trên MySQL ngay khi ứng dụng khởi động.
+- **Kiểm tra trước khi phục hồi/import (`-DryRun`, chống ghi đè xung đột):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\import-data.ps1 -DryRun
+  ```
+- **Import chính thức (chỉ chạy sau khi `-DryRun` báo 0 xung đột):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\import-data.ps1
+  ```
 
 ---
 
-## 10. Kiểm thử (Testing)
+## 9. Hướng dẫn sử dụng nhanh (User Guide)
 
-Toàn bộ test tự động chạy trên database **H2 in-memory** cô lập (`application-test.yml`), không ảnh hưởng dữ liệu MySQL local:
-
-```bash
-# Chạy toàn bộ Unit, Repository, Service, Security và Integration Test
-mvn test
-
-# Build sạch, chạy toàn bộ test và đóng gói file JAR
-mvn clean verify
-```
-
----
-
-## 11. Triển khai lên Render (Deployment)
-
-Dự án đã tích hợp sẵn `Dockerfile` đa tầng (Maven + Eclipse Temurin 17 JRE, chạy dưới user không phải root `pawcare`, tối ưu RAM container, múi giờ `Asia/Ho_Chi_Minh`) và `application-prod.yml` (`forward-headers-strategy: native`, `SESSION_COOKIE_SECURE=true`, ẩn stack trace).
-
-### Lưu ý quan trọng về nền tảng Render
-- **Java Runtime:** Render triển khai Spring Boot thông qua **Docker** (`Dockerfile` ở thư mục gốc).
-- **Port Binding:** Render tự cấp biến môi trường `PORT`. PawCare đã cấu hình `server.port: ${PORT:${SERVER_PORT:8080}}`.
-- **Cơ sở dữ liệu MySQL:** Render không cung cấp dịch vụ MySQL miễn phí tích hợp sẵn. Bạn có thể chọn:
-  1. Dùng dịch vụ MySQL 8 bên ngoài có hỗ trợ TLS/SSL (Aiven, TiDB Cloud, Railway, AWS RDS...) và điền vào `DB_URL`, hoặc
-  2. Triển khai MySQL dạng **Private Service** trả phí trên Render kèm **Persistent Disk** gắn tại `/var/lib/mysql`.
-- **Lưu trữ file upload (`uploads/`):** Ổ đĩa của Web Service trên Render sẽ bị xóa trắng sau mỗi lần restart/redeploy nếu không gắn **Persistent Disk** (mount vào `/app/uploads`) hoặc chuyển sang dịch vụ lưu trữ đối tượng (S3 / Cloudflare R2 / Cloudinary).
-- **Gói Free:** Web Service miễn phí trên Render sẽ tự tạm ngủ sau ~15 phút không có truy cập (~50 giây để khởi động lại khi có request mới).
-
-### Hướng dẫn triển khai từng bước trên Render
-1. Đẩy mã nguồn (đã kiểm tra sạch secret) lên GitHub.
-2. Mở **Render Dashboard** → **New +** → **Web Service** và kết nối repository `PawCare`.
-3. Chọn **Language: Docker** (Render tự nhận diện `Dockerfile`).
-4. Mở mục **Environment** và thêm các biến môi trường (nhập trực tiếp trên Render, không commit vào Git):
-   - `DB_URL` = `jdbc:mysql://<host>:<port>/<db_name>?useSSL=true&serverTimezone=Asia/Ho_Chi_Minh`
-   - `DB_USERNAME` = `<ten_dang_nhap_db_production>`
-   - `DB_PASSWORD` = `<mat_khau_db_production>`
-   - `SPRING_PROFILES_ACTIVE` = `prod`
-   - `JPA_DDL_AUTO` = `validate`
-   - `SESSION_COOKIE_SECURE` = `true`
-   - `UPLOAD_DIR` = `/app/uploads`
-5. Lưu cấu hình và bấm **Deploy / Redeploy**.
-6. Kiểm tra log khởi động trên Render để xác nhận Flyway `V1`–`V9` chạy thành công và không có secret nào bị in ra log.
-7. Kiểm tra hoạt động qua `GET /login` (công khai) và `GET /admin/monitoring/health` (đăng nhập `ROLE_ADMIN`).
-
-### Quy trình xử lý nếu lỡ đẩy secret lên Git
-1. **Đổi hoặc thu hồi ngay** mật khẩu / thông tin bị lộ tại nhà cung cấp database.
-2. Đánh giá phạm vi ảnh hưởng và kiểm tra nhật ký truy cập.
-3. Xóa secret khỏi lịch sử Git (`git filter-repo` hoặc BFG Repo-Cleaner) nếu cần; chỉ force-push sau khi thống nhất rõ rủi ro.
-4. Cập nhật secret mới trong **Render Environment Variables** và tiến hành Redeploy.
-
----
-
-## 12. Ảnh chụp màn hình (Screenshots)
-
-- Trang chủ & Đăng nhập / Đăng ký (`/`, `/login`, `/register`)
-- User Dashboard & Bộ chuyển đổi Hộ gia đình (`/dashboard`)
-- Thú cưng, Hồ sơ sức khỏe, Lịch chăm sóc & Chi phí (`/pets`, `/health`, `/care-tasks`, `/expenses`)
-- Admin Console: Dashboard, Người dùng, Hộ gia đình, Thú cưng, Nhật ký hoạt động & Giám sát hệ thống (`/admin/**`)
-
----
-
-## 13. Hướng phát triển tiếp theo
-
-- Tích hợp lưu trữ đám mây (AWS S3 / Cloudflare R2 / Cloudinary) cho ảnh đại diện thú cưng.
-- Bổ sung kênh gửi thông báo qua Email / Web Push bên cạnh thông báo trong ứng dụng.
-- Thêm giới hạn tần suất đăng nhập (rate limiting) chống tấn công dò mật khẩu.
-- Xuất báo cáo chi phí và lịch sử sức khỏe định dạng CSV/PDF.
+- **Người dùng Hộ gia đình (`HOUSEHOLD`):** Đăng nhập tại `/login` → chọn Household trên thanh chuyển đổi Workspace → quản lý Thú cưng (`/pets`), Sức khỏe & Tiêm phòng (`/pets/{id}/health`), Lịch chăm sóc & Smart Time Slot (`/care-tasks`), Nhật ký chăm sóc (`/care-journal`), Nhắc nhở (`/reminders`) và Chi phí (`/expenses`).
+- **Chủ / Nhân viên Pet Shop (`PET_SHOP`):** Chuyển sang Workspace Pet Shop → quản lý Khách hàng (`/shop/customers`), Thú cưng dịch vụ (`/shop/pets`), Nhân viên (`/shop/employees`), Ca làm việc (`/shop/shifts`), Danh mục dịch vụ (`/shop/catalog`), Lịch hẹn & thực hiện quy trình (`/shop/appointments`) và Nhật ký tổ chức (`/shop/audit-logs`).
+- **Quản trị viên hệ thống (`ROLE_ADMIN`):** Truy cập `/admin` để giám sát Dashboard, quản lý Người dùng, Tổ chức, Vai trò & Phân quyền động, Danh mục hệ thống, Thú cưng, Nhật ký hoạt động và Giám sát hệ thống (`/admin/monitoring`).

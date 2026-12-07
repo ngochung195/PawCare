@@ -27,8 +27,8 @@ spring:
     suffix: .html
   servlet:
     multipart:
-      max-file-size: 2MB
-      max-request-size: 3MB
+      max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:5MB}
+      max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:6MB}
 
 server:
   port: ${PORT:${SERVER_PORT:8080}}

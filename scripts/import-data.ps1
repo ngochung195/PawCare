@@ -98,6 +98,29 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
         }
     }
 
+    # Discover PRIMARY KEY columns per table (supports both single 'id' PK and composite PKs like role_permissions)
+    $pkRaw = & $mysqlExe @baseArgs -N -B -e @"
+SELECT TABLE_NAME, COLUMN_NAME
+FROM information_schema.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = DATABASE()
+  AND CONSTRAINT_NAME = 'PRIMARY'
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+"@
+    if ($LASTEXITCODE -ne 0) {
+        throw "Khong the truy van khoa chinh tu database dich '$targetDb'."
+    }
+    $targetPkColumns = @{}
+    foreach ($line in $pkRaw) {
+        if ($line -match '^([^\t]+)\t([^\t]+)$') {
+            $tName = $matches[1]
+            $cName = $matches[2]
+            if (-not $targetPkColumns.ContainsKey($tName)) {
+                $targetPkColumns[$tName] = New-Object System.Collections.Generic.List[string]
+            }
+            $targetPkColumns[$tName].Add($cName)
+        }
+    }
+
     $tablesWithData = @()
     foreach ($entry in $manifest.tables) {
         if ([int]$entry.row_count -le 0) { continue }
@@ -136,7 +159,11 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
         $tmpTbl = "tmp_stage_$tbl"
         $sqlPath = Join-Path $dataDir $entry.file
         $cols = $targetColumns[$tbl]
-        $diffPredicates = ($cols | Where-Object { $_ -ne "id" } | ForEach-Object { "NOT (t.``$_`` <=> s.``$_``)" }) -join " OR "
+        [string[]]$pkCols = if ($targetPkColumns.ContainsKey($tbl) -and $targetPkColumns[$tbl].Count -gt 0) { $targetPkColumns[$tbl].ToArray() } else { @("id") }
+        $joinPredicates = ($pkCols | ForEach-Object { "t.``$_`` = s.``$_``" }) -join " AND "
+        $firstPk = $pkCols[0]
+        $nonPkCols = $cols | Where-Object { $pkCols -notcontains $_ }
+        $diffPredicates = ($nonPkCols | ForEach-Object { "NOT (t.``$_`` <=> s.``$_``)" }) -join " OR "
         if (-not $diffPredicates) { $diffPredicates = "0=1" }
 
         $sql.Add("DROP TEMPORARY TABLE IF EXISTS ``$tmpTbl``;")
@@ -150,9 +177,9 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
         }
 
         $sql.Add("SET @src_cnt = (SELECT COUNT(*) FROM ``$tmpTbl``);")
-        $sql.Add("SET @conf_cnt = (SELECT COUNT(*) FROM ``$tmpTbl`` s INNER JOIN ``$tbl`` t ON t.id = s.id WHERE ($diffPredicates));")
-        $sql.Add("SET @match_cnt = (SELECT COUNT(*) FROM ``$tmpTbl`` s INNER JOIN ``$tbl`` t ON t.id = s.id WHERE NOT ($diffPredicates));")
-        $sql.Add("SET @ins_cnt = (SELECT COUNT(*) FROM ``$tmpTbl`` s LEFT JOIN ``$tbl`` t ON t.id = s.id WHERE t.id IS NULL);")
+        $sql.Add("SET @conf_cnt = (SELECT COUNT(*) FROM ``$tmpTbl`` s INNER JOIN ``$tbl`` t ON ($joinPredicates) WHERE ($diffPredicates));")
+        $sql.Add("SET @match_cnt = (SELECT COUNT(*) FROM ``$tmpTbl`` s INNER JOIN ``$tbl`` t ON ($joinPredicates) WHERE NOT ($diffPredicates));")
+        $sql.Add("SET @ins_cnt = (SELECT COUNT(*) FROM ``$tmpTbl`` s LEFT JOIN ``$tbl`` t ON ($joinPredicates) WHERE t.``$firstPk`` IS NULL);")
         $sql.Add("SET @total_conflicts = @total_conflicts + @conf_cnt;")
         $sql.Add("INSERT INTO tmp_import_report VALUES ('$tbl', @src_cnt, @match_cnt, @conf_cnt, @ins_cnt, 0, 0);")
     }
@@ -168,22 +195,31 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
         foreach ($entry in $tablesWithData) {
             $tbl = $entry.table
             $tmpTbl = "tmp_stage_$tbl"
+            [string[]]$pkCols = if ($targetPkColumns.ContainsKey($tbl) -and $targetPkColumns[$tbl].Count -gt 0) { $targetPkColumns[$tbl].ToArray() } else { @("id") }
+            $joinPredicates = ($pkCols | ForEach-Object { "t.``$_`` = s.``$_``" }) -join " AND "
+            $firstPk = $pkCols[0]
+            $orderByCols = ($pkCols | ForEach-Object { "s.``$_`` ASC" }) -join ", "
             $colList = ($targetColumns[$tbl] | ForEach-Object { "s.``$_``" }) -join ", "
             $targetColList = ($targetColumns[$tbl] | ForEach-Object { "``$_``" }) -join ", "
-            $sql.Add("INSERT INTO ``$tbl`` ($targetColList) SELECT $colList FROM ``$tmpTbl`` s LEFT JOIN ``$tbl`` t ON t.id = s.id WHERE t.id IS NULL ORDER BY s.id ASC;")
+            $sql.Add("INSERT INTO ``$tbl`` ($targetColList) SELECT $colList FROM ``$tmpTbl`` s LEFT JOIN ``$tbl`` t ON ($joinPredicates) WHERE t.``$firstPk`` IS NULL ORDER BY $orderByCols;")
         }
         $sql.Add("COMMIT;")
 
-        # Sync AUTO_INCREMENT safely (must be >= GREATEST(target MAX(id)+1, local AUTO_INCREMENT))
+        # Sync AUTO_INCREMENT safely for tables with single 'id' column
         foreach ($entry in $manifest.tables) {
             $tbl = $entry.table
             if (-not $targetColumns.ContainsKey($tbl)) { continue }
-            $localNext = if ($null -ne $entry.auto_increment) { [long]$entry.auto_increment } else { 1 }
-            $sql.Add("SET @max_id = (SELECT IFNULL(MAX(id), 0) FROM ``$tbl``);")
-            $sql.Add("SET @next_ai = GREATEST(@max_id + 1, $localNext);")
-            $sql.Add("SET @alter_sql = CONCAT('ALTER TABLE ``$tbl`` AUTO_INCREMENT = ', @next_ai);")
-            $sql.Add("PREPARE stmt_ai FROM @alter_sql; EXECUTE stmt_ai; DEALLOCATE PREPARE stmt_ai;")
-            $sql.Add("UPDATE tmp_import_report SET final_rows = (SELECT COUNT(*) FROM ``$tbl``), next_auto_inc = @next_ai WHERE tbl_name = '$tbl';")
+            $hasIdCol = ($targetColumns[$tbl] -contains "id")
+            if ($hasIdCol) {
+                $localNext = if ($null -ne $entry.auto_increment) { [long]$entry.auto_increment } else { 1 }
+                $sql.Add("SET @max_id = (SELECT IFNULL(MAX(id), 0) FROM ``$tbl``);")
+                $sql.Add("SET @next_ai = GREATEST(@max_id + 1, $localNext);")
+                $sql.Add("SET @alter_sql = CONCAT('ALTER TABLE ``$tbl`` AUTO_INCREMENT = ', @next_ai);")
+                $sql.Add("PREPARE stmt_ai FROM @alter_sql; EXECUTE stmt_ai; DEALLOCATE PREPARE stmt_ai;")
+                $sql.Add("UPDATE tmp_import_report SET final_rows = (SELECT COUNT(*) FROM ``$tbl``), next_auto_inc = @next_ai WHERE tbl_name = '$tbl';")
+            } else {
+                $sql.Add("UPDATE tmp_import_report SET final_rows = (SELECT COUNT(*) FROM ``$tbl``), next_auto_inc = 0 WHERE tbl_name = '$tbl';")
+            }
         }
 
         $sql.Add("SELECT tbl_name AS 'Bang', to_insert AS 'DaThemMoi', existing_matching AS 'DaTonTai_BoQua', final_rows AS 'TongSauImport', next_auto_inc AS 'AUTO_INCREMENT_KeTiep' FROM tmp_import_report;")
