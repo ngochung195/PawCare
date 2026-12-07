@@ -1,5 +1,8 @@
 package com.pawcare.rbac.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.organization.entity.MembershipStatus;
@@ -23,9 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -37,6 +43,26 @@ public class RbacRoleService {
     private final OrganizationRepository organizationRepository;
     private final OrganizationMemberRepository memberRepository;
     private final UserRepository userRepository;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public RbacRoleService(
+            RoleRepository roleRepository,
+            PermissionRepository permissionRepository,
+            OrganizationMemberRoleRepository memberRoleRepository,
+            OrganizationRepository organizationRepository,
+            OrganizationMemberRepository memberRepository,
+            UserRepository userRepository,
+            AdminAuditLogService auditLogService
+    ) {
+        this.roleRepository = roleRepository;
+        this.permissionRepository = permissionRepository;
+        this.memberRoleRepository = memberRoleRepository;
+        this.organizationRepository = organizationRepository;
+        this.memberRepository = memberRepository;
+        this.userRepository = userRepository;
+        this.auditLogService = auditLogService;
+    }
 
     public RbacRoleService(
             RoleRepository roleRepository,
@@ -46,12 +72,8 @@ public class RbacRoleService {
             OrganizationMemberRepository memberRepository,
             UserRepository userRepository
     ) {
-        this.roleRepository = roleRepository;
-        this.permissionRepository = permissionRepository;
-        this.memberRoleRepository = memberRoleRepository;
-        this.organizationRepository = organizationRepository;
-        this.memberRepository = memberRepository;
-        this.userRepository = userRepository;
+        this(roleRepository, permissionRepository, memberRoleRepository,
+                organizationRepository, memberRepository, userRepository, null);
     }
 
     @Transactional
@@ -94,7 +116,59 @@ public class RbacRoleService {
         role.setSystemProtected(false);
         role.setStatus(RoleStatus.ACTIVE);
         role.setPermissions(resolvedPermissions);
-        return roleRepository.save(role);
+        Role saved = roleRepository.save(role);
+
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    org.getId(),
+                    null,
+                    AuditAction.ROLE_CHANGED,
+                    "ROLE",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Tạo vai trò tùy chỉnh \"" + saved.getName() + "\" (" + saved.getCode() + ").",
+                    null,
+                    snapshotRole(saved)
+            );
+        }
+        return saved;
+    }
+
+    @Transactional
+    public Role updateRolePermissions(
+            Long organizationId,
+            Long roleId,
+            Collection<String> permissionCodes,
+            Long actorUserId
+    ) {
+        Role role = roleRepository.findById(roleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò #" + roleId + "."));
+        if (role.isSystemProtected() || role.getScope() != RoleScope.ORGANIZATION) {
+            throw new BusinessRuleException("Không thể chỉnh sửa quyền của vai trò hệ thống được bảo vệ.");
+        }
+        if (role.getOrganization() == null || !role.getOrganization().getId().equals(organizationId)) {
+            throw new BusinessRuleException("Vai trò không thuộc tổ chức hiện tại.");
+        }
+
+        Map<String, Object> before = snapshotRole(role);
+        Set<Permission> resolvedPermissions = resolveOrganizationPermissions(permissionCodes);
+        role.setPermissions(resolvedPermissions);
+        Role saved = roleRepository.save(role);
+
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.PERMISSION_CHANGED,
+                    "ROLE",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Cập nhật danh sách quyền của vai trò \"" + saved.getName() + "\" (" + saved.getCode() + ").",
+                    before,
+                    snapshotRole(saved)
+            );
+        }
+        return saved;
     }
 
     @Transactional
@@ -139,6 +213,11 @@ public class RbacRoleService {
             throw new BusinessRuleException("Thành viên này đã được gán vai trò \"" + role.getCode() + "\" rồi.");
         }
 
+        List<String> beforeRoles = memberRoleRepository.findByMemberIdWithRole(memberId).stream()
+                .map(a -> a.getRole().getCode())
+                .sorted()
+                .toList();
+
         User assignedBy = (assignedByUserId == null)
                 ? null
                 : userRepository.findById(assignedByUserId).orElse(null);
@@ -148,7 +227,49 @@ public class RbacRoleService {
         assignment.setRole(role);
         assignment.setAssignedBy(assignedBy);
         assignment.setAssignedAt(Instant.now());
-        return memberRoleRepository.save(assignment);
+        OrganizationMemberRoleAssignment saved = memberRoleRepository.save(assignment);
+
+        if (auditLogService != null) {
+            List<String> afterRoles = new java.util.ArrayList<>(beforeRoles);
+            afterRoles.add(role.getCode());
+            afterRoles.sort(String::compareTo);
+            Map<String, Object> before = new LinkedHashMap<>();
+            before.put("memberId", member.getId());
+            before.put("userEmail", member.getUser() != null ? member.getUser().getEmail() : null);
+            before.put("roles", beforeRoles);
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("memberId", member.getId());
+            after.put("userEmail", member.getUser() != null ? member.getUser().getEmail() : null);
+            after.put("roles", afterRoles);
+            after.put("addedRole", role.getCode());
+            auditLogService.recordEvent(
+                    memberOrg.getId(),
+                    assignedByUserId,
+                    AuditAction.ROLE_CHANGED,
+                    "ORGANIZATION_MEMBER",
+                    member.getId(),
+                    AuditResult.SUCCESS,
+                    "Gán vai trò \"" + role.getCode() + "\" cho thành viên "
+                            + (member.getUser() != null ? member.getUser().getEmail() : "#" + member.getId()) + ".",
+                    before,
+                    after
+            );
+        }
+        return saved;
+    }
+
+    private Map<String, Object> snapshotRole(Role role) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("id", role.getId());
+        snap.put("code", role.getCode());
+        snap.put("name", role.getName());
+        snap.put("status", role.getStatus() != null ? role.getStatus().name() : null);
+        List<String> permCodes = role.getPermissions() == null ? List.of() : role.getPermissions().stream()
+                .map(Permission::getCode)
+                .sorted()
+                .toList();
+        snap.put("permissions", permCodes);
+        return snap;
     }
 
     public Set<String> getEffectivePermissionCodes(Long memberId) {

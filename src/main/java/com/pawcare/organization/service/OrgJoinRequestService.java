@@ -231,6 +231,7 @@ public class OrgJoinRequestService {
 
         // Record immutable Audit Log within the same transaction
         recordAuditLog(
+                org.getId(),
                 reviewer,
                 AuditAction.JOIN_REQUEST_APPROVE,
                 savedRequest.getId(),
@@ -262,6 +263,7 @@ public class OrgJoinRequestService {
         OrgJoinRequest saved = joinRequestRepository.save(request);
 
         recordAuditLog(
+                saved.getOrganization().getId(),
                 reviewer,
                 AuditAction.JOIN_REQUEST_REJECT,
                 saved.getId(),
@@ -286,8 +288,9 @@ public class OrgJoinRequestService {
         return orgType == OrganizationType.HOUSEHOLD ? OrganizationMemberRole.MEMBER : OrganizationMemberRole.STAFF;
     }
 
-    private void recordAuditLog(User actor, AuditAction action, Long requestId, String description) {
+    private void recordAuditLog(Long organizationId, User actor, AuditAction action, Long requestId, String description) {
         AdminAuditLog log = new AdminAuditLog();
+        log.setOrganizationId(organizationId);
         log.setActorId(actor != null ? actor.getId() : null);
         log.setActorName(actor != null ? actor.getFullName() : "Hệ thống");
         log.setActorEmail(actor != null ? actor.getEmail() : "system@pawcare.local");

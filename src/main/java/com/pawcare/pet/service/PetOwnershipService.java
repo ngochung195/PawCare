@@ -1,5 +1,8 @@
 package com.pawcare.pet.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.customer.entity.Customer;
@@ -21,8 +24,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -33,6 +39,24 @@ public class PetOwnershipService {
     private final HouseholdRepository householdRepository;
     private final CustomerRepository customerRepository;
     private final OrganizationRepository organizationRepository;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public PetOwnershipService(
+            PetOwnershipRepository ownershipRepository,
+            PetRepository petRepository,
+            HouseholdRepository householdRepository,
+            CustomerRepository customerRepository,
+            OrganizationRepository organizationRepository,
+            AdminAuditLogService auditLogService
+    ) {
+        this.ownershipRepository = ownershipRepository;
+        this.petRepository = petRepository;
+        this.householdRepository = householdRepository;
+        this.customerRepository = customerRepository;
+        this.organizationRepository = organizationRepository;
+        this.auditLogService = auditLogService;
+    }
 
     public PetOwnershipService(
             PetOwnershipRepository ownershipRepository,
@@ -41,11 +65,7 @@ public class PetOwnershipService {
             CustomerRepository customerRepository,
             OrganizationRepository organizationRepository
     ) {
-        this.ownershipRepository = ownershipRepository;
-        this.petRepository = petRepository;
-        this.householdRepository = householdRepository;
-        this.customerRepository = customerRepository;
-        this.organizationRepository = organizationRepository;
+        this(ownershipRepository, petRepository, householdRepository, customerRepository, organizationRepository, null);
     }
 
     public Optional<PetOwnershipDto> getCurrentPrimaryOwner(Long petId) {
@@ -150,6 +170,8 @@ public class PetOwnershipService {
 
         Instant now = Instant.now();
         List<PetOwnership> activePrimaries = ownershipRepository.findAllActivePrimaryByPetId(pet.getId());
+        Map<String, Object> beforeSnap = activePrimaries.isEmpty() ? null : snapshotOwnership(activePrimaries.get(0));
+        Long previousOrgId = pet.getOrganization() != null ? pet.getOrganization().getId() : null;
         for (PetOwnership existing : activePrimaries) {
             if (existing.getOwnerType() == newOwnerType && targetOwnerId.equals(existing.resolveOwnerId())) {
                 throw new BusinessRuleException("Thú cưng hiện đã thuộc quyền sở hữu của chủ này rồi.");
@@ -193,7 +215,32 @@ public class PetOwnershipService {
         }
         petRepository.saveAndFlush(pet);
 
+        if (auditLogService != null) {
+            Long auditOrgId = pet.getOrganization() != null ? pet.getOrganization().getId() : previousOrgId;
+            auditLogService.recordEvent(
+                    auditOrgId,
+                    null,
+                    AuditAction.PET_OWNERSHIP_CHANGED,
+                    "PET",
+                    pet.getId(),
+                    AuditResult.SUCCESS,
+                    "Chuyển quyền sở hữu thú cưng " + pet.getName() + " sang " + newOwnerType.name() + " #" + targetOwnerId + ".",
+                    beforeSnap,
+                    snapshotOwnership(savedOwnership)
+            );
+        }
+
         return PetOwnershipDto.from(savedOwnership);
+    }
+
+    private Map<String, Object> snapshotOwnership(PetOwnership ownership) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("petId", ownership.getPet() != null ? ownership.getPet().getId() : null);
+        snap.put("petName", ownership.getPet() != null ? ownership.getPet().getName() : null);
+        snap.put("ownerType", ownership.getOwnerType() != null ? ownership.getOwnerType().name() : null);
+        snap.put("ownerId", ownership.resolveOwnerId());
+        snap.put("primary", ownership.isPrimary());
+        return snap;
     }
 
     private void validateOwnerTypeAndForeignKeys(

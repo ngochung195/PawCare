@@ -176,6 +176,7 @@ public class OrganizationOwnershipService {
         OrgOwnershipTransfer saved = transferRepository.saveAndFlush(transfer);
 
         recordAuditLog(
+                org.getId(),
                 org.getOwner(),
                 AuditAction.OWNERSHIP_TRANSFER_REQUESTED,
                 saved.getId(),
@@ -268,6 +269,7 @@ public class OrganizationOwnershipService {
 
         // 6. Write immutable Audit Log inside same transaction
         recordAuditLog(
+                org.getId(),
                 toMember.getUser(),
                 AuditAction.OWNERSHIP_TRANSFER_COMPLETED,
                 saved.getId(),
@@ -305,6 +307,7 @@ public class OrganizationOwnershipService {
         OrgOwnershipTransfer saved = transferRepository.saveAndFlush(transfer);
 
         recordAuditLog(
+                transfer.getOrganization().getId(),
                 transfer.getToUser(),
                 AuditAction.OWNERSHIP_TRANSFER_REJECTED,
                 saved.getId(),
@@ -335,6 +338,7 @@ public class OrganizationOwnershipService {
         OrgOwnershipTransfer saved = transferRepository.saveAndFlush(transfer);
 
         recordAuditLog(
+                transfer.getOrganization().getId(),
                 transfer.getFromUser(),
                 AuditAction.OWNERSHIP_TRANSFER_CANCELLED,
                 saved.getId(),
@@ -430,8 +434,9 @@ public class OrganizationOwnershipService {
         });
     }
 
-    private void recordAuditLog(User actor, AuditAction action, Long transferId, String description) {
+    private void recordAuditLog(Long organizationId, User actor, AuditAction action, Long transferId, String description) {
         AdminAuditLog log = new AdminAuditLog();
+        log.setOrganizationId(organizationId);
         log.setActorId(actor != null ? actor.getId() : null);
         log.setActorName(actor != null ? actor.getFullName() : "Hệ thống");
         log.setActorEmail(actor != null ? actor.getEmail() : "system@pawcare.local");

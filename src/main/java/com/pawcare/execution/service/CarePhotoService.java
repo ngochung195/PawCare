@@ -1,5 +1,8 @@
 package com.pawcare.execution.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.appointment.entity.Appointment;
 import com.pawcare.appointment.entity.AppointmentStatus;
 import com.pawcare.appointment.entity.AppointmentTask;
@@ -30,7 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -52,6 +58,32 @@ public class CarePhotoService {
     private final OrganizationAccessGuard organizationAccessGuard;
     private final ImageUploadValidator imageUploadValidator;
     private final FileStorageRegistry fileStorageRegistry;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public CarePhotoService(
+            CarePhotoRepository carePhotoRepository,
+            AppointmentRepository appointmentRepository,
+            AppointmentStaffRepository appointmentStaffRepository,
+            AppointmentStaffService appointmentStaffService,
+            CareStepInstanceRepository careStepInstanceRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            ImageUploadValidator imageUploadValidator,
+            FileStorageRegistry fileStorageRegistry,
+            AdminAuditLogService auditLogService
+    ) {
+        this.carePhotoRepository = carePhotoRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.appointmentStaffRepository = appointmentStaffRepository;
+        this.appointmentStaffService = appointmentStaffService;
+        this.careStepInstanceRepository = careStepInstanceRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.imageUploadValidator = imageUploadValidator;
+        this.fileStorageRegistry = fileStorageRegistry;
+        this.auditLogService = auditLogService;
+    }
 
     public CarePhotoService(
             CarePhotoRepository carePhotoRepository,
@@ -64,15 +96,9 @@ public class CarePhotoService {
             ImageUploadValidator imageUploadValidator,
             FileStorageRegistry fileStorageRegistry
     ) {
-        this.carePhotoRepository = carePhotoRepository;
-        this.appointmentRepository = appointmentRepository;
-        this.appointmentStaffRepository = appointmentStaffRepository;
-        this.appointmentStaffService = appointmentStaffService;
-        this.careStepInstanceRepository = careStepInstanceRepository;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
-        this.imageUploadValidator = imageUploadValidator;
-        this.fileStorageRegistry = fileStorageRegistry;
+        this(carePhotoRepository, appointmentRepository, appointmentStaffRepository, appointmentStaffService,
+                careStepInstanceRepository, userRepository, organizationAccessGuard, imageUploadValidator,
+                fileStorageRegistry, null);
     }
 
     public List<CarePhotoDto> listPhotosForAppointment(
@@ -158,7 +184,28 @@ public class CarePhotoService {
         photo.setUploadedBy(uploader);
         photo.setUploadedAt(Instant.now());
 
-        return CarePhotoDto.from(carePhotoRepository.saveAndFlush(photo));
+        CarePhoto saved = carePhotoRepository.saveAndFlush(photo);
+        if (auditLogService != null) {
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("photoId", saved.getId());
+            after.put("appointmentId", appointmentId);
+            after.put("imageType", saved.getImageType() != null ? saved.getImageType().name() : null);
+            after.put("originalFilename", saved.getOriginalFilename());
+            after.put("contentType", saved.getContentType());
+            after.put("fileSize", saved.getFileSize());
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.CARE_PHOTO_UPLOADED,
+                    "CARE_PHOTO",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Tải lên ảnh minh chứng (" + saved.getImageType().name() + ") cho lịch hẹn #" + appointmentId + ".",
+                    null,
+                    after
+            );
+        }
+        return CarePhotoDto.from(saved);
     }
 
     /**

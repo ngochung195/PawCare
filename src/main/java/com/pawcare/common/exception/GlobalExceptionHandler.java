@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.ui.Model;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -35,6 +36,14 @@ public class GlobalExceptionHandler {
     public String handleMaxUploadSize(MaxUploadSizeExceededException ex, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage", "Ảnh tải lên vượt quá dung lượng tối đa 2MB.");
         return "redirect:/profile";
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public String handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex, HttpServletResponse response, Model model) {
+        response.setStatus(HttpStatus.METHOD_NOT_ALLOWED.value());
+        model.addAttribute("pageTitle", "Phương thức không được hỗ trợ – PawCare");
+        model.addAttribute("errorMessage", "Thao tác này không được phép thực hiện.");
+        return "error/403";
     }
 
     @ExceptionHandler(Exception.class)

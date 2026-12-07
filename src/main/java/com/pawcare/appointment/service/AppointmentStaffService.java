@@ -1,5 +1,8 @@
 package com.pawcare.appointment.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.appointment.dto.AppointmentStaffDto;
 import com.pawcare.appointment.dto.EmployeeAvailabilityDto;
 import com.pawcare.appointment.entity.Appointment;
@@ -27,8 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -51,6 +57,26 @@ public class AppointmentStaffService {
     private final ShiftAssignmentRepository shiftAssignmentRepository;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public AppointmentStaffService(
+            AppointmentRepository appointmentRepository,
+            AppointmentStaffRepository appointmentStaffRepository,
+            EmployeeProfileRepository employeeRepository,
+            ShiftAssignmentRepository shiftAssignmentRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            AdminAuditLogService auditLogService
+    ) {
+        this.appointmentRepository = appointmentRepository;
+        this.appointmentStaffRepository = appointmentStaffRepository;
+        this.employeeRepository = employeeRepository;
+        this.shiftAssignmentRepository = shiftAssignmentRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.auditLogService = auditLogService;
+    }
 
     public AppointmentStaffService(
             AppointmentRepository appointmentRepository,
@@ -60,12 +86,8 @@ public class AppointmentStaffService {
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
-        this.appointmentRepository = appointmentRepository;
-        this.appointmentStaffRepository = appointmentStaffRepository;
-        this.employeeRepository = employeeRepository;
-        this.shiftAssignmentRepository = shiftAssignmentRepository;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
+        this(appointmentRepository, appointmentStaffRepository, employeeRepository, shiftAssignmentRepository,
+                userRepository, organizationAccessGuard, null);
     }
 
     public List<AppointmentStaffDto> listStaffAssignments(
@@ -142,7 +164,21 @@ public class AppointmentStaffService {
         staff.setAssignedBy(assigner);
         staff.setAssignedAt(Instant.now());
 
-        return AppointmentStaffDto.from(appointmentStaffRepository.saveAndFlush(staff));
+        AppointmentStaff saved = appointmentStaffRepository.saveAndFlush(staff);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_STAFF_CHANGED,
+                    "APPOINTMENT",
+                    appointment.getId(),
+                    AuditResult.SUCCESS,
+                    "Phân công nhân viên " + employee.getFullName() + " (" + saved.getAssignmentRole().name() + ") cho lịch hẹn #" + appointment.getId() + ".",
+                    null,
+                    snapshotAppointmentStaff(saved)
+            );
+        }
+        return AppointmentStaffDto.from(saved);
     }
 
     /**
@@ -198,6 +234,7 @@ public class AppointmentStaffService {
         User assigner = userRepository.findById(actorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người phân công."));
 
+        Map<String, Object> before = snapshotAppointmentStaff(oldAssignment);
         oldAssignment.setStatus(AppointmentStaffStatus.UNASSIGNED);
         oldAssignment.setUnassignedAt(Instant.now());
         appointmentStaffRepository.saveAndFlush(oldAssignment);
@@ -210,7 +247,22 @@ public class AppointmentStaffService {
         replacement.setAssignedBy(assigner);
         replacement.setAssignedAt(Instant.now());
 
-        return AppointmentStaffDto.from(appointmentStaffRepository.saveAndFlush(replacement));
+        AppointmentStaff saved = appointmentStaffRepository.saveAndFlush(replacement);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_STAFF_CHANGED,
+                    "APPOINTMENT",
+                    appointment.getId(),
+                    AuditResult.SUCCESS,
+                    "Đổi nhân viên phụ trách lịch hẹn #" + appointment.getId() + " từ "
+                            + oldAssignment.getEmployee().getFullName() + " sang " + newEmployee.getFullName() + ".",
+                    before,
+                    snapshotAppointmentStaff(saved)
+            );
+        }
+        return AppointmentStaffDto.from(saved);
     }
 
     @Transactional
@@ -233,9 +285,35 @@ public class AppointmentStaffService {
             throw new BusinessRuleException("Nhân viên này đã được gỡ khỏi lịch hẹn trước đó.");
         }
 
+        Map<String, Object> before = snapshotAppointmentStaff(assignment);
         assignment.setStatus(AppointmentStaffStatus.UNASSIGNED);
         assignment.setUnassignedAt(Instant.now());
-        return AppointmentStaffDto.from(appointmentStaffRepository.saveAndFlush(assignment));
+        AppointmentStaff saved = appointmentStaffRepository.saveAndFlush(assignment);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_STAFF_CHANGED,
+                    "APPOINTMENT",
+                    appointmentId,
+                    AuditResult.SUCCESS,
+                    "Gỡ phân công nhân viên " + saved.getEmployee().getFullName() + " khỏi lịch hẹn #" + appointmentId + ".",
+                    before,
+                    snapshotAppointmentStaff(saved)
+            );
+        }
+        return AppointmentStaffDto.from(saved);
+    }
+
+    private Map<String, Object> snapshotAppointmentStaff(AppointmentStaff s) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("assignmentId", s.getId());
+        snap.put("appointmentId", s.getAppointment() != null ? s.getAppointment().getId() : null);
+        snap.put("employeeId", s.getEmployee() != null ? s.getEmployee().getId() : null);
+        snap.put("employeeName", s.getEmployee() != null ? s.getEmployee().getFullName() : null);
+        snap.put("assignmentRole", s.getAssignmentRole() != null ? s.getAssignmentRole().name() : null);
+        snap.put("status", s.getStatus() != null ? s.getStatus().name() : null);
+        return snap;
     }
 
     /**

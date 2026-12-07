@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section class="paw-container py-4">
+    <div class="mb-3">
+        <a th:href="@{/shop/audit-logs}" class="small fw-semibold text-decoration-none" style="color: var(--color-primary);">
+            &larr; Quay lại nhật ký kiểm toán
+        </a>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h1 class="h4 fw-bold mb-0" th:text="'Bản ghi kiểm toán #' + ${log.id}">Bản ghi #1</h1>
+        <span class="paw-badge paw-badge-primary" th:text="${log.action.displayName}">Hành động</span>
+        <span th:if="${log.result.name() == 'SUCCESS'}" class="paw-badge paw-badge-success">Thành công</span>
+        <span th:if="${log.result.name() == 'FAILURE'}" class="paw-badge paw-badge-danger">Thất bại</span>
+    </div>
+
+    <div class="paw-card p-4 mb-4">
+        <h2 class="h6 fw-bold mb-3">Thông tin sự kiện</h2>
+        <dl class="row mb-0 small g-3">
+            <dt class="col-sm-3 text-muted fw-semibold">Tổ chức</dt>
+            <dd class="col-sm-9 mb-0 fw-semibold" th:text="${log.organizationLabel()}">PetSpa</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Thời gian</dt>
+            <dd class="col-sm-9 mb-0 tabular-nums" th:text="${log.createdAtFormatted()}">01/12/2026</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Người thực hiện</dt>
+            <dd class="col-sm-9 mb-0">
+                <span class="fw-semibold" th:text="${log.actorName}">Người dùng</span>
+                <span class="text-muted ms-2" th:text="'(' + ${log.actorEmail} + ')'"></span>
+            </dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Hành động</dt>
+            <dd class="col-sm-9 mb-0" th:text="${log.action.displayName}">Hành động</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Đối tượng</dt>
+            <dd class="col-sm-9 mb-0 fw-semibold tabular-nums" th:text="${log.targetLabel()}">Lịch hẹn #1</dd>
+
+            <dt class="col-sm-3 text-muted fw-semibold">Mô tả</dt>
+            <dd class="col-sm-9 mb-0" th:text="${log.description != null ? log.description : 'Không có mô tả bổ sung'}">—</dd>
+        </dl>
+    </div>
+
+    <!-- Chi tiết thay đổi -->
+    <div class="paw-card p-4" th:if="${log.hasSnapshots()}">
+        <h2 class="h6 fw-bold mb-3">Chi tiết thay đổi</h2>
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <div class="small fw-semibold text-muted mb-2">Trước khi thay đổi</div>
+                <div class="p-3 rounded border small" style="background: #f8fafc;">
+                    <div th:if="${#lists.isEmpty(log.beforeSnapshotFields())}" class="text-muted">
+                        Không có dữ liệu trước đó (tạo mới)
+                    </div>
+                    <dl class="row mb-0 g-2" th:if="${!#lists.isEmpty(log.beforeSnapshotFields())}">
+                        <th:block th:each="f : ${log.beforeSnapshotFields()}">
+                            <dt class="col-5 text-muted fw-medium" th:text="${f.label}">Trường</dt>
+                            <dd class="col-7 mb-0 fw-semibold text-break" th:text="${f.value}">Giá trị</dd>
+                        </th:block>
+                    </dl>
+                </div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="small fw-semibold text-muted mb-2">Sau khi thay đổi</div>
+                <div class="p-3 rounded border small" style="background: #f0fdf4;">
+                    <div th:if="${#lists.isEmpty(log.afterSnapshotFields())}" class="text-muted">
+                        Không có dữ liệu sau thay đổi
+                    </div>
+                    <dl class="row mb-0 g-2" th:if="${!#lists.isEmpty(log.afterSnapshotFields())}">
+                        <th:block th:each="f : ${log.afterSnapshotFields()}">
+                            <dt class="col-5 text-muted fw-medium" th:text="${f.label}">Trường</dt>
+                            <dd class="col-7 mb-0 fw-semibold text-break" th:text="${f.value}">Giá trị</dd>
+                        </th:block>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

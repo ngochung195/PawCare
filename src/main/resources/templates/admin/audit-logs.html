@@ -10,9 +10,9 @@
     <!-- Page Header -->
     <div class="admin-page-header">
         <div>
-            <h1 id="admin-audit-heading" class="admin-page-title">Nhật ký hoạt động quản trị</h1>
+            <h1 id="admin-audit-heading" class="admin-page-title">Nhật ký hoạt động hệ thống &amp; tổ chức</h1>
             <p class="admin-page-subtitle">
-                Ghi nhận bất biến các thao tác quản trị quan trọng (khóa/mở khóa tài khoản, thay đổi vai trò). Chỉ đọc — không cho phép sửa hoặc xóa.
+                Ghi nhận bất biến các thao tác quản trị hệ thống và hoạt động của tất cả tổ chức. Chỉ đọc — không cho phép sửa hoặc xóa.
             </p>
         </div>
         <div class="admin-badge tabular-nums">
@@ -20,23 +20,48 @@
         </div>
     </div>
 
-    <!-- Filter Bar (synchronized with Admin Management pages) -->
+    <!-- Filter Bar -->
     <form method="get" th:action="@{/admin/audit-logs}" class="admin-card mb-4">
         <div class="row g-3 align-items-end">
             <div class="col-12 col-md-3">
-                <label for="al-actor" class="paw-label">Người thực hiện (Actor)</label>
-                <input id="al-actor" type="text" name="actor" class="paw-input"
-                       th:value="${actor}" placeholder="Tên hoặc email quản trị viên...">
+                <label for="al-org" class="paw-label">Tổ chức</label>
+                <select id="al-org" name="organizationId" class="paw-select">
+                    <option value="">Tất cả tổ chức &amp; hệ thống</option>
+                    <option value="SYSTEM" th:selected="${selectedOrgFilter == 'SYSTEM'}">Chỉ sự kiện hệ thống</option>
+                    <option th:each="org : ${organizationOptions}"
+                            th:value="${org.id}"
+                            th:text="${org.name + ' (' + org.code + ')'}"
+                            th:selected="${selectedOrgFilter == #strings.toString(org.id)}">
+                    </option>
+                </select>
             </div>
 
-            <div class="col-6 col-md-2">
+            <div class="col-12 col-md-3">
+                <label for="al-actor" class="paw-label">Người thực hiện</label>
+                <input id="al-actor" type="text" name="actor" class="paw-input"
+                       th:value="${actor}" placeholder="Tên hoặc email...">
+            </div>
+
+            <div class="col-6 col-md-3">
                 <label for="al-action" class="paw-label">Hành động</label>
                 <select id="al-action" name="action" class="paw-select">
-                    <option value="">Tất cả</option>
+                    <option value="">Tất cả hành động</option>
                     <option th:each="act : ${actionOptions}"
                             th:value="${act.name()}"
                             th:text="${act.displayName}"
                             th:selected="${selectedAction != null and selectedAction == act}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="al-entity" class="paw-label">Đối tượng</label>
+                <select id="al-entity" name="targetType" class="paw-select">
+                    <option value="">Tất cả đối tượng</option>
+                    <option th:each="entry : ${targetTypeOptions}"
+                            th:value="${entry.key}"
+                            th:text="${entry.value}"
+                            th:selected="${selectedTargetType != null and selectedTargetType.equalsIgnoreCase(entry.key)}">
                     </option>
                 </select>
             </div>
@@ -53,26 +78,23 @@
                 </select>
             </div>
 
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-3">
                 <label for="al-from" class="paw-label">Từ ngày</label>
                 <input id="al-from" type="date" name="fromDate" class="paw-input"
                        th:value="${fromDate}">
             </div>
 
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-3">
                 <label for="al-to" class="paw-label">Đến ngày</label>
                 <input id="al-to" type="date" name="toDate" class="paw-input"
                        th:value="${toDate}">
             </div>
 
-            <div class="col-12 col-md-1 d-flex gap-2">
-                <button type="submit" class="admin-btn admin-btn-primary w-100">Lọc</button>
+            <div class="col-6 col-md-4 d-flex gap-2 justify-content-end">
+                <a th:if="${!#strings.isEmpty(selectedOrgFilter) or !#strings.isEmpty(actor) or selectedAction != null or !#strings.isEmpty(selectedTargetType) or selectedResult != null or fromDate != null or toDate != null}"
+                   th:href="@{/admin/audit-logs}" class="admin-btn admin-btn-secondary">Đặt lại</a>
+                <button type="submit" class="admin-btn admin-btn-primary">Lọc nhật ký</button>
             </div>
-        </div>
-        <div class="mt-2 d-flex justify-content-end"
-             th:if="${!#strings.isEmpty(actor) or selectedAction != null or selectedResult != null or fromDate != null or toDate != null}">
-            <a th:href="@{/admin/audit-logs}" class="small fw-semibold text-decoration-none"
-               style="color: var(--admin-primary);">Đặt lại tất cả bộ lọc</a>
         </div>
     </form>
 
@@ -87,20 +109,25 @@
             <table class="admin-table">
                 <thead>
                 <tr>
-                    <th style="width: 64px;">ID</th>
-                    <th style="width: 165px;">Thời gian</th>
-                    <th>Người thực hiện</th>
-                    <th style="width: 165px;">Hành động</th>
-                    <th style="width: 130px;">Đối tượng</th>
-                    <th style="width: 120px;">Kết quả</th>
-                    <th>Mô tả</th>
-                    <th class="text-end" style="width: 105px;">Chi tiết</th>
+                    <th style="width: 56px;">Mã</th>
+                    <th style="min-width: 145px;">Thời gian</th>
+                    <th style="min-width: 135px;">Tổ chức</th>
+                    <th style="min-width: 170px;">Người thực hiện</th>
+                    <th style="min-width: 165px;">Hành động</th>
+                    <th style="min-width: 125px;">Đối tượng</th>
+                    <th style="min-width: 100px;">Kết quả</th>
+                    <th style="min-width: 240px;">Mô tả</th>
+                    <th class="text-end" style="width: 80px;">Chi tiết</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:each="log : ${logs}">
                     <td class="fw-semibold tabular-nums" th:text="${log.id}">1</td>
                     <td class="small text-muted tabular-nums text-nowrap" th:text="${log.createdAtFormatted()}">01/12/2026 08:00:00</td>
+                    <td>
+                        <span th:if="${log.organizationId != null}" class="admin-badge text-nowrap" th:text="${log.organizationLabel()}">PetSpa</span>
+                        <span th:if="${log.organizationId == null}" class="small text-muted text-nowrap">Hệ thống</span>
+                    </td>
                     <td>
                         <a th:if="${log.actorId != null}"
                            th:href="@{/admin/users/{id}(id=${log.actorId})}"
@@ -115,7 +142,7 @@
                             Khóa tài khoản
                         </span>
                     </td>
-                    <td class="small fw-semibold tabular-nums text-nowrap" th:text="${log.targetLabel()}">USER #1</td>
+                    <td class="small fw-semibold tabular-nums text-nowrap" th:text="${log.targetLabel()}">Người dùng #1</td>
                     <td>
                         <span th:if="${log.result.name() == 'SUCCESS'}" class="admin-badge admin-badge-success text-nowrap">
                             Thành công
@@ -124,7 +151,7 @@
                             Thất bại
                         </span>
                     </td>
-                    <td class="small text-muted" style="max-width: 280px;"
+                    <td class="small text-muted" style="min-width: 240px;"
                         th:text="${log.description != null ? log.description : '—'}">Mô tả</td>
                     <td class="text-end">
                         <a th:href="@{/admin/audit-logs/{id}(id=${log.id})}"
@@ -148,20 +175,20 @@
                     <li>
                         <a class="admin-page-link"
                            th:classappend="${logsPage.first} ? ' disabled'"
-                           th:href="@{/admin/audit-logs(actor=${actor},action=${selectedAction},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${logsPage.number - 1},size=${logsPage.size})}">
+                           th:href="@{/admin/audit-logs(organizationId=${selectedOrgFilter},actor=${actor},action=${selectedAction},targetType=${selectedTargetType},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${logsPage.number - 1},size=${logsPage.size})}">
                             &larr; Trước
                         </a>
                     </li>
                     <li th:each="pg : ${#numbers.sequence(0, logsPage.totalPages - 1)}">
                         <a class="admin-page-link tabular-nums"
                            th:classappend="${pg == logsPage.number} ? ' active'"
-                           th:href="@{/admin/audit-logs(actor=${actor},action=${selectedAction},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${pg},size=${logsPage.size})}"
+                           th:href="@{/admin/audit-logs(organizationId=${selectedOrgFilter},actor=${actor},action=${selectedAction},targetType=${selectedTargetType},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${pg},size=${logsPage.size})}"
                            th:text="${pg + 1}">1</a>
                     </li>
                     <li>
                         <a class="admin-page-link"
                            th:classappend="${logsPage.last} ? ' disabled'"
-                           th:href="@{/admin/audit-logs(actor=${actor},action=${selectedAction},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${logsPage.number + 1},size=${logsPage.size})}">
+                           th:href="@{/admin/audit-logs(organizationId=${selectedOrgFilter},actor=${actor},action=${selectedAction},targetType=${selectedTargetType},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${logsPage.number + 1},size=${logsPage.size})}">
                             Sau &rarr;
                         </a>
                     </li>

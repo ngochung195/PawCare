@@ -22,7 +22,10 @@ import java.time.Instant;
                 @Index(name = "idx_audit_logs_created_at", columnList = "created_at"),
                 @Index(name = "idx_audit_logs_action_result_created", columnList = "action, result, created_at"),
                 @Index(name = "idx_audit_logs_actor_email", columnList = "actor_email"),
-                @Index(name = "idx_audit_logs_target", columnList = "target_type, target_id")
+                @Index(name = "idx_audit_logs_target", columnList = "target_type, target_id"),
+                @Index(name = "idx_audit_logs_org_created", columnList = "organization_id, created_at"),
+                @Index(name = "idx_audit_logs_org_action_created", columnList = "organization_id, action, created_at"),
+                @Index(name = "idx_audit_logs_org_target", columnList = "organization_id, target_type, target_id")
         }
 )
 public class AdminAuditLog {
@@ -30,6 +33,9 @@ public class AdminAuditLog {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "organization_id")
+    private Long organizationId;
 
     @Column(name = "actor_id")
     private Long actorId;
@@ -42,7 +48,7 @@ public class AdminAuditLog {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(name = "action", nullable = false, length = 50)
+    @Column(name = "action", nullable = false, length = 80)
     private AuditAction action;
 
     @Column(name = "target_type", nullable = false, length = 50)
@@ -58,6 +64,12 @@ public class AdminAuditLog {
 
     @Column(name = "description", length = 500)
     private String description;
+
+    @Column(name = "before_snapshot", columnDefinition = "TEXT")
+    private String beforeSnapshot;
+
+    @Column(name = "after_snapshot", columnDefinition = "TEXT")
+    private String afterSnapshot;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -75,6 +87,14 @@ public class AdminAuditLog {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(Long organizationId) {
+        this.organizationId = organizationId;
     }
 
     public Long getActorId() {
@@ -139,6 +159,22 @@ public class AdminAuditLog {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getBeforeSnapshot() {
+        return beforeSnapshot;
+    }
+
+    public void setBeforeSnapshot(String beforeSnapshot) {
+        this.beforeSnapshot = beforeSnapshot;
+    }
+
+    public String getAfterSnapshot() {
+        return afterSnapshot;
+    }
+
+    public void setAfterSnapshot(String afterSnapshot) {
+        this.afterSnapshot = afterSnapshot;
     }
 
     public Instant getCreatedAt() {

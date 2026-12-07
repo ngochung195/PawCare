@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/admin/audit-logs")
@@ -29,8 +31,10 @@ public class AdminAuditLogController {
 
     @GetMapping
     public String listAuditLogs(
+            @RequestParam(name = "organizationId", required = false) String organizationFilter,
             @RequestParam(name = "actor", required = false) String actor,
             @RequestParam(name = "action", required = false) AuditAction action,
+            @RequestParam(name = "targetType", required = false) String targetType,
             @RequestParam(name = "result", required = false) AuditResult result,
             @RequestParam(name = "fromDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
@@ -40,15 +44,33 @@ public class AdminAuditLogController {
             @RequestParam(name = "size", defaultValue = "15") int size,
             Model model
     ) {
-        Page<AdminAuditLogDto> logsPage = auditLogService.searchLogs(
-                actor, action, result, fromDate, toDate, page, size
+        boolean systemOnly = "SYSTEM".equalsIgnoreCase(organizationFilter);
+        Long parsedOrgId = null;
+        if (!systemOnly && organizationFilter != null && !organizationFilter.isBlank()) {
+            try {
+                parsedOrgId = Long.parseLong(organizationFilter.trim());
+            } catch (NumberFormatException ignored) {
+                parsedOrgId = null;
+            }
+        }
+
+        Page<AdminAuditLogDto> logsPage = auditLogService.searchMultiOrgLogs(
+                parsedOrgId, systemOnly, actor, action, targetType, result, fromDate, toDate, page, size
         );
 
         model.addAttribute("pageTitle", "Nhật ký hoạt động – PawCare Admin");
         model.addAttribute("logsPage", logsPage);
         model.addAttribute("logs", logsPage.getContent());
+        model.addAttribute("selectedOrgFilter", organizationFilter == null ? "" : organizationFilter.trim());
+        model.addAttribute("organizationOptions", auditLogService.listOrganizationsForFilter());
         model.addAttribute("actor", actor == null ? "" : actor);
         model.addAttribute("selectedAction", action);
+        Map<String, String> targetTypeOptions = new LinkedHashMap<>();
+        for (String tt : auditLogService.listDistinctTargetTypes()) {
+            targetTypeOptions.put(tt, AdminAuditLogDto.targetTypeDisplayName(tt));
+        }
+        model.addAttribute("selectedTargetType", targetType == null ? "" : targetType.trim());
+        model.addAttribute("targetTypeOptions", targetTypeOptions);
         model.addAttribute("selectedResult", result);
         model.addAttribute("fromDate", fromDate);
         model.addAttribute("toDate", toDate);

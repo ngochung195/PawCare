@@ -1,5 +1,8 @@
 package com.pawcare.employee.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.employee.dto.EmployeeDetailDto;
@@ -30,8 +33,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -44,6 +50,28 @@ public class EmployeeService {
     private final OrganizationAccessGuard organizationAccessGuard;
     private final RoleRepository roleRepository;
     private final OrganizationMemberRoleRepository memberRoleRepository;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public EmployeeService(
+            EmployeeProfileRepository employeeRepository,
+            OrganizationRepository organizationRepository,
+            OrganizationMemberRepository organizationMemberRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            RoleRepository roleRepository,
+            OrganizationMemberRoleRepository memberRoleRepository,
+            AdminAuditLogService auditLogService
+    ) {
+        this.employeeRepository = employeeRepository;
+        this.organizationRepository = organizationRepository;
+        this.organizationMemberRepository = organizationMemberRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.roleRepository = roleRepository;
+        this.memberRoleRepository = memberRoleRepository;
+        this.auditLogService = auditLogService;
+    }
 
     public EmployeeService(
             EmployeeProfileRepository employeeRepository,
@@ -54,13 +82,8 @@ public class EmployeeService {
             RoleRepository roleRepository,
             OrganizationMemberRoleRepository memberRoleRepository
     ) {
-        this.employeeRepository = employeeRepository;
-        this.organizationRepository = organizationRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
-        this.roleRepository = roleRepository;
-        this.memberRoleRepository = memberRoleRepository;
+        this(employeeRepository, organizationRepository, organizationMemberRepository, userRepository,
+                organizationAccessGuard, roleRepository, memberRoleRepository, null);
     }
 
     public List<EmployeeSummaryDto> searchEmployees(
@@ -119,6 +142,19 @@ public class EmployeeService {
         employee.setResignedAt(null);
 
         EmployeeProfile saved = employeeRepository.saveAndFlush(employee);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.EMPLOYEE_CHANGED,
+                    "EMPLOYEE",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Tạo hồ sơ nhân viên " + saved.getFullName() + " (" + saved.getEmployeeCode() + ").",
+                    null,
+                    snapshotEmployee(saved)
+            );
+        }
         return EmployeeDetailDto.from(saved);
     }
 
@@ -141,6 +177,7 @@ public class EmployeeService {
             throw new BusinessRuleException("Mã nhân viên " + normalizedCode + " đã được sử dụng bởi nhân viên khác trong cửa hàng.");
         }
 
+        Map<String, Object> before = snapshotEmployee(employee);
         employee.setEmployeeCode(normalizedCode);
         employee.setFullName(form.getFullName());
         employee.setPhone(form.getPhone());
@@ -150,6 +187,19 @@ public class EmployeeService {
 
         EmployeeProfile saved = employeeRepository.saveAndFlush(employee);
         syncLinkedMemberRoleWithJobTitle(organizationId, saved);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.EMPLOYEE_CHANGED,
+                    "EMPLOYEE",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Cập nhật hồ sơ nhân viên " + saved.getFullName() + " (" + saved.getEmployeeCode() + ").",
+                    before,
+                    snapshotEmployee(saved)
+            );
+        }
         return EmployeeDetailDto.from(saved);
     }
 
@@ -284,11 +334,38 @@ public class EmployeeService {
             employee.setOrganizationMember(linkedMember);
         }
 
+        Map<String, Object> before = snapshotEmployee(employee);
         employee.setEmploymentStatus(EmploymentStatus.RESIGNED);
         employee.setResignedAt(resignedDate != null ? resignedDate : LocalDate.now());
 
         EmployeeProfile saved = employeeRepository.saveAndFlush(employee);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.EMPLOYEE_CHANGED,
+                    "EMPLOYEE",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Đánh dấu nghỉ việc nhân viên " + saved.getFullName() + " (" + saved.getEmployeeCode() + ").",
+                    before,
+                    snapshotEmployee(saved)
+            );
+        }
         return EmployeeDetailDto.from(saved);
+    }
+
+    private Map<String, Object> snapshotEmployee(EmployeeProfile employee) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("id", employee.getId());
+        snap.put("employeeCode", employee.getEmployeeCode());
+        snap.put("fullName", employee.getFullName());
+        snap.put("jobTitle", employee.getJobTitle());
+        snap.put("phone", employee.getPhone());
+        snap.put("email", employee.getEmail());
+        snap.put("employmentStatus", employee.getEmploymentStatus() != null ? employee.getEmploymentStatus().name() : null);
+        snap.put("linkedUserId", employee.getUser() != null ? employee.getUser().getId() : null);
+        return snap;
     }
 
     /**

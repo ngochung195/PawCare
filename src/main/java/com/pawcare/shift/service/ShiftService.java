@@ -1,5 +1,8 @@
 package com.pawcare.shift.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.employee.dto.EmployeeSummaryDto;
@@ -31,8 +34,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -55,6 +61,26 @@ public class ShiftService {
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public ShiftService(
+            WorkShiftRepository workShiftRepository,
+            ShiftAssignmentRepository shiftAssignmentRepository,
+            EmployeeProfileRepository employeeRepository,
+            OrganizationRepository organizationRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            AdminAuditLogService auditLogService
+    ) {
+        this.workShiftRepository = workShiftRepository;
+        this.shiftAssignmentRepository = shiftAssignmentRepository;
+        this.employeeRepository = employeeRepository;
+        this.organizationRepository = organizationRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.auditLogService = auditLogService;
+    }
 
     public ShiftService(
             WorkShiftRepository workShiftRepository,
@@ -64,12 +90,8 @@ public class ShiftService {
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
-        this.workShiftRepository = workShiftRepository;
-        this.shiftAssignmentRepository = shiftAssignmentRepository;
-        this.employeeRepository = employeeRepository;
-        this.organizationRepository = organizationRepository;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
+        this(workShiftRepository, shiftAssignmentRepository, employeeRepository, organizationRepository,
+                userRepository, organizationAccessGuard, null);
     }
 
     // ==================== WorkShift Templates ====================
@@ -232,7 +254,21 @@ public class ShiftService {
         assignment.setNotes(form.getNotes());
         assignment.setCreatedBy(creator);
 
-        return ShiftAssignmentDto.from(shiftAssignmentRepository.saveAndFlush(assignment));
+        ShiftAssignment saved = shiftAssignmentRepository.saveAndFlush(assignment);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.SHIFT_ASSIGNMENT_CHANGED,
+                    "SHIFT_ASSIGNMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Phân công ca \"" + shift.getName() + "\" cho " + employee.getFullName() + " ngày " + form.getWorkDate() + ".",
+                    null,
+                    snapshotShiftAssignment(saved)
+            );
+        }
+        return ShiftAssignmentDto.from(saved);
     }
 
     @Transactional
@@ -264,6 +300,7 @@ public class ShiftService {
 
         checkNoOverlap(newEmployee, newStartAt, newEndAt, assignment.getId());
 
+        Map<String, Object> before = snapshotShiftAssignment(assignment);
         assignment.setShift(newShift);
         assignment.setEmployee(newEmployee);
         assignment.setWorkDate(form.getWorkDate());
@@ -271,7 +308,21 @@ public class ShiftService {
         assignment.setEndAt(newEndAt);
         assignment.setNotes(form.getNotes());
 
-        return ShiftAssignmentDto.from(shiftAssignmentRepository.saveAndFlush(assignment));
+        ShiftAssignment saved = shiftAssignmentRepository.saveAndFlush(assignment);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.SHIFT_ASSIGNMENT_CHANGED,
+                    "SHIFT_ASSIGNMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Cập nhật phân công ca #" + saved.getId() + " (" + newShift.getName() + " - " + newEmployee.getFullName() + ").",
+                    before,
+                    snapshotShiftAssignment(saved)
+            );
+        }
+        return ShiftAssignmentDto.from(saved);
     }
 
     @Transactional
@@ -312,11 +363,38 @@ public class ShiftService {
         if (assignment.getStatus() != ShiftAssignmentStatus.SCHEDULED) {
             throw new BusinessRuleException("Chỉ có thể hủy ca khi lịch đang ở trạng thái Đã phân công.");
         }
+        Map<String, Object> before = snapshotShiftAssignment(assignment);
         assignment.setStatus(ShiftAssignmentStatus.OFF);
         if (reason != null && !reason.isBlank()) {
             assignment.setNotes(reason.trim());
         }
-        return ShiftAssignmentDto.from(shiftAssignmentRepository.saveAndFlush(assignment));
+        ShiftAssignment saved = shiftAssignmentRepository.saveAndFlush(assignment);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.SHIFT_ASSIGNMENT_CHANGED,
+                    "SHIFT_ASSIGNMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Hủy ca phân công #" + saved.getId() + " của " + saved.getEmployee().getFullName() + ".",
+                    before,
+                    snapshotShiftAssignment(saved)
+            );
+        }
+        return ShiftAssignmentDto.from(saved);
+    }
+
+    private Map<String, Object> snapshotShiftAssignment(ShiftAssignment a) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("id", a.getId());
+        snap.put("shiftName", a.getShift() != null ? a.getShift().getName() : null);
+        snap.put("employeeId", a.getEmployee() != null ? a.getEmployee().getId() : null);
+        snap.put("employeeName", a.getEmployee() != null ? a.getEmployee().getFullName() : null);
+        snap.put("workDate", a.getWorkDate() != null ? a.getWorkDate().toString() : null);
+        snap.put("status", a.getStatus() != null ? a.getStatus().name() : null);
+        snap.put("notes", a.getNotes());
+        return snap;
     }
 
     @Transactional

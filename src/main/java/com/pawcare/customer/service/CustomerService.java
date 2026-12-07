@@ -1,5 +1,8 @@
 package com.pawcare.customer.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.customer.dto.CustomerDeactivationRequestDto;
@@ -37,9 +40,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -53,6 +58,30 @@ public class CustomerService {
     private final OrganizationPetLinkService organizationPetLinkService;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public CustomerService(
+            CustomerRepository customerRepository,
+            CustomerDeactivationRequestRepository deactivationRequestRepository,
+            OrganizationRepository organizationRepository,
+            PetRepository petRepository,
+            PetOwnershipService petOwnershipService,
+            OrganizationPetLinkService organizationPetLinkService,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            AdminAuditLogService auditLogService
+    ) {
+        this.customerRepository = customerRepository;
+        this.deactivationRequestRepository = deactivationRequestRepository;
+        this.organizationRepository = organizationRepository;
+        this.petRepository = petRepository;
+        this.petOwnershipService = petOwnershipService;
+        this.organizationPetLinkService = organizationPetLinkService;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.auditLogService = auditLogService;
+    }
 
     public CustomerService(
             CustomerRepository customerRepository,
@@ -64,14 +93,8 @@ public class CustomerService {
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
-        this.customerRepository = customerRepository;
-        this.deactivationRequestRepository = deactivationRequestRepository;
-        this.organizationRepository = organizationRepository;
-        this.petRepository = petRepository;
-        this.petOwnershipService = petOwnershipService;
-        this.organizationPetLinkService = organizationPetLinkService;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
+        this(customerRepository, deactivationRequestRepository, organizationRepository, petRepository,
+                petOwnershipService, organizationPetLinkService, userRepository, organizationAccessGuard, null);
     }
 
     public List<CustomerSummaryDto> searchCustomers(
@@ -148,6 +171,19 @@ public class CustomerService {
         customer.setCreatedBy(creator);
 
         Customer saved = customerRepository.saveAndFlush(customer);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    userId,
+                    AuditAction.CUSTOMER_CREATED,
+                    "CUSTOMER",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Tạo khách hàng " + saved.getFullName() + " (" + saved.getPhone() + ").",
+                    null,
+                    snapshotCustomer(saved)
+            );
+        }
         return toDetailDto(saved, List.of());
     }
 
@@ -167,6 +203,7 @@ public class CustomerService {
             throw new BusinessRuleException("Số điện thoại " + normalizedPhone + " đã được dùng bởi một khách hàng khác trong cửa hàng.");
         }
 
+        Map<String, Object> before = snapshotCustomer(customer);
         customer.setFullName(form.getFullName());
         customer.setPhone(normalizedPhone);
         customer.setEmail(form.getEmail());
@@ -174,6 +211,19 @@ public class CustomerService {
         customer.setNotes(form.getNotes());
 
         Customer saved = customerRepository.saveAndFlush(customer);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    userId,
+                    AuditAction.CUSTOMER_UPDATED,
+                    "CUSTOMER",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Cập nhật thông tin khách hàng " + saved.getFullName() + " (" + saved.getPhone() + ").",
+                    before,
+                    snapshotCustomer(saved)
+            );
+        }
         List<CustomerPetDto> pets = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId())
                 .stream()
                 .map(this::toCustomerPetDto)
@@ -192,10 +242,35 @@ public class CustomerService {
         if (customer.getStatus() == CustomerStatus.INACTIVE) {
             throw new BusinessRuleException("Khách hàng này đã ở trạng thái ngừng hoạt động.");
         }
+        Map<String, Object> before = snapshotCustomer(customer);
         customer.setStatus(CustomerStatus.INACTIVE);
         Customer saved = customerRepository.saveAndFlush(customer);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    userId,
+                    AuditAction.CUSTOMER_UPDATED,
+                    "CUSTOMER",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Ngừng hoạt động khách hàng " + saved.getFullName() + ".",
+                    before,
+                    snapshotCustomer(saved)
+            );
+        }
         long petCount = petRepository.findByOrganizationIdAndCustomerId(organizationId, saved.getId()).size();
         return toSummaryDto(saved, petCount);
+    }
+
+    private Map<String, Object> snapshotCustomer(Customer customer) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("id", customer.getId());
+        snap.put("fullName", customer.getFullName());
+        snap.put("phone", customer.getPhone());
+        snap.put("email", customer.getEmail());
+        snap.put("address", customer.getAddress());
+        snap.put("status", customer.getStatus() != null ? customer.getStatus().name() : null);
+        return snap;
     }
 
     @Transactional

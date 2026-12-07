@@ -1,5 +1,8 @@
 package com.pawcare.organization.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.common.exception.BusinessRuleException;
 import com.pawcare.common.exception.ResourceNotFoundException;
 import com.pawcare.household.entity.Household;
@@ -35,7 +38,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -51,6 +56,7 @@ public class OrganizationMemberService {
     private final OrganizationMemberMapper mapper;
     private final RoleRepository roleRepository;
     private final OrganizationMemberRoleRepository memberRoleRepository;
+    private final AdminAuditLogService auditLogService;
 
     @Autowired
     public OrganizationMemberService(
@@ -62,7 +68,8 @@ public class OrganizationMemberService {
             HouseholdInvitationRepository householdInvitationRepository,
             OrganizationMemberMapper mapper,
             RoleRepository roleRepository,
-            OrganizationMemberRoleRepository memberRoleRepository
+            OrganizationMemberRoleRepository memberRoleRepository,
+            AdminAuditLogService auditLogService
     ) {
         this.memberRepository = memberRepository;
         this.organizationRepository = organizationRepository;
@@ -73,6 +80,7 @@ public class OrganizationMemberService {
         this.mapper = mapper;
         this.roleRepository = roleRepository;
         this.memberRoleRepository = memberRoleRepository;
+        this.auditLogService = auditLogService;
     }
 
     public OrganizationMemberService(
@@ -85,7 +93,7 @@ public class OrganizationMemberService {
             OrganizationMemberMapper mapper
     ) {
         this(memberRepository, organizationRepository, userRepository, householdRepository,
-                householdMemberRepository, householdInvitationRepository, mapper, null, null);
+                householdMemberRepository, householdInvitationRepository, mapper, null, null, null);
     }
 
     @Transactional
@@ -135,6 +143,20 @@ public class OrganizationMemberService {
         // Transitional dual-sync for HOUSEHOLD organizations + clear conflicting pending invitations
         if (org.getType() == OrganizationType.HOUSEHOLD) {
             syncToHouseholdMemberAndClearPendingInvitations(org.getId(), user, effectiveRole, MembershipStatus.ACTIVE, now, null);
+        }
+
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    org.getId(),
+                    null,
+                    AuditAction.MEMBER_ADDED,
+                    "ORGANIZATION_MEMBER",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Thêm thành viên " + user.getEmail() + " vào tổ chức " + org.getName() + " với vai trò " + effectiveRole.name() + ".",
+                    null,
+                    snapshotMember(saved)
+            );
         }
 
         return mapper.toMemberDto(saved);
@@ -237,6 +259,7 @@ public class OrganizationMemberService {
         }
 
         Instant now = Instant.now();
+        Map<String, Object> before = snapshotMember(member);
         member.setStatus(MembershipStatus.LEFT);
         member.setLeftAt(now);
         memberRepository.save(member);
@@ -244,6 +267,20 @@ public class OrganizationMemberService {
         if (member.getOrganization().getType() == OrganizationType.HOUSEHOLD) {
             syncToHouseholdMemberAndClearPendingInvitations(
                     organizationId, member.getUser(), member.getMemberRole(), MembershipStatus.LEFT, member.getJoinedAt(), now
+            );
+        }
+
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    userId,
+                    AuditAction.MEMBER_REMOVED,
+                    "ORGANIZATION_MEMBER",
+                    member.getId(),
+                    AuditResult.SUCCESS,
+                    "Thành viên " + member.getUser().getEmail() + " rời tổ chức " + member.getOrganization().getName() + ".",
+                    before,
+                    snapshotMember(member)
             );
         }
     }
@@ -264,6 +301,7 @@ public class OrganizationMemberService {
         }
 
         Instant now = Instant.now();
+        Map<String, Object> before = snapshotMember(target);
         target.setStatus(MembershipStatus.REMOVED);
         target.setLeftAt(now);
         memberRepository.save(target);
@@ -273,6 +311,31 @@ public class OrganizationMemberService {
                     organizationId, target.getUser(), target.getMemberRole(), MembershipStatus.REMOVED, target.getJoinedAt(), now
             );
         }
+
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.MEMBER_REMOVED,
+                    "ORGANIZATION_MEMBER",
+                    target.getId(),
+                    AuditResult.SUCCESS,
+                    "Gỡ thành viên " + target.getUser().getEmail() + " khỏi tổ chức " + target.getOrganization().getName() + ".",
+                    before,
+                    snapshotMember(target)
+            );
+        }
+    }
+
+    private Map<String, Object> snapshotMember(OrganizationMember member) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("memberId", member.getId());
+        snap.put("organizationId", member.getOrganization() != null ? member.getOrganization().getId() : null);
+        snap.put("userId", member.getUser() != null ? member.getUser().getId() : null);
+        snap.put("userEmail", member.getUser() != null ? member.getUser().getEmail() : null);
+        snap.put("memberRole", member.getMemberRole() != null ? member.getMemberRole().name() : null);
+        snap.put("status", member.getStatus() != null ? member.getStatus().name() : null);
+        return snap;
     }
 
     public List<UserOrganizationMembershipDto> listUserOrganizations(Long userId) {

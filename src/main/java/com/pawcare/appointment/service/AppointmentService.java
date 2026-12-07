@@ -1,5 +1,8 @@
 package com.pawcare.appointment.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.appointment.dto.AppointmentDetailDto;
 import com.pawcare.appointment.dto.AppointmentForm;
 import com.pawcare.appointment.dto.AppointmentSummaryDto;
@@ -47,8 +50,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @Transactional(readOnly = true)
@@ -66,6 +72,38 @@ public class AppointmentService {
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public AppointmentService(
+            AppointmentRepository appointmentRepository,
+            AppointmentStaffRepository appointmentStaffRepository,
+            AppointmentStaffService appointmentStaffService,
+            CustomerRepository customerRepository,
+            PetRepository petRepository,
+            OrganizationPetLinkRepository petLinkRepository,
+            CareTaskCatalogRepository catalogRepository,
+            CareTaskStepTemplateService stepTemplateService,
+            CareStepInstanceRepository careStepInstanceRepository,
+            OrganizationRepository organizationRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            AdminAuditLogService auditLogService
+    ) {
+        this.appointmentRepository = appointmentRepository;
+        this.appointmentStaffRepository = appointmentStaffRepository;
+        this.appointmentStaffService = appointmentStaffService;
+        this.customerRepository = customerRepository;
+        this.petRepository = petRepository;
+        this.petLinkRepository = petLinkRepository;
+        this.catalogRepository = catalogRepository;
+        this.stepTemplateService = stepTemplateService;
+        this.careStepInstanceRepository = careStepInstanceRepository;
+        this.organizationRepository = organizationRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.auditLogService = auditLogService;
+    }
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
@@ -81,18 +119,9 @@ public class AppointmentService {
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
-        this.appointmentRepository = appointmentRepository;
-        this.appointmentStaffRepository = appointmentStaffRepository;
-        this.appointmentStaffService = appointmentStaffService;
-        this.customerRepository = customerRepository;
-        this.petRepository = petRepository;
-        this.petLinkRepository = petLinkRepository;
-        this.catalogRepository = catalogRepository;
-        this.stepTemplateService = stepTemplateService;
-        this.careStepInstanceRepository = careStepInstanceRepository;
-        this.organizationRepository = organizationRepository;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
+        this(appointmentRepository, appointmentStaffRepository, appointmentStaffService, customerRepository,
+                petRepository, petLinkRepository, catalogRepository, stepTemplateService, careStepInstanceRepository,
+                organizationRepository, userRepository, organizationAccessGuard, null);
     }
 
     public List<AppointmentSummaryDto> searchAppointments(
@@ -188,6 +217,19 @@ public class AppointmentService {
             staff.setAssignedAt(Instant.now());
             appointmentStaffRepository.saveAndFlush(staff);
         }
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_CREATED,
+                    "APPOINTMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Tạo lịch hẹn #" + saved.getId() + " cho thú cưng " + pet.getName() + " (khách hàng " + customer.getFullName() + ").",
+                    null,
+                    snapshotAppointment(saved)
+            );
+        }
         return AppointmentDetailDto.from(saved);
     }
 
@@ -223,6 +265,7 @@ public class AppointmentService {
         }
 
         Pet pet = lockAndValidateServicedPet(organizationId, customer, form.getPetId(), form.getStartAt(), endAt, appointment.getId());
+        Map<String, Object> before = snapshotAppointment(appointment);
 
         appointment.setCustomer(customer);
         appointment.setPet(pet);
@@ -241,6 +284,19 @@ public class AppointmentService {
 
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
         snapshotStepsForAppointmentTasks(organizationId, saved);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_UPDATED,
+                    "APPOINTMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Cập nhật thông tin lịch hẹn #" + saved.getId() + " (" + pet.getName() + ").",
+                    before,
+                    snapshotAppointment(saved)
+            );
+        }
         return AppointmentDetailDto.from(saved);
     }
 
@@ -283,6 +339,7 @@ public class AppointmentService {
             }
         }
 
+        Map<String, Object> before = snapshotAppointment(appointment);
         User actor = userRepository.findById(actorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người cập nhật."));
         appointment.setStatus(targetStatus);
@@ -296,7 +353,24 @@ public class AppointmentService {
             }
         }
 
-        return AppointmentDetailDto.from(appointmentRepository.saveAndFlush(appointment));
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        if (auditLogService != null) {
+            AuditAction auditAction = (targetStatus == AppointmentStatus.COMPLETED)
+                    ? AuditAction.APPOINTMENT_COMPLETED
+                    : AuditAction.APPOINTMENT_UPDATED;
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    auditAction,
+                    "APPOINTMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Chuyển trạng thái lịch hẹn #" + saved.getId() + " từ " + current.name() + " sang " + targetStatus.name() + ".",
+                    before,
+                    snapshotAppointment(saved)
+            );
+        }
+        return AppointmentDetailDto.from(saved);
     }
 
     @Transactional
@@ -316,6 +390,7 @@ public class AppointmentService {
             );
         }
 
+        Map<String, Object> before = snapshotAppointment(appointment);
         User actor = userRepository.findById(actorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người cập nhật."));
         appointment.setStatus(AppointmentStatus.CANCELLED);
@@ -328,7 +403,37 @@ public class AppointmentService {
             t.setStatus(AppointmentTaskStatus.CANCELLED);
         }
 
-        return AppointmentDetailDto.from(appointmentRepository.saveAndFlush(appointment));
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_CANCELLED,
+                    "APPOINTMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Hủy lịch hẹn #" + saved.getId() + (cancelReason != null && !cancelReason.isBlank() ? " (Lý do: " + cancelReason.trim() + ")" : "") + ".",
+                    before,
+                    snapshotAppointment(saved)
+            );
+        }
+        return AppointmentDetailDto.from(saved);
+    }
+
+    private Map<String, Object> snapshotAppointment(Appointment a) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("id", a.getId());
+        snap.put("customerId", a.getCustomer() != null ? a.getCustomer().getId() : null);
+        snap.put("customerName", a.getCustomer() != null ? a.getCustomer().getFullName() : null);
+        snap.put("petId", a.getPet() != null ? a.getPet().getId() : null);
+        snap.put("petName", a.getPet() != null ? a.getPet().getName() : null);
+        snap.put("startAt", a.getStartAt() != null ? a.getStartAt().toString() : null);
+        snap.put("endAt", a.getEndAt() != null ? a.getEndAt().toString() : null);
+        snap.put("totalDurationMinutes", a.getTotalDurationMinutes());
+        snap.put("estimatedTotalPrice", a.getEstimatedTotalPrice());
+        snap.put("status", a.getStatus() != null ? a.getStatus().name() : null);
+        snap.put("notes", a.getNotes());
+        return snap;
     }
 
     private void snapshotStepsForAppointmentTasks(Long organizationId, Appointment appointment) {

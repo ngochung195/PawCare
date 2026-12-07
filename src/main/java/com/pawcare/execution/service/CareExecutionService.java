@@ -1,5 +1,8 @@
 package com.pawcare.execution.service;
 
+import com.pawcare.admin.entity.AuditAction;
+import com.pawcare.admin.entity.AuditResult;
+import com.pawcare.admin.service.AdminAuditLogService;
 import com.pawcare.appointment.dto.AppointmentDetailDto;
 import com.pawcare.appointment.dto.AppointmentStaffDto;
 import com.pawcare.appointment.dto.AppointmentSummaryDto;
@@ -26,6 +29,7 @@ import com.pawcare.rbac.service.PermissionMatrix;
 import com.pawcare.security.OrganizationAccessGuard;
 import com.pawcare.user.entity.User;
 import com.pawcare.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +59,28 @@ public class CareExecutionService {
     private final CareStepInstanceRepository stepInstanceRepository;
     private final UserRepository userRepository;
     private final OrganizationAccessGuard organizationAccessGuard;
+    private final AdminAuditLogService auditLogService;
+
+    @Autowired
+    public CareExecutionService(
+            AppointmentService appointmentService,
+            AppointmentStaffService appointmentStaffService,
+            AppointmentRepository appointmentRepository,
+            AppointmentStaffRepository appointmentStaffRepository,
+            CareStepInstanceRepository stepInstanceRepository,
+            UserRepository userRepository,
+            OrganizationAccessGuard organizationAccessGuard,
+            AdminAuditLogService auditLogService
+    ) {
+        this.appointmentService = appointmentService;
+        this.appointmentStaffService = appointmentStaffService;
+        this.appointmentRepository = appointmentRepository;
+        this.appointmentStaffRepository = appointmentStaffRepository;
+        this.stepInstanceRepository = stepInstanceRepository;
+        this.userRepository = userRepository;
+        this.organizationAccessGuard = organizationAccessGuard;
+        this.auditLogService = auditLogService;
+    }
 
     public CareExecutionService(
             AppointmentService appointmentService,
@@ -65,13 +91,8 @@ public class CareExecutionService {
             UserRepository userRepository,
             OrganizationAccessGuard organizationAccessGuard
     ) {
-        this.appointmentService = appointmentService;
-        this.appointmentStaffService = appointmentStaffService;
-        this.appointmentRepository = appointmentRepository;
-        this.appointmentStaffRepository = appointmentStaffRepository;
-        this.stepInstanceRepository = stepInstanceRepository;
-        this.userRepository = userRepository;
-        this.organizationAccessGuard = organizationAccessGuard;
+        this(appointmentService, appointmentStaffService, appointmentRepository, appointmentStaffRepository,
+                stepInstanceRepository, userRepository, organizationAccessGuard, null);
     }
 
     /**
@@ -217,6 +238,7 @@ public class CareExecutionService {
             );
         }
 
+        Map<String, Object> before = snapshotStep(step);
         User actor = requireUser(actorUserId);
         step.setStatus(CareStepStatus.IN_PROGRESS);
         step.setPerformedBy(actor);
@@ -224,6 +246,19 @@ public class CareExecutionService {
         CareStepInstance saved = stepInstanceRepository.saveAndFlush(step);
 
         syncParentTaskStatus(step.getAppointmentTask());
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.CARE_STEP_UPDATED,
+                    "CARE_STEP",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Bắt đầu bước \"" + saved.getTitleSnapshot() + "\" (lịch hẹn #" + appointmentId + ").",
+                    before,
+                    snapshotStep(saved)
+            );
+        }
         return CareStepInstanceDto.from(saved);
     }
 
@@ -246,6 +281,7 @@ public class CareExecutionService {
             throw new BusinessRuleException("Bước này đã bị bỏ qua, không thể đánh dấu hoàn thành.");
         }
 
+        Map<String, Object> before = snapshotStep(step);
         User actor = requireUser(actorUserId);
         step.setStatus(CareStepStatus.COMPLETED);
         step.setPerformedBy(actor);
@@ -256,6 +292,19 @@ public class CareExecutionService {
         CareStepInstance saved = stepInstanceRepository.saveAndFlush(step);
 
         syncParentTaskStatus(step.getAppointmentTask());
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.CARE_STEP_UPDATED,
+                    "CARE_STEP",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Hoàn thành bước \"" + saved.getTitleSnapshot() + "\" (lịch hẹn #" + appointmentId + ").",
+                    before,
+                    snapshotStep(saved)
+            );
+        }
         return CareStepInstanceDto.from(saved);
     }
 
@@ -288,6 +337,7 @@ public class CareExecutionService {
             throw new BusinessRuleException("Vui lòng nhập lý do bỏ qua bước thực hiện.");
         }
 
+        Map<String, Object> before = snapshotStep(step);
         User actor = requireUser(actorUserId);
         step.setStatus(CareStepStatus.SKIPPED);
         step.setNotes(reason);
@@ -296,6 +346,19 @@ public class CareExecutionService {
         CareStepInstance saved = stepInstanceRepository.saveAndFlush(step);
 
         syncParentTaskStatus(step.getAppointmentTask());
+        if (auditLogService != null) {
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.CARE_STEP_UPDATED,
+                    "CARE_STEP",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Bỏ qua bước \"" + saved.getTitleSnapshot() + "\" (lịch hẹn #" + appointmentId + ").",
+                    before,
+                    snapshotStep(saved)
+            );
+        }
         return CareStepInstanceDto.from(saved);
     }
 
@@ -383,6 +446,10 @@ public class CareExecutionService {
             );
         }
 
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("appointmentId", appointment.getId());
+        before.put("status", appointment.getStatus().name());
+
         User actor = requireUser(actorUserId);
         appointment.setStatus(AppointmentStatus.COMPLETED);
         appointment.setUpdatedBy(actor);
@@ -391,7 +458,34 @@ public class CareExecutionService {
                 task.setStatus(AppointmentTaskStatus.COMPLETED);
             }
         }
-        return AppointmentDetailDto.from(appointmentRepository.saveAndFlush(appointment));
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        if (auditLogService != null) {
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("appointmentId", saved.getId());
+            after.put("status", saved.getStatus().name());
+            after.put("petName", saved.getPet() != null ? saved.getPet().getName() : null);
+            auditLogService.recordEvent(
+                    organizationId,
+                    actorUserId,
+                    AuditAction.APPOINTMENT_COMPLETED,
+                    "APPOINTMENT",
+                    saved.getId(),
+                    AuditResult.SUCCESS,
+                    "Hoàn thành thực hiện lịch hẹn #" + saved.getId() + ".",
+                    before,
+                    after
+            );
+        }
+        return AppointmentDetailDto.from(saved);
+    }
+
+    private Map<String, Object> snapshotStep(CareStepInstance s) {
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("stepId", s.getId());
+        snap.put("title", s.getTitleSnapshot());
+        snap.put("status", s.getStatus() != null ? s.getStatus().name() : null);
+        snap.put("notes", s.getNotes());
+        return snap;
     }
 
     private void syncParentTaskStatus(AppointmentTask task) {

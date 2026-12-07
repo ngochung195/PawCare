@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/public-layout :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section class="paw-container py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h4 fw-bold mb-1" style="color: var(--color-text-primary);">
+                Nhật ký kiểm toán tổ chức
+            </h1>
+            <p class="small text-muted mb-0">
+                Theo dõi toàn bộ thay đổi nghiệp vụ trong <strong th:text="${organizationName}">Tổ chức</strong>.
+                Dữ liệu chỉ đọc — không thể chỉnh sửa hoặc xóa.
+            </p>
+        </div>
+        <span class="paw-badge paw-badge-neutral tabular-nums">
+            Tổng: <strong th:text="${logsPage.totalElements}">0</strong> bản ghi
+        </span>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="get" th:action="@{/shop/audit-logs}" class="paw-card p-3 p-md-4 mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+                <label for="sal-actor" class="paw-label">Người thực hiện</label>
+                <input id="sal-actor" type="text" name="actor" class="paw-input"
+                       th:value="${actor}" placeholder="Tên hoặc email...">
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="sal-action" class="paw-label">Hành động</label>
+                <select id="sal-action" name="action" class="paw-select">
+                    <option value="">Tất cả hành động</option>
+                    <option th:each="act : ${actionOptions}"
+                            th:value="${act.name()}"
+                            th:text="${act.displayName}"
+                            th:selected="${selectedAction != null and selectedAction == act}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="sal-entity" class="paw-label">Đối tượng</label>
+                <select id="sal-entity" name="targetType" class="paw-select">
+                    <option value="">Tất cả đối tượng</option>
+                    <option th:each="entry : ${targetTypeOptions}"
+                            th:value="${entry.key}"
+                            th:text="${entry.value}"
+                            th:selected="${selectedTargetType != null and selectedTargetType.equalsIgnoreCase(entry.key)}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="sal-from" class="paw-label">Từ ngày</label>
+                <input id="sal-from" type="date" name="fromDate" class="paw-input" th:value="${fromDate}">
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label for="sal-to" class="paw-label">Đến ngày</label>
+                <input id="sal-to" type="date" name="toDate" class="paw-input" th:value="${toDate}">
+            </div>
+
+            <div class="col-12 d-flex justify-content-end gap-2">
+                <a th:if="${!#strings.isEmpty(actor) or selectedAction != null or !#strings.isEmpty(selectedTargetType) or selectedResult != null or fromDate != null or toDate != null}"
+                   th:href="@{/shop/audit-logs}" class="paw-btn paw-btn-secondary paw-btn-sm">Xóa bộ lọc</a>
+                <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">Lọc nhật ký</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Table -->
+    <div class="paw-card p-0 overflow-hidden">
+        <div th:if="${#lists.isEmpty(logs)}" class="p-5 text-center text-muted small">
+            Chưa có bản ghi kiểm toán nào khớp với điều kiện lọc trong tổ chức này.
+        </div>
+
+        <div th:if="${!#lists.isEmpty(logs)}" class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                <tr>
+                    <th class="ps-3" style="width: 56px;">Mã</th>
+                    <th style="min-width: 145px;">Thời gian</th>
+                    <th style="min-width: 170px;">Người thực hiện</th>
+                    <th style="min-width: 175px;">Hành động</th>
+                    <th style="min-width: 130px;">Đối tượng</th>
+                    <th style="min-width: 240px;">Mô tả</th>
+                    <th class="text-end pe-3" style="width: 85px;">Chi tiết</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="log : ${logs}">
+                    <td class="ps-3 fw-semibold tabular-nums" th:text="${log.id}">1</td>
+                    <td class="text-muted tabular-nums text-nowrap" th:text="${log.createdAtFormatted()}">01/12/2026</td>
+                    <td>
+                        <div class="fw-semibold" th:text="${log.actorName}">Owner</div>
+                        <div class="text-muted" style="font-size: 0.75rem;" th:text="${log.actorEmail}">owner@shop.vn</div>
+                    </td>
+                    <td>
+                        <span class="paw-badge paw-badge-primary text-nowrap" th:text="${log.action.displayName}">Tạo lịch hẹn</span>
+                    </td>
+                    <td class="fw-semibold tabular-nums text-nowrap" th:text="${log.targetLabel()}">Lịch hẹn #1</td>
+                    <td class="text-muted" style="min-width: 240px;"
+                        th:text="${log.description != null ? log.description : '—'}">Mô tả</td>
+                    <td class="text-end pe-3">
+                        <a th:href="@{/shop/audit-logs/{id}(id=${log.id})}"
+                           class="paw-btn paw-btn-secondary paw-btn-sm">Xem</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-3 border-top small"
+             th:if="${logsPage.totalElements > 0}">
+            <div class="text-muted tabular-nums">
+                Trang <strong th:text="${logsPage.number + 1}">1</strong> / <strong th:text="${logsPage.totalPages}">1</strong>
+                &middot; Hiển thị <strong th:text="${logsPage.numberOfElements}">0</strong> / <strong th:text="${logsPage.totalElements}">0</strong> bản ghi
+            </div>
+            <div class="d-flex gap-2" th:if="${logsPage.totalPages > 1}">
+                <a class="paw-btn paw-btn-secondary paw-btn-sm"
+                   th:classappend="${logsPage.first} ? ' disabled'"
+                   th:href="@{/shop/audit-logs(actor=${actor},action=${selectedAction},targetType=${selectedTargetType},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${logsPage.number - 1},size=${logsPage.size})}">
+                    &larr; Trước
+                </a>
+                <a class="paw-btn paw-btn-secondary paw-btn-sm"
+                   th:classappend="${logsPage.last} ? ' disabled'"
+                   th:href="@{/shop/audit-logs(actor=${actor},action=${selectedAction},targetType=${selectedTargetType},result=${selectedResult},fromDate=${fromDate},toDate=${toDate},page=${logsPage.number + 1},size=${logsPage.size})}">
+                    Sau &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

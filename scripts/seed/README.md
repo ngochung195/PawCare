@@ -2,7 +2,7 @@
 
 ## 1. Kiến trúc dữ liệu & Cơ chế lưu trữ chính thức
 - **Database:** MySQL 8.0 (Local & Render/Aiven Production; ưu tiên viết SQL chuẩn ANSI để dễ tương thích nếu chuyển sang PostgreSQL).
-- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V28`).
+- **Schema & RBAC gốc:** Flyway quản lý tự động trong `src/main/resources/db/migration/` (hiện tại đến `V30`).
 - **Incremental Seed Data (chỉ lưu Local, đã loại trừ trong `.gitignore` – không commit lên Git):** Thư mục `scripts/seed/`, đặt tên theo thứ tự `demo-enrichment-v<prompt>.sql`. Trên Git chỉ theo dõi tài liệu `README.md` và các script runner (`.ps1`).
 - **Runner chính thức:** `scripts/run-demo-enrichment.ps1` — tự động chạy tất cả file `scripts/seed/demo-enrichment-*.sql` theo thứ tự tên file.
 - **Backup / Import toàn bộ Local DB (không commit lên Git):** `scripts/export-local-db.ps1` + `scripts/import-data.ps1` (lưu tại `local-db/pawcare-db/`, đã loại trừ trong `.gitignore`).
@@ -30,7 +30,9 @@
 | **V29** (Prompt 22.4.2) | `V29__create_care_task_steps_and_photos.sql` (Flyway) | Tạo bảng `care_task_steps` (snapshot bước checklist theo `care_task_id` & `occurrence_date`, liên kết `care_log_id`), bảng `care_task_photos` (metadata ảnh `BEFORE`/`AFTER`/`OTHER` riêng tư theo `household_id`), bổ sung `steps_summary_snapshot` trên `care_logs`, backfill an toàn bước mặc định cho các `care_tasks` `PENDING` hiện có. | Flyway `V28` + `v22_6` |
 | **v22_7** (Prompt 22.4.6) | `scripts/seed/demo-enrichment-v22_7.sql` | Bổ sung dữ liệu demo Checklist & Ảnh minh chứng trên `CozyHouse`: trên lịch `PENDING` (`KB1-A1`) có đủ bước `COMPLETED`/`SKIPPED`/`PENDING` + 1 bước phát sinh + 2 ảnh `BEFORE`/`OTHER`; thêm 1 lịch `COMPLETED` kèm `CareLog`, 3 bước đã khóa và 2 ảnh `BEFORE`/`AFTER` trỏ tới file PNG thật tại `uploads-private/seed-v22_7/`. | Flyway `V29` + `v22_6` |
 | **v22_8** (Prompt 22.5.5) | `scripts/seed/demo-enrichment-v22_8.sql` | Bổ sung 3 kịch bản mẫu Care Journal trên `CozyHouse`: (1) Nhật ký đa hạng mục cho `Mimi` có **2 thành viên cùng phối hợp** (*Ngọc Hưng* & *Quốc Huy*), đủ bước `COMPLETED`/`SKIPPED`/phát sinh và đủ 3 loại ảnh `BEFORE`/`AFTER`/`OTHER`; (2) Nhật ký lịch sử kiểu cũ không có checklist & không ảnh; (3) Nhật ký `MISSED` không ảnh cho `Kẹo`. | Flyway `V29` + `v22_7` |
-| **v23+** (Từ Prompt 23+) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v22_8` trở đi. | File Seed các Prompt trước |
+| **V30** (Prompt 23) | `V30__extend_admin_audit_logs_multi_org.sql` (Flyway) | Kế thừa bảng `admin_audit_logs`, nới `action` lên `VARCHAR(80)`, bổ sung `organization_id` (FK → `organizations`), `before_snapshot`, `after_snapshot` cùng 3 composite index Multi-Org. | Flyway `V29` |
+| **v23** (Prompt 23) | `scripts/seed/demo-enrichment-v23.sql` | Backfill `organization_id` cho bản ghi `ORG_JOIN_REQUEST` cũ và bổ sung 6 bản ghi mẫu Multi-Organization Audit Log cho `PS-PETSPA` (`ORGANIZATION_UPDATED`, `CUSTOMER_CREATED`, `EMPLOYEE_CHANGED`, `APPOINTMENT_STAFF_CHANGED`, `APPOINTMENT_COMPLETED`, `PERMISSION_CHANGED`) kèm snapshot Trước/Sau sạch (không chứa secret). | Flyway `V30` + `v22_8` |
+| **v24+** (Từ Prompt 24+) | `scripts/seed/demo-enrichment-v<N>.sql` | Bắt buộc bổ sung ngay trong mỗi Prompt tạo bảng/Entity/nghiệp vụ mới, kế thừa trực tiếp từ `v23` trở đi. | File Seed các Prompt trước |
 
 ## 3. Quy tắc bắt buộc cho mỗi Prompt từ Prompt 12 trở đi
 Xem chi tiết đầy đủ tại **[AGENTS.md](../../AGENTS.md)**:
