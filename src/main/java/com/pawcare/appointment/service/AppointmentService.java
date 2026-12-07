@@ -152,6 +152,15 @@ public class AppointmentService {
     public AppointmentDetailDto getAppointmentDetail(Long actorUserId, Long organizationId, Long appointmentId) {
         requireAppointmentViewPermission(actorUserId, organizationId);
         Appointment appointment = requireAppointmentInOrganization(organizationId, appointmentId);
+        boolean canViewAll = organizationAccessGuard.hasPermission(actorUserId, organizationId, PermissionMatrix.APPOINTMENT_VIEW_ALL);
+        if (!canViewAll) {
+            boolean isAssigned = appointmentStaffRepository.existsActiveAssignmentForUser(
+                    organizationId, appointment.getId(), actorUserId
+            );
+            if (!isAssigned) {
+                throw new BusinessRuleException("Bạn chỉ có thể xem chi tiết các lịch hẹn được phân công cho mình.");
+            }
+        }
         return AppointmentDetailDto.from(appointment);
     }
 

@@ -6,13 +6,14 @@
     - Safe to re-run multiple times (100% idempotent via natural keys).
     - Reads DB credentials from .env (never prints secrets).
     - Optionally runs a single seed file via -SeedFile (e.g. -SeedFile demo-enrichment-v12.sql).
-    - Does NOT touch Render/Production unless explicitly invoked with -UseTargetEnv and TARGET_DB_* env vars.
+    - Does NOT touch Render/Production unless explicitly invoked with BOTH -UseTargetEnv and -ConfirmTarget plus TARGET_DB_* env vars.
 #>
 [CmdletBinding()]
 param(
     [string]$EnvFile = "",
     [string]$SeedFile = "",
-    [switch]$UseTargetEnv
+    [switch]$UseTargetEnv,
+    [switch]$ConfirmTarget
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,6 +51,9 @@ $mysqlExe = Find-MySqlExe
 $baseArgs = @()
 
 if ($UseTargetEnv) {
+    if (-not $ConfirmTarget) {
+        throw "An toan: Can truyen them tham so -ConfirmTarget khi dung -UseTargetEnv de xac nhan ghi vao DB dich."
+    }
     $dbHost = $env:TARGET_DB_HOST
     $dbPort = if ($env:TARGET_DB_PORT) { $env:TARGET_DB_PORT } else { "3306" }
     $dbName = $env:TARGET_DB_NAME
@@ -85,6 +89,8 @@ if ($UseTargetEnv) {
 }
 
 $env:MYSQL_PWD = $dbPass
+$startedAt = Get-Date
+$executedCount = 0
 try {
     foreach ($sf in $seedFiles) {
         Write-Host "==> Dang chay seed idempotent '$($sf.Name)' tren MySQL '$dbName' ($dbHost`:$dbPort)..." -ForegroundColor Cyan
@@ -93,8 +99,11 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "Loi khi chay seed '$($sf.Name)' (exit code $LASTEXITCODE)."
         }
+        $executedCount++
         Write-Host "==> Hoan tat '$($sf.Name)'!" -ForegroundColor Green
     }
+    $elapsedSec = [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 2)
+    Write-Host "==> TONG KET: Da chay thanh cong $executedCount/$($seedFiles.Count) file seed tren '$dbName' trong ${elapsedSec}s." -ForegroundColor Cyan
 } finally {
     Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
 }

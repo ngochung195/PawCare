@@ -103,7 +103,7 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
         if ([int]$entry.row_count -le 0) { continue }
         $tbl = $entry.table
         if (-not $targetColumns.ContainsKey($tbl)) {
-            throw "Bang '$tbl' chua ton tai tren DB dich! Hay chay Flyway migration V1..V7 truoc khi import."
+            throw "Bang '$tbl' chua ton tai tren DB dich! Hay chay Flyway migration V1..V30 truoc khi import."
         }
         $sqlPath = Join-Path $dataDir $entry.file
         if (-not (Test-Path $sqlPath)) {

@@ -1,6 +1,6 @@
 # PawCare Database Backup & Import Scripts
 
-Bộ script này tách biệt hoàn toàn **Schema Migration (Flyway `V1`–`V16`)**, **Incremental Seed Data (`scripts/seed/` + `run-demo-enrichment.ps1`)** và **Data Import (dữ liệu thật Local → Render)**, bảo vệ tuyệt đối ID gốc, khóa ngoại và bộ đếm `AUTO_INCREMENT`.
+Bộ script này tách biệt hoàn toàn **Schema & System Data Migration (Flyway `V1`–`V30`)**, **Incremental Demo Seed Data (`scripts/seed/` + `run-demo-enrichment.ps1`)** và **Data Backup/Import (`export-local-db.ps1` + `import-data.ps1`)**, bảo vệ tuyệt đối ID gốc, khóa ngoại và bộ đếm `AUTO_INCREMENT`.
 
 > **Quan trọng:** Không lưu mật khẩu hay dữ liệu thật trong thư mục `scripts/`. Dữ liệu sao lưu nằm trong `local-db/pawcare-db/` (đã bị loại trừ khỏi Git qua `.gitignore`). Quy định cập nhật Seed Data liên tục từ Prompt 12 trở đi xem tại [AGENTS.md](../AGENTS.md) và [scripts/seed/README.md](seed/README.md).
 
@@ -16,15 +16,16 @@ Chạy trên máy Local mỗi khi muốn cập nhật bản sao lưu từ databa
 
 Kết quả được tạo tại `local-db/pawcare-db/`:
 - `schema/schema-snapshot.sql`: Bản chụp cấu trúc tham khảo (Flyway vẫn là nguồn quản lý schema chính thức).
-- `data/01_users.sql` ... `data/11_notifications.sql`: Dữ liệu tách theo từng bảng, sắp xếp đúng thứ tự phụ thuộc khóa ngoại, giữ nguyên ID và ký tự tiếng Việt `utf8mb4`.
+- `data/01_users.sql` ... `data/39_admin_audit_logs.sql`: Dữ liệu tách theo từng bảng (đủ 39 bảng nghiệp vụ), sắp xếp đúng thứ tự phụ thuộc khóa ngoại, giữ nguyên ID và ký tự tiếng Việt `utf8mb4`.
 - `data/99_sync_auto_increment.sql`: Câu lệnh đồng bộ `AUTO_INCREMENT` theo bộ đếm thực tế của Local.
-- `manifest.json`: Thống kê số lượng bản ghi, `MIN(id)`, `MAX(id)`, và `AUTO_INCREMENT` của từng bảng.
+- `manifest.json`: Thống kê phiên bản Flyway, phân loại dữ liệu (`SYSTEM` / `HYBRID_SYSTEM_AND_DEMO` / `DEMO_AND_USER`), số lượng bản ghi, `MIN(id)`, `MAX(id)`, và `AUTO_INCREMENT` của từng bảng.
+- `local-db/backups/pawcare-db-<YYYYMMDD-HHmmss>/`: Bản sao lưu timestamp tự động của lần xuất trước đó (tránh ghi đè âm thầm).
 
 ---
 
 ## 2. Import dữ liệu lên Render (`import-data.ps1`)
 
-> **Điều kiện tiên quyết:** Ứng dụng PawCare trên Render đã khởi động ít nhất 1 lần để **Flyway tự động chạy đủ migration `V1`–`V7`**.
+> **Điều kiện tiên quyết:** Ứng dụng PawCare trên Render đã khởi động ít nhất 1 lần để **Flyway tự động chạy đủ migration `V1`–`V30`**. Không chạy `import-data.ps1` tự động lên Production nếu chưa đối chiếu xung đột với dữ liệu hiện có trên Render.
 
 ### Bước 1: Thiết lập biến môi trường tạm thời trên PowerShell (không ghi vào file code)
 ```powershell

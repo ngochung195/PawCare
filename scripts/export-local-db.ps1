@@ -1,15 +1,19 @@
 <#
 .SYNOPSIS
-    Exports PawCare local MySQL database (schema snapshot + per-table data SQL + AUTO_INCREMENT sync)
+    Exports PawCare local MySQL database (schema snapshot + per-table data SQL + AUTO_INCREMENT sync + timestamped backup)
     into local-db/pawcare-db/ without altering any IDs or foreign keys.
 .DESCRIPTION
-    Reads local DB credentials from .env (never prints secrets).
-    Files under local-db/ are excluded from Git via .gitignore.
+    - Reads local DB credentials from .env (never prints secrets).
+    - Automatically archives any existing local-db/pawcare-db/ snapshot into local-db/backups/pawcare-db-<timestamp>/
+      before refreshing local-db/pawcare-db/, preventing silent overwrite.
+    - Records Flyway version and table data classification (SYSTEM / HYBRID / DEMO_AND_USER) in manifest.json.
+    - Files under local-db/ are excluded from Git via .gitignore.
 #>
 [CmdletBinding()]
 param(
     [string]$EnvFile = "",
-    [string]$OutputRoot = ""
+    [string]$OutputRoot = "",
+    [switch]$SkipArchivePrevious
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,52 +59,65 @@ $dbPass = $envMap['DB_PASSWORD']
 $mysqlExe = Find-MySqlTool "mysql"
 $mysqldumpExe = Find-MySqlTool "mysqldump"
 
+# Archive existing snapshot with timestamp before writing new export (prevents silent overwrite)
+$archiveDir = $null
+if (-not $SkipArchivePrevious -and (Test-Path (Join-Path $OutputRoot "manifest.json"))) {
+    $stamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
+    $backupsRoot = Join-Path (Split-Path $OutputRoot -Parent) "backups"
+    $archiveDir = Join-Path $backupsRoot "pawcare-db-$stamp"
+    New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
+    Copy-Item -Path (Join-Path $OutputRoot "*") -Destination $archiveDir -Recurse -Force
+    Write-Host "==> Da luu ban sao luu cu tai: $archiveDir" -ForegroundColor Yellow
+}
+
 $schemaDir = Join-Path $OutputRoot "schema"
 $dataDir = Join-Path $OutputRoot "data"
 New-Item -ItemType Directory -Force -Path $schemaDir | Out-Null
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+# Clean stale SQL files in current data/ after archiving previous backup so no obsolete numbered files linger
+Get-ChildItem -Path $dataDir -Filter "*.sql" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
-# Strict foreign-key topological order (parent -> child, updated through Prompt 12 / V17)
+# Strict foreign-key topological order (parent -> child, updated through Prompt 26 / V30, 39 domain tables)
 $orderedTables = @(
-    @{ Order = "01"; Name = "users" },
-    @{ Order = "02"; Name = "organizations" },
-    @{ Order = "03"; Name = "households" },
-    @{ Order = "04"; Name = "household_members" },
-    @{ Order = "05"; Name = "household_invitations" },
-    @{ Order = "06"; Name = "organization_members" },
-    @{ Order = "07"; Name = "roles" },
-    @{ Order = "08"; Name = "permissions" },
-    @{ Order = "09"; Name = "role_permissions" },
-    @{ Order = "10"; Name = "organization_member_roles" },
-    @{ Order = "11"; Name = "org_invite_codes" },
-    @{ Order = "12"; Name = "org_join_requests" },
-    @{ Order = "13"; Name = "org_ownership_transfers" },
-    @{ Order = "14"; Name = "customers" },
-    @{ Order = "15"; Name = "customer_deactivation_requests" },
-    @{ Order = "16"; Name = "pets" },
-    @{ Order = "17"; Name = "pet_ownerships" },
-    @{ Order = "18"; Name = "organization_pet_links" },
-    @{ Order = "19"; Name = "employee_profiles" },
-    @{ Order = "20"; Name = "work_shifts" },
-    @{ Order = "21"; Name = "shift_assignments" },
-    @{ Order = "22"; Name = "care_task_catalog" },
-    @{ Order = "23"; Name = "care_task_step_templates" },
-    @{ Order = "24"; Name = "appointments" },
-    @{ Order = "25"; Name = "appointment_tasks" },
-    @{ Order = "26"; Name = "appointment_staff" },
-    @{ Order = "27"; Name = "care_step_instances" },
-    @{ Order = "28"; Name = "care_photos" },
-    @{ Order = "29"; Name = "health_records" },
-    @{ Order = "30"; Name = "vaccinations" },
-    @{ Order = "31"; Name = "care_tasks" },
-    @{ Order = "32"; Name = "care_task_items" },
-    @{ Order = "33"; Name = "care_logs" },
-    @{ Order = "34"; Name = "care_task_steps" },
-    @{ Order = "35"; Name = "care_task_photos" },
-    @{ Order = "36"; Name = "reminders" },
-    @{ Order = "37"; Name = "notifications" },
-    @{ Order = "38"; Name = "expenses" },
-    @{ Order = "39"; Name = "admin_audit_logs" }
+    @{ Order = "01"; Name = "users"; Class = "DEMO_AND_USER" },
+    @{ Order = "02"; Name = "organizations"; Class = "DEMO_AND_USER" },
+    @{ Order = "03"; Name = "households"; Class = "DEMO_AND_USER" },
+    @{ Order = "04"; Name = "household_members"; Class = "DEMO_AND_USER" },
+    @{ Order = "05"; Name = "household_invitations"; Class = "DEMO_AND_USER" },
+    @{ Order = "06"; Name = "organization_members"; Class = "DEMO_AND_USER" },
+    @{ Order = "07"; Name = "roles"; Class = "SYSTEM" },
+    @{ Order = "08"; Name = "permissions"; Class = "SYSTEM" },
+    @{ Order = "09"; Name = "role_permissions"; Class = "SYSTEM" },
+    @{ Order = "10"; Name = "organization_member_roles"; Class = "DEMO_AND_USER" },
+    @{ Order = "11"; Name = "org_invite_codes"; Class = "DEMO_AND_USER" },
+    @{ Order = "12"; Name = "org_join_requests"; Class = "DEMO_AND_USER" },
+    @{ Order = "13"; Name = "org_ownership_transfers"; Class = "DEMO_AND_USER" },
+    @{ Order = "14"; Name = "customers"; Class = "DEMO_AND_USER" },
+    @{ Order = "15"; Name = "customer_deactivation_requests"; Class = "DEMO_AND_USER" },
+    @{ Order = "16"; Name = "pets"; Class = "DEMO_AND_USER" },
+    @{ Order = "17"; Name = "pet_ownerships"; Class = "DEMO_AND_USER" },
+    @{ Order = "18"; Name = "organization_pet_links"; Class = "DEMO_AND_USER" },
+    @{ Order = "19"; Name = "employee_profiles"; Class = "DEMO_AND_USER" },
+    @{ Order = "20"; Name = "work_shifts"; Class = "DEMO_AND_USER" },
+    @{ Order = "21"; Name = "shift_assignments"; Class = "DEMO_AND_USER" },
+    @{ Order = "22"; Name = "care_task_catalog"; Class = "HYBRID_SYSTEM_AND_DEMO" },
+    @{ Order = "23"; Name = "care_task_step_templates"; Class = "HYBRID_SYSTEM_AND_DEMO" },
+    @{ Order = "24"; Name = "appointments"; Class = "DEMO_AND_USER" },
+    @{ Order = "25"; Name = "appointment_tasks"; Class = "DEMO_AND_USER" },
+    @{ Order = "26"; Name = "appointment_staff"; Class = "DEMO_AND_USER" },
+    @{ Order = "27"; Name = "care_step_instances"; Class = "DEMO_AND_USER" },
+    @{ Order = "28"; Name = "care_photos"; Class = "DEMO_AND_USER" },
+    @{ Order = "29"; Name = "health_records"; Class = "DEMO_AND_USER" },
+    @{ Order = "30"; Name = "vaccinations"; Class = "DEMO_AND_USER" },
+    @{ Order = "31"; Name = "care_tasks"; Class = "DEMO_AND_USER" },
+    @{ Order = "32"; Name = "care_task_items"; Class = "DEMO_AND_USER" },
+    @{ Order = "33"; Name = "care_logs"; Class = "DEMO_AND_USER" },
+    @{ Order = "34"; Name = "care_task_steps"; Class = "DEMO_AND_USER" },
+    @{ Order = "35"; Name = "care_task_photos"; Class = "DEMO_AND_USER" },
+    @{ Order = "36"; Name = "reminders"; Class = "DEMO_AND_USER" },
+    @{ Order = "37"; Name = "notifications"; Class = "DEMO_AND_USER" },
+    @{ Order = "38"; Name = "expenses"; Class = "DEMO_AND_USER" },
+    @{ Order = "39"; Name = "admin_audit_logs"; Class = "DEMO_AND_USER" }
 )
 
 $env:MYSQL_PWD = $dbPass
@@ -131,6 +148,14 @@ try {
         }
     }
 
+    $tablesWithIdRaw = & $mysqlExe -h $dbHost -P $dbPort -u $dbUser -D $dbName --default-character-set=utf8mb4 -N -B -e `
+        "SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'id';"
+    if ($LASTEXITCODE -ne 0) { throw "Khong the truy van cot id cua cac bang tu MySQL." }
+    $tablesWithId = @{}
+    foreach ($tLine in $tablesWithIdRaw) {
+        if ($tLine) { $tablesWithId[$tLine.Trim()] = $true }
+    }
+
     $syncLines = New-Object System.Collections.Generic.List[string]
     $syncLines.Add("-- Dong bo AUTO_INCREMENT theo dung bo dem tu tang cua Local MySQL")
     $syncLines.Add("-- Khong danh lai ID tu 1 va khong tai su dung ID da bi xoa.")
@@ -152,6 +177,7 @@ try {
             $manifestTables.Add([ordered]@{
                 order          = $t.Order
                 table          = $tbl
+                classification = $t.Class
                 file           = $fileName
                 exists_local   = $false
                 row_count      = 0
@@ -163,14 +189,21 @@ try {
             continue
         }
 
-        $statsLine = & $mysqlExe -h $dbHost -P $dbPort -u $dbUser -D $dbName --default-character-set=utf8mb4 -N -B -e `
-            "SELECT COUNT(*), IFNULL(MIN(id), 'NULL'), IFNULL(MAX(id), 'NULL') FROM ``$tbl``;"
+        $hasIdCol = $tablesWithId.ContainsKey($tbl)
+        if ($hasIdCol) {
+            $statsLine = & $mysqlExe -h $dbHost -P $dbPort -u $dbUser -D $dbName --default-character-set=utf8mb4 -N -B -e `
+                "SELECT COUNT(*), IFNULL(MIN(id), 'NULL'), IFNULL(MAX(id), 'NULL') FROM ``$tbl``;"
+        } else {
+            $statsLine = & $mysqlExe -h $dbHost -P $dbPort -u $dbUser -D $dbName --default-character-set=utf8mb4 -N -B -e `
+                "SELECT COUNT(*), 'NULL', 'NULL' FROM ``$tbl``;"
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Loi khi thong ke bang $tbl." }
         $parts = $statsLine -split "`t"
         $rowCount = [int]$parts[0]
         $minId = if ($parts[1] -eq "NULL") { $null } else { [long]$parts[1] }
         $maxId = if ($parts[2] -eq "NULL") { $null } else { [long]$parts[2] }
         $localAutoInc = $tableAutoInc[$tbl]
-        $targetAutoInc = if ($maxId -ne $null) { [Math]::Max($localAutoInc, $maxId + 1) } else { [Math]::Max($localAutoInc, 1) }
+        $targetAutoInc = if (-not $hasIdCol) { $null } elseif ($maxId -ne $null) { [Math]::Max($localAutoInc, $maxId + 1) } else { [Math]::Max($localAutoInc, 1) }
 
         if ($rowCount -gt 0) {
             $tmpDump = [System.IO.Path]::GetTempFileName()
@@ -207,13 +240,14 @@ try {
             [System.IO.File]::WriteAllLines($filePath, $emptyContent, $utf8NoBom)
         }
 
-        if ($targetAutoInc -gt 1) {
+        if ($hasIdCol -and $targetAutoInc -gt 1) {
             $syncLines.Add("ALTER TABLE ``$tbl`` AUTO_INCREMENT = $targetAutoInc;")
         }
 
         $manifestTables.Add([ordered]@{
             order          = $t.Order
             table          = $tbl
+            classification = $t.Class
             file           = $fileName
             exists_local   = $true
             row_count      = $rowCount
@@ -259,11 +293,18 @@ try {
     }
     [System.IO.File]::WriteAllLines($combinedPath, $combinedLines, $utf8NoBom)
 
+    $flywayVersion = & $mysqlExe -h $dbHost -P $dbPort -u $dbUser -D $dbName --default-character-set=utf8mb4 -N -B -e `
+        "SELECT IFNULL(MAX(CAST(version AS UNSIGNED)), 0) FROM flyway_schema_history WHERE success = 1;" 2>$null
+    if (-not $flywayVersion) { $flywayVersion = "unknown" } else { $flywayVersion = "V$($flywayVersion.Trim())" }
+
     $manifest = [ordered]@{
-        exported_at_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-        source_db_name  = $dbName
-        dbms            = "MySQL 8.0"
-        tables          = $manifestTables
+        exported_at_utc  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        source_db_name   = $dbName
+        dbms             = "MySQL 8.0"
+        flyway_version   = $flywayVersion
+        total_tables     = $orderedTables.Count
+        previous_archive = $archiveDir
+        tables           = $manifestTables
     }
     $manifestPath = Join-Path $OutputRoot "manifest.json"
     [System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 5), $utf8NoBom)
