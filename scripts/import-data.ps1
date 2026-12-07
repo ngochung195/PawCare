@@ -29,7 +29,7 @@ function Find-MySqlExe {
     $cmd = Get-Command "mysql" -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     $found = Get-ChildItem "C:\Program Files\MySQL\*\bin\mysql.exe" -ErrorAction SilentlyContinue |
-        Select-Object -First 1 -ExpandProperty FullName
+    Select-Object -First 1 -ExpandProperty FullName
     if (-not $found) {
         throw "Khong tim thay mysql.exe. Hay cai MySQL Client hoac them vao PATH."
     }
@@ -38,10 +38,10 @@ function Find-MySqlExe {
 
 $targetHost = $env:TARGET_DB_HOST
 $targetPort = if ($env:TARGET_DB_PORT) { $env:TARGET_DB_PORT } else { "3306" }
-$targetDb   = $env:TARGET_DB_NAME
+$targetDb = $env:TARGET_DB_NAME
 $targetUser = $env:TARGET_DB_USERNAME
 $targetPass = $env:TARGET_DB_PASSWORD
-$sslMode    = $env:TARGET_DB_SSL_MODE
+$sslMode = $env:TARGET_DB_SSL_MODE
 
 if (-not $targetHost -or -not $targetDb -or -not $targetUser -or $null -eq $targetPass) {
     throw @"
@@ -217,7 +217,8 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
                 $sql.Add("SET @alter_sql = CONCAT('ALTER TABLE ``$tbl`` AUTO_INCREMENT = ', @next_ai);")
                 $sql.Add("PREPARE stmt_ai FROM @alter_sql; EXECUTE stmt_ai; DEALLOCATE PREPARE stmt_ai;")
                 $sql.Add("UPDATE tmp_import_report SET final_rows = (SELECT COUNT(*) FROM ``$tbl``), next_auto_inc = @next_ai WHERE tbl_name = '$tbl';")
-            } else {
+            }
+            else {
                 $sql.Add("UPDATE tmp_import_report SET final_rows = (SELECT COUNT(*) FROM ``$tbl``), next_auto_inc = 0 WHERE tbl_name = '$tbl';")
             }
         }
@@ -246,10 +247,12 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
 
     if ($DryRun) {
         Write-Host "==> DRY-RUN THANH CONG: Khong phat hien xung dot, san sang import!" -ForegroundColor Green
-    } else {
+    }
+    else {
         Write-Host "==> IMPORT THANH CONG: Da dong bo du lieu va AUTO_INCREMENT an toan!" -ForegroundColor Green
     }
-} finally {
+}
+finally {
     Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
     Remove-Item $tempSqlFile -Force -ErrorAction SilentlyContinue
 }

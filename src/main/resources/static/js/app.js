@@ -11,6 +11,13 @@
       if (prefix && (path === prefix || path.startsWith(prefix + '/'))) {
         link.classList.add('active');
         link.setAttribute('aria-current', 'page');
+        const parentDropdown = link.closest('.paw-nav-dropdown');
+        if (parentDropdown) {
+          const trigger = parentDropdown.querySelector('.paw-nav-dropdown-toggle');
+          if (trigger) {
+            trigger.classList.add('active');
+          }
+        }
       }
     });
   };

@@ -48,7 +48,7 @@
                 </a>
             </th:block>
 
-            <!-- Pet Shop Navigation (replaces Household links when activeWorkspace is PET_SHOP) -->
+            <!-- Pet Shop Navigation (grouped cleanly to prevent horizontal overflow on desktop) -->
             <th:block th:if="${activeWorkspace != null and activeWorkspace.isPetShop()}">
                 <a th:href="@{/shop/dashboard}" class="paw-nav-link" data-nav-prefix="/shop/dashboard">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -65,28 +65,6 @@
                     </svg>
                     <span>Khách hàng</span>
                 </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('EMPLOYEE_VIEW')}"
-                   th:href="@{/shop/employees}" class="paw-nav-link" data-nav-prefix="/shop/employees">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="9" cy="12" r="2"/>
-                        <path d="M15 10h3"/><path d="M15 14h3"/>
-                    </svg>
-                    <span>Nhân viên</span>
-                </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('SHIFT_VIEW')}"
-                   th:href="@{/shop/shifts}" class="paw-nav-link" data-nav-prefix="/shop/shifts">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    <span>Ca làm việc</span>
-                </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('CATALOG_VIEW')}"
-                   th:href="@{/shop/catalog}" class="paw-nav-link" data-nav-prefix="/shop/catalog">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>
-                    </svg>
-                    <span>Dịch vụ</span>
-                </a>
                 <a th:if="${currentPermissions != null and (currentPermissions.contains('APPOINTMENT_VIEW_ALL') or currentPermissions.contains('APPOINTMENT_VIEW_OWN'))}"
                    th:href="@{/shop/appointments}" class="paw-nav-link" data-nav-prefix="/shop/appointments">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -101,50 +79,124 @@
                     </svg>
                     <span>Công việc</span>
                 </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('JOURNAL_VIEW')}"
-                   th:href="@{/shop/journal}" class="paw-nav-link" data-nav-prefix="/shop/journal">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
-                    </svg>
-                    <span>Nhật ký</span>
-                </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('AUDIT_VIEW')}"
-                   th:href="@{/shop/audit-logs}" class="paw-nav-link" data-nav-prefix="/shop/audit-logs">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                    </svg>
-                    <span>Kiểm toán</span>
-                </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
-                   th:href="@{/workspace/invite-codes}" class="paw-nav-link" data-nav-prefix="/workspace/invite-codes">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
-                    </svg>
-                    <span>Mã mời</span>
-                </a>
-                <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
-                   th:href="@{/workspace/join-requests}" class="paw-nav-link" data-nav-prefix="/workspace/join-requests">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/>
-                        <polyline points="17 11 19 13 23 9"/>
-                    </svg>
-                    <span>Yêu cầu</span>
-                </a>
+
+                <!-- Dropdown: Vận hành cửa hàng -->
+                <div class="dropdown paw-nav-dropdown"
+                     th:if="${currentPermissions != null and (currentPermissions.contains('EMPLOYEE_VIEW') or currentPermissions.contains('SHIFT_VIEW') or currentPermissions.contains('CATALOG_VIEW') or currentPermissions.contains('JOURNAL_VIEW'))}">
+                    <button type="button" class="paw-nav-link paw-nav-dropdown-toggle dropdown-toggle"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>
+                        </svg>
+                        <span>Vận hành</span>
+                    </button>
+                    <ul class="dropdown-menu paw-dropdown-menu">
+                        <li th:if="${currentPermissions.contains('EMPLOYEE_VIEW')}">
+                            <a th:href="@{/shop/employees}" class="dropdown-item" data-nav-prefix="/shop/employees">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M15 10h3"/><path d="M15 14h3"/>
+                                </svg>
+                                <span>Nhân viên</span>
+                            </a>
+                        </li>
+                        <li th:if="${currentPermissions.contains('SHIFT_VIEW')}">
+                            <a th:href="@{/shop/shifts}" class="dropdown-item" data-nav-prefix="/shop/shifts">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                                </svg>
+                                <span>Ca làm việc</span>
+                            </a>
+                        </li>
+                        <li th:if="${currentPermissions.contains('CATALOG_VIEW')}">
+                            <a th:href="@{/shop/catalog}" class="dropdown-item" data-nav-prefix="/shop/catalog">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>
+                                </svg>
+                                <span>Dịch vụ</span>
+                            </a>
+                        </li>
+                        <li th:if="${currentPermissions.contains('JOURNAL_VIEW')}">
+                            <a th:href="@{/shop/journal}" class="dropdown-item" data-nav-prefix="/shop/journal">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                                </svg>
+                                <span>Nhật ký chăm sóc</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Dropdown: Tổ chức & Kiểm toán -->
+                <div class="dropdown paw-nav-dropdown">
+                    <button type="button" class="paw-nav-link paw-nav-dropdown-toggle dropdown-toggle"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        </svg>
+                        <span>Tổ chức</span>
+                        <span th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE') and pendingJoinRequestCount != null and pendingJoinRequestCount > 0}"
+                              class="badge rounded-pill ms-1"
+                              style="background-color: var(--color-danger); font-size: 10px;"
+                              th:text="${pendingJoinRequestCount}">1</span>
+                    </button>
+                    <ul class="dropdown-menu paw-dropdown-menu">
+                        <li th:if="${currentPermissions != null and currentPermissions.contains('AUDIT_VIEW')}">
+                            <a th:href="@{/shop/audit-logs}" class="dropdown-item" data-nav-prefix="/shop/audit-logs">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                </svg>
+                                <span>Nhật ký kiểm toán</span>
+                            </a>
+                        </li>
+                        <li th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}">
+                            <a th:href="@{/workspace/invite-codes}" class="dropdown-item" data-nav-prefix="/workspace/invite-codes">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                                </svg>
+                                <span>Mã mời tham gia</span>
+                            </a>
+                        </li>
+                        <li th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}">
+                            <a th:href="@{/workspace/join-requests}" class="dropdown-item justify-content-between" data-nav-prefix="/workspace/join-requests">
+                                <span class="d-inline-flex align-items-center gap-2">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>
+                                    </svg>
+                                    <span>Yêu cầu tham gia</span>
+                                </span>
+                                <span th:if="${pendingJoinRequestCount != null and pendingJoinRequestCount > 0}"
+                                      class="badge rounded-pill"
+                                      style="background-color: var(--color-danger); font-size: 10px;"
+                                      th:text="${pendingJoinRequestCount}">1</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a th:href="@{/invitations}" class="dropdown-item" data-nav-prefix="/invitations">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                                </svg>
+                                <span>Lời mời của tôi</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </th:block>
 
-            <!-- Common Navigation -->
-            <a th:href="@{/invitations}" class="paw-nav-link" data-nav-prefix="/invitations">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-                </svg>
-                <span>Lời mời</span>
-            </a>
-            <a th:href="@{/profile}" class="paw-nav-link" data-nav-prefix="/profile">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>
-                </svg>
-                <span>Hồ sơ</span>
-            </a>
+            <!-- Common Navigation (for Household workspace; Pet Shop puts Lời mời in Tổ chức & Hồ sơ in User Menu) -->
+            <th:block th:if="${activeWorkspace == null or !activeWorkspace.isPetShop()}">
+                <a th:href="@{/invitations}" class="paw-nav-link" data-nav-prefix="/invitations">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                    </svg>
+                    <span>Lời mời</span>
+                </a>
+                <a th:href="@{/profile}" class="paw-nav-link" data-nav-prefix="/profile">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>
+                    </svg>
+                    <span>Hồ sơ</span>
+                </a>
+            </th:block>
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}" class="paw-nav-link" data-nav-prefix="/admin">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
@@ -287,6 +339,8 @@
                            th:href="@{/shop/execution}" class="paw-mobile-nav-link" data-nav-prefix="/shop/execution">Công việc hôm nay</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('JOURNAL_VIEW')}"
                            th:href="@{/shop/journal}" class="paw-mobile-nav-link" data-nav-prefix="/shop/journal">Nhật ký chăm sóc</a>
+                        <a th:if="${currentPermissions != null and currentPermissions.contains('AUDIT_VIEW')}"
+                           th:href="@{/shop/audit-logs}" class="paw-mobile-nav-link" data-nav-prefix="/shop/audit-logs">Nhật ký kiểm toán</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
                            th:href="@{/workspace/invite-codes}" class="paw-mobile-nav-link" data-nav-prefix="/workspace/invite-codes">Quản lý mã mời</a>
                         <a th:if="${currentPermissions != null and currentPermissions.contains('MEMBER_MANAGE')}"
